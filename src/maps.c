@@ -12,10 +12,17 @@ long long now_ms(void) {
     return (long long)tv.tv_sec * 1000 + tv.tv_usec / 1000;
 }
 
-double aspect_ratio(Aspect a) { return a == ASPECT_PORTRAIT ? 1.414 : (a == ASPECT_LANDSCAPE ? 1 / 1.414 : 1.0); }
+double aspect_ratio(Aspect a) {
+    switch (a) {
+    case ASPECT_PORTRAIT: return 1.414;
+    case ASPECT_LANDSCAPE: return 1 / 1.414;
+    case ASPECT_SHEET: return SHEET_RATIO;
+    default: return 1.0;
+    }
+}
 
 double map_half_w(const MapRecipe *r) { return 2 * tan(r->fov * D2R / 4); }
-double map_half_h(const MapRecipe *r) { return map_half_w(r) * aspect_ratio(r->aspect); }
+double map_half_h(const MapRecipe *r) { return map_half_w(r) * (r->ratio > 0 ? r->ratio : aspect_ratio(r->aspect)); }
 double map_fov_h(const MapRecipe *r) { return 4 * atan(map_half_h(r) / 2) / D2R; }
 double map_outer_w(const MapRecipe *r) { return map_half_w(r) * (1 + 2 * r->overlap); }
 double map_outer_h(const MapRecipe *r) { return map_half_h(r) + map_half_w(r) * 2 * r->overlap; }
@@ -42,6 +49,45 @@ void map_outline(const MapRecipe *r, int n, double *out) {
     }
 }
 
+/* ---------- annotations ---------- */
+
+void notes_add(NoteList *l, const Note *n) {
+    if (l->n == l->cap) { l->cap = l->cap ? l->cap * 2 : 8; l->items = realloc(l->items, sizeof(Note) * (size_t)l->cap); }
+    l->items[l->n++] = *n;
+}
+
+void notes_remove(NoteList *l, int i) {
+    if (i < 0 || i >= l->n) return;
+    free(l->items[i].pts);
+    memmove(&l->items[i], &l->items[i + 1], sizeof(Note) * (size_t)(l->n - i - 1));
+    l->n--;
+}
+
+static const char *NOTE_NAMES[] = { "text", "mark", "circle", "line" };
+
+static NoteList *notes_from_json(const JVal *a) {
+    if (!json_len(a)) return NULL;
+    NoteList *l = calloc(1, sizeof(NoteList));
+    for (int i = 0; i < json_len(a); i++) {
+        const JVal *o = json_at(a, i);
+        Note n; memset(&n, 0, sizeof n);
+        const char *t = json_str(json_get(o, "type"), "text");
+        for (int k = 0; k < 4; k++) if (!strcmp(t, NOTE_NAMES[k])) n.type = (NoteType)k;
+        n.ra = json_num(json_get(o, "ra"), 0); n.dec = json_num(json_get(o, "dec"), 0);
+        n.radius = json_num(json_get(o, "radius"), 0);
+        snprintf(n.text, sizeof n.text, "%s", json_str(json_get(o, "text"), ""));
+        const JVal *p = json_get(o, "points");
+        n.npts = json_len(p) / 2;
+        if (n.npts) {
+            n.pts = malloc(sizeof(double) * 2 * (size_t)n.npts);
+            for (int k = 0; k < 2 * n.npts; k++) n.pts[k] = json_num(json_at(p, k), 0);
+        }
+        if (n.type == NOTE_LINE && n.npts < 2) { free(n.pts); continue; }
+        notes_add(l, &n);
+    }
+    return l;
+}
+
 /* ---------- JSON ---------- */
 
 static void cpy(char *d, const char *s, size_t n) { snprintf(d, n, "%s", s ? s : ""); }
@@ -55,7 +101,7 @@ static void from_json(MapRecipe *r, const JVal *o) {
     r->ra = json_num(json_get(o, "ra"), 0); r->dec = json_num(json_get(o, "dec"), 0);
     r->fov = json_num(json_get(o, "fov"), 20); r->mlim = json_num(json_get(o, "mlim"), 8);
     const char *a = json_str(json_get(o, "aspect"), "PORTRAIT");
-    r->aspect = !strcmp(a, "LANDSCAPE") ? ASPECT_LANDSCAPE : (!strcmp(a, "SQUARE") ? ASPECT_SQUARE : ASPECT_PORTRAIT);
+    r->aspect = !strcmp(a, "LANDSCAPE") ? ASPECT_LANDSCAPE : !strcmp(a, "SQUARE") ? ASPECT_SQUARE : !strcmp(a, "SHEET") ? ASPECT_SHEET : ASPECT_PORTRAIT;
     cpy(r->style, json_str(json_get(o, "style"), "sa2k"), sizeof r->style);
     r->field = json_bool(json_get(o, "field"), 0);
     r->figures = json_bool(json_get(o, "figures"), 0);
@@ -73,6 +119,10 @@ static void from_json(MapRecipe *r, const JVal *o) {
     r->edge_labels = json_bool(json_get(o, "edgeLabels"), 1);
     cpy(r->observer, json_str(json_get(o, "observer"), ""), sizeof r->observer);
     r->density = json_num(json_get(o, "density"), 1);
+    r->bright_soft = json_num(json_get(o, "brightSoft"), 0.25);
+    r->rot = json_num(json_get(o, "rot"), 0);
+    r->locked = json_bool(json_get(o, "locked"), 0);
+    r->notes = notes_from_json(json_get(o, "notes"));
     cpy(r->palette, json_str(json_get(o, "palette"), ""), sizeof r->palette);
 }
 
@@ -88,7 +138,7 @@ static void jstr(FILE *f, const char *s) {
 }
 
 static void to_json(FILE *f, const MapRecipe *r, const char *ind) {
-    static const char *AS[] = { "PORTRAIT", "LANDSCAPE", "SQUARE" };
+    static const char *AS[] = { "PORTRAIT", "LANDSCAPE", "SQUARE", "SHEET" };
     fprintf(f, "%s{\"id\": %lld, \"created\": %lld, \"name\": ", ind, r->id, r->created); jstr(f, r->name);
     fprintf(f, ", \"kind\": "); jstr(f, r->kind);
     fprintf(f, ", \"ra\": %.6f, \"dec\": %.6f, \"fov\": %.4f, \"mlim\": %.2f, \"aspect\": \"%s\", \"style\": ",
@@ -101,8 +151,25 @@ static void to_json(FILE *f, const MapRecipe *r, const char *ind) {
     fprintf(f, ", \"mirror\": %s, \"sizeFactor\": %.3f, \"overlap\": %.3f, \"parentId\": %lld, \"gridDec\": %.4f, \"edgeLabels\": %s, \"observer\": ",
             r->mirror ? "true" : "false", r->size_factor, r->overlap, r->parent_id, r->grid_dec, r->edge_labels ? "true" : "false");
     jstr(f, r->observer);
-    fprintf(f, ", \"density\": %.3f", r->density);
+    fprintf(f, ", \"density\": %.3f, \"brightSoft\": %.2f, \"rot\": %.2f, \"locked\": %s", r->density, r->bright_soft,
+            r->rot, r->locked ? "true" : "false");
     if (r->palette[0]) { fprintf(f, ", \"palette\": "); jstr(f, r->palette); }
+    if (r->notes && r->notes->n) {
+        fprintf(f, ", \"notes\": [");
+        for (int i = 0; i < r->notes->n; i++) {
+            const Note *n = &r->notes->items[i];
+            fprintf(f, "%s{\"type\": \"%s\"", i ? ", " : "", NOTE_NAMES[n->type]);
+            if (n->type == NOTE_LINE) {
+                fprintf(f, ", \"points\": [");
+                for (int k = 0; k < 2 * n->npts; k++) fprintf(f, "%s%.5f", k ? ", " : "", n->pts[k]);
+                fprintf(f, "]");
+            } else fprintf(f, ", \"ra\": %.5f, \"dec\": %.5f", n->ra, n->dec);
+            if (n->type == NOTE_CIRCLE) fprintf(f, ", \"radius\": %.2f", n->radius);
+            if (n->text[0]) { fprintf(f, ", \"text\": "); jstr(f, n->text); }
+            fprintf(f, "}");
+        }
+        fprintf(f, "]");
+    }
     fprintf(f, "}");
 }
 

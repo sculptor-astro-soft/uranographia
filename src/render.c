@@ -10,7 +10,7 @@ void chart_opts_default(ChartOpts *o) {
     o->boundaries = o->grid = o->labels = 1;
     o->edge_labels = 1;
     o->grid_dec = NAN; o->dso_max_mag = NAN; o->dso_per_cm2 = NAN;
-    o->size_factor = 1.0; o->adaptive_size = 0;
+    o->size_factor = 1.0; o->adaptive_size = 0; o->bright_soft = 0; o->notes = 1;
 }
 
 void drawn_clear(DrawnList *d) { d->n = 0; d->faint = 0; }
@@ -33,7 +33,14 @@ static double table_diam(const Style *st, double m) {
 }
 
 /* Star diameter in mm: stepped by the style's magnitude step; Field boosts the faint stars. */
-double star_diam(double m, double mlim, const Style *st, const Palette *pal) {
+#define KNEE 1.5
+
+/* Smaller stars on scales smaller than the printed atlas: gently (to the 0.3 power), never below half. */
+double chart_star_scale(const ChartOpts *o, const Style *st, double mm_per_deg) {
+    return o->size_factor * (o->adaptive_size ? fmin(fmax(pow(mm_per_deg / st->native_scale, 0.3), 0.5), 1.0) : 1.0);
+}
+
+double star_diam(double m, double mlim, const Style *st, const Palette *pal, double soft) {
     double step = st->mag_step;
     double mq = fmin(ceil(m / step - 1e-9) * step, mlim);
     double d;
@@ -46,7 +53,9 @@ double star_diam(double m, double mlim, const Style *st, const Palette *pal) {
     } else d = st->d_faint * pow(st->ratio, mlim - mq);
     d += pal->faint_boost * fmax(0.0, 1 - (mlim - mq) / 4.0);
     double top = fmax(st->d_max, st->ntable ? st->table[0][1] : 0);
-    return fmin(fmax(d, pal->d_min), top);
+    d = fmin(fmax(d, pal->d_min), top);
+    if (soft > 0 && d > KNEE) d = KNEE * pow(d / KNEE, 1 - fmin(soft, 0.9));
+    return d;
 }
 
 static const double ALL_SKY[][2] = {
@@ -113,7 +122,7 @@ typedef struct {
     PangoLayout *layout;
     PangoFontDescription *font;
     DrawnList *drawn;
-    double sf, halo_px, mlim;
+    double sf, halo_px, mlim, soft;
 } R;
 
 static void rgb(cairo_t *cr, Col c) { cairo_set_source_rgb(cr, c.r, c.g, c.b); }
@@ -455,7 +464,7 @@ static void faint_star(double ra, double dec, double m, void *ud) {
     double x, y;
     if (proj_xy(r->p, ra, dec, &x, &y) < 0) return;
     if (x < -10 || y < -10 || x > r->w + 10 || y > r->h + 10) return;
-    disc(r, x, y, star_diam(m, r->mlim, r->st, r->pal) * r->sf / 2 * r->mm);
+    disc(r, x, y, star_diam(m, r->mlim, r->st, r->pal, r->soft) * r->sf / 2 * r->mm);
     if (r->drawn) r->drawn->faint++;
 }
 
@@ -629,8 +638,9 @@ void render_chart(cairo_t *cr, double w, double h, const Proj *p, const Sky *sky
     r.lkdata = cairo_image_surface_get_data(r.lks);
     r.lkstride = cairo_image_surface_get_stride(r.lks);
 
-    r.sf = opt->size_factor * (opt->adaptive_size ? fmin(fmax(pow(mm_per_deg / st->native_scale, 0.3), 0.5), 1.0) : 1.0);
+    r.sf = chart_star_scale(opt, st, mm_per_deg);
     r.halo_px = st->halo * mm;
+    r.soft = opt->bright_soft;
 
     /* named stars: bright first, faint ones on top with a ring of background (Uranometria) */
     int *dots = malloc(sizeof(int) * (size_t)(sky->nstars ? sky->nstars : 1)); int nd = 0;
@@ -641,7 +651,7 @@ void render_chart(cairo_t *cr, double w, double h, const Proj *p, const Sky *sky
         if (ang_sep(s->ra, s->dec, cra, cdec) > radius + 5) continue;
         proj_xy(p, s->ra, s->dec, &x, &y);
         if (x < -10 || y < -10 || x > w + 10 || y > h + 10) continue;
-        double rad = star_diam(s->mag, mlim, st, pal) * r.sf / 2 * mm;
+        double rad = star_diam(s->mag, mlim, st, pal, r.soft) * r.sf / 2 * mm;
         disc(&r, x, y, rad);
         if (!isnan(st->rays_mag) && s->mag < st->rays_mag) {
             rgb(cr, pal->star); cairo_set_line_width(cr, 0.2 * mm);
@@ -675,8 +685,8 @@ void render_chart(cairo_t *cr, double w, double h, const Proj *p, const Sky *sky
             cairo_new_path(cr); cairo_arc(cr, x, y, rad + 0.25 * mm, 0, 2 * M_PI); rgb(cr, pal->bg); cairo_fill(cr);
             cairo_arc(cr, x, y, rad, 0, 2 * M_PI); rgb(cr, pal->star); cairo_set_line_width(cr, 0.2 * mm); cairo_stroke(cr);
         } else {
-            rad = star_diam(v->vmax, mlim, st, pal) * r.sf / 2 * mm + 0.35 * mm;
-            double rmin = star_diam(fmin(v->vmin, mlim), mlim, st, pal) * r.sf / 2 * mm;
+            rad = star_diam(v->vmax, mlim, st, pal, r.soft) * r.sf / 2 * mm + 0.35 * mm;
+            double rmin = star_diam(fmin(v->vmin, mlim), mlim, st, pal, r.soft) * r.sf / 2 * mm;
             cairo_new_path(cr); cairo_arc(cr, x, y, rad + 0.25 * mm, 0, 2 * M_PI); rgb(cr, pal->bg); cairo_fill(cr);
             cairo_arc(cr, x, y, rad, 0, 2 * M_PI); rgb(cr, pal->star); cairo_set_line_width(cr, 0.18 * mm); cairo_stroke(cr);
             cairo_arc(cr, x, y, rmin, 0, 2 * M_PI); cairo_fill(cr);
@@ -788,8 +798,8 @@ void render_symbol(cairo_t *cr, const char *type, double x, double y, double mm,
     cairo_restore(cr);
 }
 
-void render_star(cairo_t *cr, double x, double y, double m, double mlim, double mm, const Style *st, const Palette *pal) {
-    double rad = star_diam(m, mlim, st, pal) / 2 * mm;
+void render_star(cairo_t *cr, double x, double y, double m, double mlim, double mm, const Style *st, const Palette *pal, double soft) {
+    double rad = star_diam(m, mlim, st, pal, soft) / 2 * mm;
     cairo_new_path(cr);
     cairo_arc(cr, x, y, rad + st->halo * mm, 0, 2 * M_PI); rgb(cr, pal->halo); cairo_fill(cr);
     cairo_arc(cr, x, y, rad, 0, 2 * M_PI); rgb(cr, pal->star); cairo_fill(cr);

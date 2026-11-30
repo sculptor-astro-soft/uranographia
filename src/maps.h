@@ -8,14 +8,38 @@
 
 #include "sky.h"
 
-typedef enum { ASPECT_PORTRAIT = 0, ASPECT_LANDSCAPE = 1, ASPECT_SQUARE = 2 } Aspect;
+typedef enum { ASPECT_PORTRAIT = 0, ASPECT_LANDSCAPE = 1, ASPECT_SQUARE = 2, ASPECT_SHEET = 3 } Aspect;
+/* The plate: the shape of the chart area of the printed page (landscape page, references beside), height / width. */
+#define SHEET_RATIO 0.889
 double aspect_ratio(Aspect a);   /* height / width */
+
+/*
+ * Annotations left on a map for other observers. Positions are on the sky (J2000), so they follow the map when it
+ * is mirrored or rotated, and their texts are always written the right way round.
+ */
+typedef enum { NOTE_TEXT = 0, NOTE_MARK = 1, NOTE_CIRCLE = 2, NOTE_LINE = 3 } NoteType;
+typedef struct {
+    NoteType type;
+    double ra, dec;          /* text, mark, circle centre */
+    double radius;           /* circle, arcmin */
+    char text[96];           /* text, label of a mark or circle */
+    int npts; double *pts;   /* line: ra, dec pairs */
+} Note;
+typedef struct { Note *items; int n, cap; } NoteList;
+
+void notes_add(NoteList *l, const Note *n);
+void notes_remove(NoteList *l, int i);
 
 typedef struct {
     long long id, created, parent_id;
     char name[96], kind[8], style[16], con[8], observer[64];
     char palette[12];            /* desktop only: "color" for the colour edition, "" otherwise */
     double ra, dec, fov, mlim, overlap, grid_dec, density, size_factor;
+    double bright_soft;          /* 0 = star sizes of the atlas legend; 0.25 = bright stars a little smaller */
+    double ratio;                /* not saved: height / width forced by the page (0 = the aspect's own) */
+    double rot;                  /* desktop: rotation of the view, degrees */
+    int locked;                  /* desktop: settings frozen (rotation, sliders, mirror, style, layers) */
+    NoteList *notes;             /* annotations (shared by the copies of a recipe; NULL = none) */
     Aspect aspect;
     int field, figures, milky_way, boundaries, ecliptic, gal_eq, grid, mirror, edge_labels;
 } MapRecipe;

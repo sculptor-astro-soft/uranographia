@@ -8,10 +8,7 @@
 #include <string.h>
 
 const PageSize PAGE_SIZES[] = {
-    { "A4 apaisada", "a4", 297, 210 }, { "A4 vertical", "a4v", 210, 297 },
-    { "A3 apaisada", "a3", 420, 297 }, { "A3 vertical", "a3v", 297, 420 },
-    { "A5 apaisada", "a5", 210, 148 }, { "Carta apaisada", "letter", 279.4, 215.9 },
-    { "Carta vertical", "letterv", 215.9, 279.4 },
+    { "A4", "a4", 297, 210 }, { "A3", "a3", 420, 297 }, { "A5", "a5", 210, 148 }, { "Carta", "letter", 279.4, 215.9 },
 };
 const int NPAGE_SIZES = sizeof PAGE_SIZES / sizeof PAGE_SIZES[0];
 
@@ -45,6 +42,7 @@ typedef struct {
     int page;
     PangoLayout *ly;
     PangoFontDescription *fd;
+    double star_scale, soft;
 } Flow;
 
 static void font(Flow *f, double size_pt, int bold, int italic) {
@@ -107,18 +105,18 @@ static Box *need(Flow *f, double h) {
 
 static void heading(Flow *f, const char *s) {
     Box *b = need(f, 10 * PT);
-    f->y += 2.5 * PT;
-    font(f, 7.5, 1, 0);
+    f->y += 2 * PT;
+    font(f, 6.8, 1, 0);
     text(f, b->x, f->y, s, f->ink, 0, 0);
-    f->y += 4.5 * PT;
+    f->y += 3.8 * PT;
 }
 
 static void kv(Flow *f, const char *k, const char *v) {
-    Box *b = need(f, 3.6 * PT);
-    font(f, 7, 0, 0);
+    Box *b = need(f, 3.0 * PT);
+    font(f, 6.3, 0, 0);
     text(f, b->x, f->y, k, f->ink2, 0, 0);
-    text(f, b->x + 21 * PT, f->y, v, f->ink, b->w - 21 * PT, 0);
-    f->y += 3.6 * PT;
+    text(f, b->x + 18 * PT, f->y, v, f->ink, b->w - 18 * PT, 0);
+    f->y += 3.0 * PT;
 }
 
 /* ---------- the references ---------- */
@@ -131,22 +129,22 @@ static void references(Flow *f, double mm_per_deg, double mlim) {
     static const char *VER[] = { "Desk", "Field", "Color" };
     char a[96], b[96], s[256];
     /* title */
-    Box *bx = need(f, 9 * PT);
-    font(f, 15, 1, 0);
+    Box *bx = need(f, 8 * PT);
+    font(f, 13, 1, 0);
     pango_layout_set_text(f->ly, r->name, -1);
     text(f, bx->x, f->y, r->name, f->ink, bx->w, 0);
-    f->y += 7.5 * PT;
-    font(f, 8, 0, 0);
+    f->y += 6.3 * PT;
+    font(f, 7, 0, 0);
     if (j->parent) snprintf(s, sizeof s, "Submapa %d de %s", j->sub_index, j->parent->name);
     else snprintf(s, sizeof s, "Estilo %s · %s", st->sigla, VER[j->version]);
     text(f, bx->x, f->y, s, f->accent, bx->w, 0);
-    f->y += 5 * PT;
+    f->y += 4.2 * PT;
 
     fmt_ra(r->ra, a, sizeof a); fmt_dec(r->dec, b, sizeof b);
     snprintf(s, sizeof s, "%s  %s", a, b); kv(f, "Centro", s);
     snprintf(s, sizeof s, "%.1f° × %.1f°", r->fov, map_fov_h(r)); kv(f, "Campo", s);
     snprintf(s, sizeof s, "%.1f mm/°", mm_per_deg); kv(f, "Escala", s);
-    snprintf(s, sizeof s, "%.1f", mlim); kv(f, "Magnitud límite", s);
+    snprintf(s, sizeof s, "%.1f", mlim); kv(f, "Mag. límite", s);
     kv(f, "Proyección", "estereográfica");
     kv(f, "Época", "J2000.0");
     if (j->parent) { snprintf(s, sizeof s, "%s · %s", st->sigla, VER[j->version]); kv(f, "Estilo", s); }
@@ -165,21 +163,22 @@ static void references(Flow *f, double mm_per_deg, double mlim) {
     int last = (int)floor(mlim);
     int n = last - first + 1; if (n < 1) n = 1;
     Box *mb = &f->cols[f->col];
-    int per_row = (int)(mb->w / (6.5 * PT)); if (per_row < 4) per_row = 4;
+    int per_row = (int)(mb->w / (5 * PT)); if (per_row < 4) per_row = 4;
     int rows = (n + per_row - 1) / per_row;
     double step = mb->w / (n < per_row ? n : per_row);
-    double dmax = star_diam(first, mlim, st, f->pal) * PT;
-    double row_h = fmax(dmax, 3 * PT) + 5 * PT;
+    double lmm = PT * f->star_scale;   /* the legend shows the stars as drawn on this map */
+    double dmax = star_diam(first, mlim, st, f->pal, f->soft) * lmm;
+    double row_h = fmax(dmax, 2.5 * PT) + 4 * PT;
     mb = need(f, rows * row_h);
-    font(f, 6, 0, 0);
+    font(f, 5.5, 0, 0);
     for (int k = 0; k < n; k++) {
         int rr = k / per_row, cc = k % per_row;
-        double x = mb->x + step * (cc + 0.5), cy = f->y + rr * row_h + fmax(dmax, 3 * PT) / 2;
-        render_star(f->cr, x, cy, first + k, mlim, PT, st, f->pal);
+        double x = mb->x + step * (cc + 0.5), cy = f->y + rr * row_h + fmax(dmax, 2.5 * PT) / 2;
+        render_star(f->cr, x, cy, first + k, mlim, lmm, st, f->pal, f->soft);
         char t[16]; snprintf(t, sizeof t, "%d", first + k);
         pango_layout_set_text(f->ly, t, -1);
         int tw, th; pango_layout_get_size(f->ly, &tw, &th);
-        text(f, x - tw / 2.0 / PANGO_SCALE, cy + fmax(dmax, 3 * PT) / 2 + 1 * PT, t, f->ink2, 0, 0);
+        text(f, x - tw / 2.0 / PANGO_SCALE, cy + fmax(dmax, 2.5 * PT) / 2 + 0.8 * PT, t, f->ink2, 0, 0);
     }
     f->y += rows * row_h;
 
@@ -195,9 +194,9 @@ static void references(Flow *f, double mm_per_deg, double mlim) {
         if (!strcmp(sym[i].type, "sub") && j->nsubs == 0) continue;
         ns++;
     }
-    double sh = 5.2 * PT;
+    double sh = 4.4 * PT;
     Box *sb = need(f, ((ns + 1) / 2) * sh);
-    font(f, 6.5, 0, 0);
+    font(f, 6, 0, 0);
     int k = 0;
     for (int i = 0; i < 8; i++) {
         if (!strcmp(sym[i].type, "var") && !st->var_symbol[0]) continue;
@@ -215,7 +214,7 @@ static void references(Flow *f, double mm_per_deg, double mlim) {
             cairo_rectangle(f->cr, x - 2 * PT, y - 1.5 * PT, 4 * PT, 3 * PT); cairo_stroke(f->cr);
             cairo_set_dash(f->cr, NULL, 0, 0);
         } else render_symbol(f->cr, sym[i].type, x, y, PT, st, f->pal);
-        text(f, x + 4 * PT, y - 1.6 * PT, sym[i].name, f->ink2, sb->w / 2 - 8 * PT, 0);
+        text(f, x + 3.5 * PT, y - 1.4 * PT, sym[i].name, f->ink2, sb->w / 2 - 6 * PT, 0);
         k++;
     }
     f->y += ((ns + 1) / 2) * sh;
@@ -226,39 +225,37 @@ static void references(Flow *f, double mm_per_deg, double mlim) {
     for (int i = 0; i < no; i++) if (objs[i].kind == 1) nd++;
     if (nd) {
         heading(f, "OBJETOS (por brillo)");
-        double rh = 3.3 * PT;
+        double rh = 2.9 * PT;
         int header = 1;
         for (int i = 0; i < no; i++) {
             if (objs[i].kind != 1) continue;
             int col0 = f->col, page0 = f->page;
             Box *tb = need(f, rh * (header ? 2 : 1));
             if (f->col != col0 || f->page != page0) header = 1;
-            /* Objeto | Tipo | Mag (right) | Tam. (right) | Notas */
-            double c1 = tb->x, c2 = c1 + 15 * PT, c3r = c1 + 30 * PT, c4r = c1 + 38 * PT, c5 = c1 + 40 * PT;
+            /* Objeto (designation and, in grey, its name) | Tipo | Mag | Tam., the last three on the right */
+            double right = tb->x + tb->w, c_size = right, c_mag = right - 8 * PT, c_type = right - 24 * PT;
             if (header) {
-                font(f, 6.2, 1, 0);
-                text(f, c1, f->y, "Objeto", f->ink, 0, 0); text(f, c2, f->y, "Tipo", f->ink, 0, 0);
-                text(f, c3r, f->y, "Mag", f->ink, 0, 1); text(f, c4r, f->y, "Tam.", f->ink, 0, 1);
-                text(f, c5, f->y, "Notas", f->ink, 0, 0);
+                font(f, 5.8, 1, 0);
+                text(f, tb->x, f->y, "Objeto", f->ink, 0, 0); text(f, c_type, f->y, "Tipo", f->ink, 0, 0);
+                text(f, c_mag, f->y, "Mag", f->ink, 0, 1); text(f, c_size, f->y, "Tam.", f->ink, 0, 1);
                 f->y += rh;
                 header = 0;
             }
             const Dso *o = &sky->dso[objs[i].index];
-            char name[32], mag[12] = "", size[16] = "", note[96] = "";
-            if (o->messier[0]) snprintf(name, sizeof name, "M %d", atoi(o->messier));
-            else snprintf(name, sizeof name, "%s %s", o->cat, o->num);
+            char code[32], name[64] = "", mag[12] = "", size[16] = "";
+            if (o->messier[0]) snprintf(code, sizeof code, "M %d", atoi(o->messier));
+            else snprintf(code, sizeof code, "%s %s", o->cat, o->num);
+            if (o->common[0]) snprintf(name, sizeof name, "%s", o->common);
+            else if (o->caldwell[0]) snprintf(name, sizeof name, "C %d", atoi(o->caldwell));
             if (!isnan(o->mag)) snprintf(mag, sizeof mag, "%.1f", o->mag);
             if (!isnan(o->maj)) { if (o->maj >= 10) snprintf(size, sizeof size, "%.0f′", o->maj); else snprintf(size, sizeof size, "%.1f′", o->maj); }
-            size_t l = 0;
-            if (o->messier[0]) l += (size_t)snprintf(note + l, sizeof note - l, "%s %s", o->cat, o->num);
-            if (o->caldwell[0]) l += (size_t)snprintf(note + l, sizeof note - l, "%sC%d", l ? " · " : "", atoi(o->caldwell));
-            if (o->common[0]) snprintf(note + l, sizeof note - l, "%s%s", l ? " · " : "", o->common);
-            font(f, 6.2, 0, 0);
-            text(f, c1, f->y, name, f->ink, c2 - c1 - 2, 0);
-            text(f, c2, f->y, dso_type_short(o->type), f->ink2, 0, 0);
-            text(f, c3r, f->y, mag, f->ink, 0, 1);
-            text(f, c4r, f->y, size, f->ink2, 0, 1);
-            text(f, c5, f->y, note, f->ink2, tb->x + tb->w - c5, 0);
+            font(f, 5.8, 0, 0);
+            double cw = text(f, tb->x, f->y, code, f->ink, c_type - tb->x - 1 * PT, 0);
+            if (name[0] && tb->x + cw + 2 * PT < c_type - 3 * PT)
+                text(f, tb->x + cw + 1.5 * PT, f->y, name, f->ink2, c_type - (tb->x + cw + 1.5 * PT) - 1 * PT, 0);
+            text(f, c_type, f->y, dso_type_short(o->type), f->ink2, 0, 0);
+            text(f, c_mag, f->y, mag, f->ink, 0, 1);
+            text(f, c_size, f->y, size, f->ink2, 0, 1);
             f->y += rh;
         }
     }
@@ -314,30 +311,39 @@ int pdf_write(const char *path, const PdfJob *job, char *err, size_t errn) {
     if (job->version != 1) { Col w = { 1, 1, 1, 1 }; f.paper = w; }
     paint_page(&f);
 
-    /* where the sheet goes, and the columns of the references */
-    double m = 12 * PT, gap = 8 * PT;
+    /* the plate: references in a column on the right, the chart fills the rest of the page */
+    double m = 10 * PT, gap = 5 * PT;
     Box area = { m, m, pw - 2 * m, ph - 2 * m };
-    int landscape = pw >= ph;
     if (job->references) {
-        if (landscape) {
-            double sw = fmax(68 * PT, (pw - 2 * m) * 0.27);
-            area.w = pw - 2 * m - sw - gap;
-            f.ncols = 1; f.cols[0].x = m + area.w + gap; f.cols[0].y = m; f.cols[0].w = sw; f.cols[0].h = ph - 2 * m;
-        } else {
-            double bh = fmax(70 * PT, (ph - 2 * m) * 0.30);
-            area.h = ph - 2 * m - bh - gap;
-            double cw = (pw - 2 * m - 2 * gap) / 3;
-            f.ncols = 3;
-            for (int i = 0; i < 3; i++) { f.cols[i].x = m + i * (cw + gap); f.cols[i].y = m + area.h + gap; f.cols[i].w = cw; f.cols[i].h = bh; }
-        }
+        double sw = fmax(54 * PT, (pw - 2 * m) * 0.205);
+        area.w = pw - 2 * m - sw - gap;
+        f.ncols = 1; f.cols[0].x = m + area.w + gap; f.cols[0].y = m; f.cols[0].w = sw; f.cols[0].h = ph - 2 * m;
     }
+    /* the scale that holds the whole sheet; then the sheet grows to fill the area at that scale */
     double scale = fmin(area.w / 2 / map_outer_w(r), area.h / 2 / map_outer_h(r));
+    MapRecipe fill = *r;
+    {
+        double ow = area.w / 2 / scale, oh = area.h / 2 / scale;
+        double hw = ow / (1 + 2 * r->overlap), hh = oh - hw * 2 * r->overlap;
+        fill.fov = 4 * atan(hw / 2) / D2R;
+        fill.ratio = hh / hw;
+    }
+    r = &fill;
     Proj p; proj_init(&p, r->ra, r->dec, scale, area.x + area.w / 2, area.y + area.h / 2, 0, r->mirror, 0);
     ChartOpts o; sheet_opts(r, st, &o);
-    o.adaptive_size = 0; o.dso_per_cm2 = NAN;
-    double mlim = r->mlim;
+    o.adaptive_size = 1; o.dso_per_cm2 = NAN; o.notes = job->notes;
+    /* no deeper than the style's star density allows at the plate's scale (the density slider moves it), so a map
+       made for another page or another field stays readable */
+    double mm_per_deg = scale * D2R / PT;
+    double local = sky_local_density(job->sky, r->ra, r->dec, fmax(5.0, fmin(r->fov, 60)));
+    double mlim = fmin(r->mlim, fmax(mag_for_density(st->density * (r->density > 0 ? r->density : 1), mm_per_deg, local), 5.0));
+    mlim = fmin(mlim, sky_reach(job->sky));
+    f.star_scale = chart_star_scale(&o, st, scale * D2R / PT);
+    f.soft = o.bright_soft;
     draw_sheet(cr, pw, ph, r, &p, job->sky, st, pal, &o, PT, mlim, pal->frame, job->subs, job->nsubs, NULL);
 
+    PdfJob filled = *job; filled.map = r;
+    f.job = &filled;
     if (job->references) {
         f.ly = pango_cairo_create_layout(cr);
         f.fd = pango_font_description_new();

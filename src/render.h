@@ -15,6 +15,8 @@ typedef struct {
     double dso_per_cm2;   /* NAN = all objects (print) */
     double size_factor;
     int adaptive_size;
+    double bright_soft;   /* 0 = the atlas sizes; 0.25 = bright stars a little smaller */
+    int notes;            /* draw the map's annotations (sheet only) */
 } ChartOpts;
 
 void chart_opts_default(ChartOpts *o);
@@ -35,9 +37,16 @@ void render_chart(cairo_t *cr, double w, double h, const Proj *p, const Sky *sky
 /* A legend symbol: a deep-sky object of `type` ("G", "OCl", "GCl", "PN", "Neb", "Cl+N") centred at (x, y). */
 void render_symbol(cairo_t *cr, const char *type, double x, double y, double mm, const Style *st, const Palette *pal);
 /* A star of magnitude m in a legend, with its ring. */
-void render_star(cairo_t *cr, double x, double y, double m, double mlim, double mm, const Style *st, const Palette *pal);
+void render_star(cairo_t *cr, double x, double y, double m, double mlim, double mm, const Style *st, const Palette *pal, double soft);
 
-double star_diam(double m, double mlim, const Style *st, const Palette *pal);
+/*
+ * Star diameter in mm from the style's legend (measured on the printed atlas), stretched to the chart's limit.
+ * soft > 0 tones down the bright end: above KNEE mm, d = KNEE · (d / KNEE)^(1 − soft).
+ */
+/* Scale applied to the stars of a chart drawn at mm_per_deg (adaptive size and the size factor). */
+double chart_star_scale(const ChartOpts *o, const Style *st, double mm_per_deg);
+
+double star_diam(double m, double mlim, const Style *st, const Palette *pal, double soft);
 double mag_for_density(double density, double mm_per_deg, double local);
 double mag_limit_for(double fov_deg, double max_mag);
 double auto_dec_step(const Style *st, double fov_deg);

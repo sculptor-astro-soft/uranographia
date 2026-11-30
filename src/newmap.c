@@ -8,10 +8,12 @@
 
 #define FOV_MIN 0.5
 #define FOV_MAX 120.0
+/* Width of the chart on the A4 plate (landscape page, references beside), mm. */
+#define PLATE_MM 214.0
 
 double linked_mag(const Sky *sky, const Style *st, double fov, double ra, double dec, double density, double reach) {
     double local = sky_local_density(sky, ra, dec, fmax(5.0, fmin(fov, 60)));
-    double print_scale = 180.0 / fmax(fov, 0.05);   /* mm/° of the sheet printed 180 mm wide */
+    double print_scale = PLATE_MM / fmax(fov, 0.05);   /* mm/° of the map printed on the plate */
     double m = mag_for_density(st->density * density, print_scale, local);
     if (m < 3) m = 3;
     if (m > reach) m = reach;
@@ -21,7 +23,7 @@ double linked_mag(const Sky *sky, const Style *st, double fov, double ra, double
 typedef struct {
     const NewMapEnv *env;
     GtkWidget *dlg, *search, *results_view, *target_lab, *name, *fov, *mag, *mag_auto, *density, *style, *version,
-              *aspect[3], *figures, *milky, *bounds, *grid, *edge, *ecl, *gal, *overlap, *mirror, *observer, *size_lab;
+              *aspect[4], *figures, *bright, *milky, *bounds, *grid, *edge, *ecl, *gal, *overlap, *mirror, *observer, *size_lab;
     GtkListStore *results;
     Target hits[32]; int nhits;
     int has_target; Target target;
@@ -29,8 +31,14 @@ typedef struct {
     int name_touched;
 } Dlg;
 
+/* Radio buttons in the order shown: plate, portrait, landscape, square. */
+static const Aspect ASPECT_ORDER[4] = { ASPECT_SHEET, ASPECT_PORTRAIT, ASPECT_LANDSCAPE, ASPECT_SQUARE };
 static int cur_aspect(Dlg *d) {
-    for (int i = 0; i < 3; i++) if (gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(d->aspect[i]))) return i;
+    for (int i = 0; i < 4; i++) if (gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(d->aspect[i]))) return ASPECT_ORDER[i];
+    return ASPECT_SHEET;
+}
+static int aspect_button(Aspect a) {
+    for (int i = 0; i < 4; i++) if (ASPECT_ORDER[i] == a) return i;
     return 0;
 }
 static const Style *cur_style(Dlg *d) {
@@ -41,7 +49,7 @@ static const Style *cur_style(Dlg *d) {
 static void update_size(Dlg *d) {
     MapRecipe r; memset(&r, 0, sizeof r);
     r.fov = gtk_spin_button_get_value(GTK_SPIN_BUTTON(d->fov)); r.aspect = (Aspect)cur_aspect(d);
-    char s[128]; snprintf(s, sizeof s, "%.1f° × %.1f°   (impresa en A4: %.1f mm/°)", r.fov, map_fov_h(&r), 180.0 / r.fov);
+    char s[128]; snprintf(s, sizeof s, "%.1f° × %.1f°   (en la lámina A4: %.1f mm/°)", r.fov, map_fov_h(&r), PLATE_MM / r.fov);
     gtk_label_set_text(GTK_LABEL(d->size_lab), s);
 }
 
@@ -195,13 +203,14 @@ int newmap_dialog(GtkWindow *win, const NewMapEnv *env, int mode, MapRecipe *r, 
 
     /* the sheet */
     GtkWidget *ab = gtk_hbox_new(FALSE, 8);
-    const char *an[3] = { "_Vertical", "_Apaisada", "C_uadrada" };
-    for (int i = 0; i < 3; i++) {
+    const char *an[4] = { "_Lámina", "_Vertical", "_Apaisada", "C_uadrada" };
+    for (int i = 0; i < 4; i++) {
         d->aspect[i] = i == 0 ? gtk_radio_button_new_with_mnemonic(NULL, an[i])
                               : gtk_radio_button_new_with_mnemonic_from_widget(GTK_RADIO_BUTTON(d->aspect[0]), an[i]);
         gtk_box_pack_start(GTK_BOX(ab), d->aspect[i], FALSE, FALSE, 0);
         g_signal_connect(d->aspect[i], "toggled", G_CALLBACK(on_aspect), d);
     }
+    gtk_widget_set_tooltip_text(d->aspect[0], "La forma del mapa en la lámina impresa (A4 apaisada con las referencias al costado)");
     ROW("Hoja:", ab);
     GtkWidget *fb = gtk_hbox_new(FALSE, 6);
     d->fov = gtk_spin_button_new_with_range(FOV_MIN, FOV_MAX, 0.5);
@@ -256,6 +265,11 @@ int newmap_dialog(GtkWindow *win, const NewMapEnv *env, int mode, MapRecipe *r, 
     gtk_box_pack_start(GTK_BOX(ob), d->overlap, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(ob), gtk_label_new("% de cielo extra en cada borde, para que los mapas vecinos se solapen"), FALSE, FALSE, 0);
     ROW("Solapamiento:", ob);
+    GtkWidget *bb = gtk_hbox_new(FALSE, 6);
+    d->bright = gtk_spin_button_new_with_range(0, 60, 5);
+    gtk_box_pack_start(GTK_BOX(bb), d->bright, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(bb), gtk_label_new("% más chicas que en la leyenda del atlas (0 = tamaños del atlas)"), FALSE, FALSE, 0);
+    ROW("Estrellas brillantes:", bb);
     d->observer = gtk_entry_new();
     ROW("Observador:", d->observer);
 #undef ROW
@@ -271,7 +285,7 @@ int newmap_dialog(GtkWindow *win, const NewMapEnv *env, int mode, MapRecipe *r, 
         snprintf(init.name, sizeof init.name, "%s — submapa %d", parent->name, nsubs + 1);
         snprintf(init.kind, sizeof init.kind, "coord");
     } else {
-        init.fov = 20; init.aspect = ASPECT_PORTRAIT; init.density = 1; init.overlap = 0.10;
+        init.fov = 20; init.aspect = ASPECT_SHEET; init.density = 1; init.overlap = 0.10; init.bright_soft = 0.25;
         snprintf(init.style, sizeof init.style, "%s", env->styles[0].id);
         init.milky_way = 1; init.boundaries = 1; init.grid = 1; init.edge_labels = 1;
         snprintf(init.observer, sizeof init.observer, "%s", env->observer ? env->observer : "");
@@ -280,7 +294,8 @@ int newmap_dialog(GtkWindow *win, const NewMapEnv *env, int mode, MapRecipe *r, 
     for (int i = 0; i < env->nstyles; i++) if (!strcmp(env->styles[i].id, init.style)) si = i;
     gtk_combo_box_set_active(GTK_COMBO_BOX(d->style), si);
     gtk_combo_box_set_active(GTK_COMBO_BOX(d->version), recipe_version(&init));
-    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(d->aspect[init.aspect]), TRUE);
+    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(d->aspect[aspect_button(init.aspect)]), TRUE);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(d->bright), round(init.bright_soft * 100));
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(d->fov), init.fov);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(d->density), init.density > 0 ? init.density : 1);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(d->overlap), round(init.overlap * 100));
@@ -321,6 +336,8 @@ int newmap_dialog(GtkWindow *win, const NewMapEnv *env, int mode, MapRecipe *r, 
         if (query && *query) { gtk_entry_set_text(GTK_ENTRY(d->search), query); on_search(NULL, d); }
     }
     update_size(d);
+    GtkWidget *spins[] = { d->fov, d->mag, d->density, d->overlap, d->bright, d->observer };
+    for (size_t i = 0; i < G_N_ELEMENTS(spins); i++) gtk_entry_set_activates_default(GTK_ENTRY(spins[i]), TRUE);
     gtk_widget_show_all(d->dlg);
     if (mode == 0) gtk_widget_grab_focus(d->search);
 
@@ -349,6 +366,8 @@ int newmap_dialog(GtkWindow *win, const NewMapEnv *env, int mode, MapRecipe *r, 
         o.gal_eq = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(d->gal));
         o.mirror = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(d->mirror));
         o.overlap = gtk_spin_button_get_value(GTK_SPIN_BUTTON(d->overlap)) / 100.0;
+        o.bright_soft = gtk_spin_button_get_value(GTK_SPIN_BUTTON(d->bright)) / 100.0;
+        o.ratio = 0;
         snprintf(o.observer, sizeof o.observer, "%s", gtk_entry_get_text(GTK_ENTRY(d->observer)));
         snprintf(o.con, sizeof o.con, "%s", sky_constellation_at(env->sky, o.ra, o.dec));
         if (o.size_factor <= 0) o.size_factor = 1;
