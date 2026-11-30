@@ -150,13 +150,14 @@ static void follow(Edge *e, int n, At at, const double *par, const char *text) {
     }
 }
 
-/* Hours large and minutes small, as Tirion writes them: 6ʰ, 40ᵐ. */
+/* The whole coordinate, as superscripts: 12ʰ, 12ʰ45ᵐ, 12ʰ07.5ᵐ. */
 static void ra_markup(double ra, char *o, size_t n) {
     double total = fmod((ra / 15.0) * 60.0 + 360000, 1440);
     int h = (int)(total / 60); double m = total - h * 60;
-    if (fabs(m) < 0.01 || fabs(m - 60) < 0.01) snprintf(o, n, "<big>%d<sup>h</sup></big>", (h + (m > 30)) % 24);
-    else if (fabs(m - lround(m)) < 0.01) snprintf(o, n, "%ld<sup>m</sup>", lround(m));
-    else snprintf(o, n, "%.1f<sup>m</sup>", m);
+    if (m > 59.99) { h = (h + 1) % 24; m = 0; }
+    if (m < 0.01) snprintf(o, n, "%d<sup>h</sup>", h);
+    else if (fabs(m - lround(m)) < 0.01) snprintf(o, n, "%d<sup>h</sup>%02ld<sup>m</sup>", h, lround(m));
+    else snprintf(o, n, "%d<sup>h</sup>%04.1f<sup>m</sup>", h, m);
 }
 
 static void edge_labels(cairo_t *cr, const MapRecipe *r, const Style *st, const Palette *pal, const Proj *p, double mm, double grid_dec) {
