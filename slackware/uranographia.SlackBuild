@@ -1,11 +1,11 @@
 #!/bin/bash
-# Slackware build script for Uranographia Desktop (GPLv3).
+# Slackware build script for Uranographia (GPLv3).
 # Run as root from this folder with the source tarball next to it:  ./uranographia.SlackBuild
 
 cd $(dirname $0) ; CWD=$(pwd)
 
 PRGNAM=uranographia
-SRCNAM=uranographia-desktop
+SRCNAM=uranographia
 VERSION=${VERSION:-0.2}
 BUILD=${BUILD:-1}
 TAG=${TAG:-_SAS}

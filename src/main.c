@@ -1,5 +1,5 @@
 /*
- * Uranographia Desktop — classic star charts for the Unix desktop (GTK2 + Cairo).
+ * Uranographia — classic star charts for the Unix desktop (GTK2 + Cairo).
  * Sculptor Astro Soft. GPL v3 or later.
  *
  * Uranographia mode: maps are generated for a region (recipes kept as cards) and viewed like a sheet of paper on
@@ -22,7 +22,7 @@
 #include "splash.h"
 #include "starlib.h"
 
-#define APP_NAME "Uranographia Desktop"
+#define APP_NAME "Uranographia"
 #define APP_VERSION "0.2"
 #define ZOOM_MAX 40.0
 #define THUMB_W 46
@@ -1572,7 +1572,7 @@ static void act_about(GtkAction *a, gpointer d) {
                    "Datos: AT-HYG v3.2 y HYG v4.1 (CC BY-SA 4.0), OpenNGC (CC BY-SA 4.0), d3-celestial (BSD),\n"
                    "Gaia DR3, ESA/Gaia/DPAC (CC BY-SA 3.0 IGO).\n\n"
                    "Los estilos emulan las convenciones gráficas de atlas clásicos, sin afiliación con sus autores ni editoriales.",
-        "website", "https://github.com/sculptor-astro-soft/uranographia-desktop",
+        "website", "https://github.com/sculptor-astro-soft/uranographia",
         "authors", authors, NULL);
 }
 

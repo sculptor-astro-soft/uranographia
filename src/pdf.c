@@ -268,7 +268,7 @@ static double credits(Flow *f, Box *b, int draw) {
     const char *lines[3] = {
         "Datos: AT-HYG v3.2 y HYG v4.1 (CC BY-SA 4.0) · OpenNGC (CC BY-SA 4.0) · d3-celestial (BSD) · "
         "Gaia DR3, ESA/Gaia/DPAC (CC BY-SA 3.0 IGO)",
-        "Uranographia Desktop · Sculptor Astro Soft · GPL v3",
+        "Uranographia · Sculptor Astro Soft · GPL v3",
     };
     font(f, 5.4, 0, 0);
     pango_layout_set_wrap(f->ly, PANGO_WRAP_WORD);
@@ -300,7 +300,7 @@ int pdf_write(const char *path, const PdfJob *job, char *err, size_t errn) {
         return -1;
     }
     cairo_pdf_surface_set_metadata(s, CAIRO_PDF_METADATA_TITLE, job->map->name);
-    cairo_pdf_surface_set_metadata(s, CAIRO_PDF_METADATA_CREATOR, "Uranographia Desktop");
+    cairo_pdf_surface_set_metadata(s, CAIRO_PDF_METADATA_CREATOR, "Uranographia");
     cairo_t *cr = cairo_create(s);
     const MapRecipe *r = job->map; const Style *st = job->style;
     const Palette *pal = version_palette(st, job->version);

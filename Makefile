@@ -1,4 +1,4 @@
-# Uranographia Desktop — GTK2 + Cairo. Builds on Slackware 15.0 (gtk+2 2.24) and any Linux with GTK 2.24.
+# Uranographia — GTK2 + Cairo. Builds on Slackware 15.0 (gtk+2 2.24) and any Linux with GTK 2.24.
 PREFIX  ?= /usr/local
 DATADIR ?= $(PREFIX)/share/uranographia
 CC      ?= cc
