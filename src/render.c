@@ -775,3 +775,22 @@ void render_chart(cairo_t *cr, double w, double h, const Proj *p, const Sky *sky
     cairo_destroy(r.lk);
     cairo_surface_destroy(r.lks);
 }
+
+void render_symbol(cairo_t *cr, const char *type, double x, double y, double mm, const Style *st, const Palette *pal) {
+    R r; memset(&r, 0, sizeof r);
+    Proj p; proj_init(&p, 0, 0, 1000, x, y, 0, 0, 0);
+    r.cr = cr; r.mm = mm; r.st = st; r.pal = pal; r.p = &p;
+    Dso o; memset(&o, 0, sizeof o);
+    snprintf(o.type, sizeof o.type, "%s", type);
+    o.ra = 0; o.dec = 0; o.mag = 8; o.maj = NAN; o.min = NAN; o.pa = 60;
+    cairo_save(cr);
+    draw_dso(&r, &o, x, y, 1.0);
+    cairo_restore(cr);
+}
+
+void render_star(cairo_t *cr, double x, double y, double m, double mlim, double mm, const Style *st, const Palette *pal) {
+    double rad = star_diam(m, mlim, st, pal) / 2 * mm;
+    cairo_new_path(cr);
+    cairo_arc(cr, x, y, rad + st->halo * mm, 0, 2 * M_PI); rgb(cr, pal->halo); cairo_fill(cr);
+    cairo_arc(cr, x, y, rad, 0, 2 * M_PI); rgb(cr, pal->star); cairo_fill(cr);
+}

@@ -441,7 +441,7 @@ const char *sky_constellation_at(const Sky *s, double ra, double dec) {
     return "";
 }
 
-int sky_constellation_frame(const Sky *s, const char *id, double *ra, double *dec, double *fov) {
+int sky_constellation_frame(const Sky *s, const char *id, double ratio, double *ra, double *dec, double *fov) {
     double x = 0, y = 0, z = 0, v[3]; int any = 0;
     for (int i = 0; i < s->nbounds; i++) {
         if (strcmp(s->bounds[i].id, id)) continue;
@@ -457,19 +457,20 @@ int sky_constellation_frame(const Sky *s, const char *id, double *ra, double *de
     *ra = norm360(atan2(y, x) / D2R);
     *dec = asin(z / l) / D2R;
     Proj pr; proj_init(&pr, *ra, *dec, 1.0, 0, 0, 0, 0, 0);
-    double m = 0, px, py;
+    double mx = 0, my = 0, px, py;
     for (int i = 0; i < s->nbounds; i++) {
         if (strcmp(s->bounds[i].id, id)) continue;
         for (int r = 0; r < s->bounds[i].parts.nrings; r++) {
             const Ring *g = &s->bounds[i].parts.rings[r];
             for (int k = 0; k < g->n; k++) {
                 proj_xy(&pr, g->xy[2 * k], g->xy[2 * k + 1], &px, &py);
-                if (fabs(px) > m) m = fabs(px);
-                if (fabs(py) > m) m = fabs(py);
+                if (fabs(px) > mx) mx = fabs(px);
+                if (fabs(py) > my) my = fabs(py);
             }
         }
     }
-    double f = 4 * atan(m * 1.08 / 2) / D2R;
+    double hw = (mx > my / ratio ? mx : my / ratio) * 1.08;
+    double f = 4 * atan(hw / 2) / D2R;
     *fov = f < 2 ? 2 : (f > 120 ? 120 : f);
     return 1;
 }

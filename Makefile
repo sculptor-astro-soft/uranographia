@@ -3,15 +3,15 @@ PREFIX  ?= /usr/local
 DATADIR ?= $(PREFIX)/share/uranographia
 CC      ?= cc
 CFLAGS  ?= -O2 -g
-CFLAGS  += -std=gnu99 -Wall -Wextra -Wno-misleading-indentation -DGLIB_DISABLE_DEPRECATION_WARNINGS $(shell pkg-config --cflags gtk+-2.0)
+CFLAGS  += -std=gnu99 -Wall -Wextra -Wno-misleading-indentation -Wno-format-truncation -DGLIB_DISABLE_DEPRECATION_WARNINGS $(shell pkg-config --cflags gtk+-2.0)
 LIBS     = $(shell pkg-config --libs gtk+-2.0) -lm
 
-CORE = src/json.o src/proj.o src/sky.o src/style.o src/render.o src/search.o
+CORE = src/json.o src/proj.o src/sky.o src/style.o src/render.o src/search.o src/maps.o src/sheet.o src/pdf.o
 APP  = uranographia
 
 all: $(APP)
 
-$(APP): $(CORE) src/main.o
+$(APP): $(CORE) src/newmap.o src/main.o
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 src/main.o: src/main.c src/*.h
@@ -41,6 +41,9 @@ uninstall:
 	rm -rf $(DESTDIR)$(DATADIR)
 
 clean:
-	rm -f src/*.o $(APP) tests/render_png
+	rm -f src/*.o $(APP) tests/render_png tests/pdf_test
 
 .PHONY: all check install uninstall clean
+
+tests/pdf_test: tests/pdf_test.c $(CORE)
+	$(CC) $(CFLAGS) -o $@ $^ $(LIBS)

@@ -11,24 +11,49 @@ aparece en la ficha del costado.
 Está escrito en C con GTK2 y Cairo, sin otras dependencias. Compila tal cual en Slackware 15.0 (GTK 2.24, Cairo 1.16)
 y en cualquier Linux o BSD que tenga GTK 2.24.
 
-## Qué hace (versión 0.1)
+## Qué hace (versión 0.2)
 
-- Estilos de ocho atlas clásicos, leídos de `data/styles/*.json`: SA2K, CSA, CDSA, U2K, NSA, SP, PSA y VSA. Cada uno tiene
-  versión **Desk** (negro sobre blanco) y **Field** (blanco sobre negro), y **Color** cuando el atlas la tenía.
-- Estrellas hasta V 11 incluidas: 15 600 con nombre y designación, y 860 000 débiles de AT-HYG. Con los paquetes de
-  Gaia DR3 de Uranographia se llega a V 16. La magnitud límite crece al acercarse, según la densidad de cada atlas.
-- Vía Láctea por niveles, contornos reales de nebulosas (OpenNGC), objetos de cielo profundo, variables, límites y
-  figuras de las constelaciones, eclíptica y ecuador galáctico.
-- **Espejo E-O** para diagonales (cantidad impar de espejos), inversión N-S, rotación libre, norte o sur arriba y rosa N/E.
+Funciona como Uranographia para Android: cada mapa se **genera para una región** (una constelación, un objeto o unas
+coordenadas) y queda guardado como **ficha**. El mapa se mira como una hoja sobre la mesa: se acerca, se mueve y se gira,
+pero sin salir de la hoja.
+
+- **Fichas** en el panel izquierdo, con miniatura, estilo, versión, campo, magnitud, constelación y fecha. Los submapas
+  cuelgan de su mapa.
+- **Nuevo mapa** (Ctrl+N, o escribir un objeto en «Nuevo mapa» y Enter):
+  - centro;
+  - hoja vertical, apaisada o cuadrada;
+  - campo;
+  - magnitud límite: automática según la densidad del atlas impreso, o elegida a mano;
+  - estilo y versión;
+  - capas;
+  - solapamiento con los mapas vecinos;
+  - observador.
+- **Submapas**: botón derecho sobre el mapa → «Nuevo submapa aquí». Es un mapa más profundo de una parte del mapa.
+  Aparece recuadrado sobre su mapa, y con doble clic se abre.
+- Estilos de ocho atlas clásicos (SA2K, CSA, CDSA, U2K, NSA, SP, PSA y VSA). Cada uno tiene versión **Desk**, **Field**
+  y, cuando el atlas la tenía, **Color**. El botón Field de la barra alterna entre Field y la versión anterior.
+- Estrellas hasta V 11 incluidas. Con los paquetes de Gaia DR3 de Uranographia se llega a V 16. Al acercarse aparecen
+  más estrellas débiles, hasta la magnitud límite del mapa.
+- Mapa:
+  - Vía Láctea por niveles;
+  - contornos reales de nebulosas;
+  - objetos de cielo profundo;
+  - variables;
+  - límites y figuras de las constelaciones;
+  - eclíptica y ecuador galáctico;
+  - coordenadas escritas en el borde de la hoja.
+- **Espejo E-O** para diagonales, rotación, norte o sur arriba, rosa N/E.
 - **Visión nocturna**: rojo sobre negro en toda la aplicación, menús y diálogos incluidos (F12).
-- Ventana en tres paneles, como un lector de correo:
-  - a la izquierda, los mapas guardados y los resultados de búsqueda;
-  - en el centro, el mapa y la lista de objetos que hay en él;
-  - a la derecha, la ficha del objeto elegido.
-- Búsqueda por nombre (en inglés y en castellano), por Bayer o Flamsteed, por Messier, NGC, IC o Caldwell, y por coordenadas.
+- **PDF con referencias**, en A5, A4, A3 o Carta, vertical o apaisada. Las referencias van al costado en las páginas
+  apaisadas y debajo del mapa en las verticales:
+  - título;
+  - centro, campo, escala, magnitud límite, proyección, época, constelación y observador;
+  - leyenda de magnitudes y de símbolos;
+  - tabla de objetos por brillo, que sigue en páginas extra si no entra.
+- **Fichas compartibles**: Archivo → Exportar ficha guarda el mapa y sus submapas en el mismo formato
+  `uranographia-maps` de la app Android. Se abren en las dos.
 - Dos aspectos de ventana: el **tema del sistema** o un **clásico Unix** (Motif / NeXT / Window Maker).
-- Exportación a **PDF** en A5, A4, A3 o Carta, con pie de página, y a PNG.
-- Línea de comandos para generar mapas sin abrir la ventana.
+- Línea de comandos para generar mapas y PDF sin abrir la ventana.
 
 ## Compilar
 
@@ -51,30 +76,34 @@ En Slackware, `slackware/uranographia.SlackBuild` arma un paquete `.txz` para `i
 
 | Acción | Cómo |
 |---|---|
-| Mover el mapa | arrastrar, o las flechas del teclado |
-| Acercar o alejar | rueda del ratón, `+` / `−` |
-| Rotar | botón derecho o Mayús + arrastrar; `[` `]` giran 15° |
-| Centrar | doble clic |
-| Ficha de un objeto | clic sobre la estrella o el objeto |
-| Espejo E-O / N-S | `M` / `Mayús+M` |
+| Nuevo mapa | `Ctrl+N`, o escribir en «Nuevo mapa» y Enter |
+| Nuevo submapa | botón derecho sobre el mapa, o `Ctrl+Mayús+N` |
+| Propiedades del mapa | `Alt+Enter` (campo, magnitud, hoja, estilo, capas) |
+| Mover la hoja | arrastrar, o las flechas del teclado |
+| Acercar o alejar | rueda del ratón, `+` / `−`; `0` hoja completa |
+| Rotar | Mayús + arrastrar; `[` `]` giran 15° |
+| Abrir un submapa | doble clic dentro de su recuadro |
+| Información de un objeto | clic sobre la estrella o el objeto |
+| Espejo | `M` |
 | Desk / Field / Color | `D` / `F` / `C` |
 | Norte / Sur arriba | `N` / `S` |
-| Buscar | `/` o `Ctrl+F` |
 | Visión nocturna | `F12` |
-| Guardar mapa / PDF | `Ctrl+S` / `Ctrl+P` |
+| PDF / exportar ficha | `Ctrl+P` / `Ctrl+S` |
 
-Las teclas de una sola letra funcionan con el foco en el mapa, así no interfieren con la búsqueda.
+Las teclas de una sola letra funcionan con el foco en el mapa, así no interfieren al escribir.
 
 ### Línea de comandos
 
 ```
-uranographia --goto "Cruz del Sur" --style u2k --pdf crux.pdf --page a4
-uranographia --goto M8 --fov 6 --style sa2k --color --png laguna.png --size 1600x1100
-uranographia --goto "12h53m -60 20" --fov 3 --field --mirror --pdf campo.pdf
-uranographia --list-styles
+uranographia --goto "Cruz del Sur" --style u2k --pdf crux.pdf
+uranographia --goto M8 --fov 6 --aspect landscape --style sa2k --color --pdf laguna.pdf
+uranographia --goto "12h53m -60 20" --fov 3 --field --mirror --page a5 --pdf campo.pdf --save
+uranographia --list-maps
+uranographia --map Crux --field --pdf crux-field.pdf
 ```
 
-Con `--pdf` o `--png` no se abre la ventana y no hace falta `DISPLAY`. Sirve para scripts y para generar un atlas por lotes.
+Con `--pdf` o `--png` no se abre la ventana y no hace falta `DISPLAY`. Sirve para scripts y para generar un atlas por
+lotes. `--save` guarda el mapa generado entre las fichas.
 
 ## Datos y archivos
 
@@ -82,7 +111,7 @@ Con `--pdf` o `--png` no se abre la ventana y no hace falta `DISPLAY`. Sirve par
 |---|---|
 | Datos del cielo y estilos | `data/` junto al programa, o `$PREFIX/share/uranographia` (o lo que indique `URANOGRAPHIA_DATA`) |
 | Paquetes de estrellas débiles (`.uast`) | `~/.local/share/uranographia/packs/` |
-| Mapas guardados | `~/.local/share/uranographia/maps/*.map` (texto, formato INI) |
+| Fichas (mapas guardados) | `~/.local/share/uranographia/maps.json` (mismo formato que en Android) |
 | Configuración | `~/.config/uranographia/desktop.ini` |
 
 Los paquetes de Gaia DR3 son los mismos de la app Android. Se bajan de la release `packs-v1` de

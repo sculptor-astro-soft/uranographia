@@ -32,6 +32,11 @@ void drawn_clear(DrawnList *d);
 void render_chart(cairo_t *cr, double w, double h, const Proj *p, const Sky *sky, const Style *st, const Palette *pal,
                   const ChartOpts *opt, double mm, double mlim, DrawnList *drawn);
 
+/* A legend symbol: a deep-sky object of `type` ("G", "OCl", "GCl", "PN", "Neb", "Cl+N") centred at (x, y). */
+void render_symbol(cairo_t *cr, const char *type, double x, double y, double mm, const Style *st, const Palette *pal);
+/* A star of magnitude m in a legend, with its ring. */
+void render_star(cairo_t *cr, double x, double y, double m, double mlim, double mm, const Style *st, const Palette *pal);
+
 double star_diam(double m, double mlim, const Style *st, const Palette *pal);
 double mag_for_density(double density, double mm_per_deg, double local);
 double mag_limit_for(double fov_deg, double max_mag);

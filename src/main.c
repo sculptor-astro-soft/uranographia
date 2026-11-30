@@ -1,21 +1,29 @@
 /*
  * Uranographia Desktop — classic star charts for the Unix desktop (GTK2 + Cairo).
- * Sculptor Astro Soft.
+ * Sculptor Astro Soft. GPL v3 or later.
+ *
+ * Uranographia mode: maps are generated for a region (recipes kept as cards) and viewed like a sheet of paper on
+ * the table: zoom, pan and rotation stay within the sheet.
  */
 #include <gtk/gtk.h>
 #include <gdk/gdkkeysyms.h>
-#include <cairo-pdf.h>
 #include <math.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include "newmap.h"
+#include "pdf.h"
 #include "render.h"
 #include "search.h"
+#include "sheet.h"
 
 #define APP_NAME "Uranographia Desktop"
-#define APP_VERSION "0.1"
+#define APP_VERSION "0.2"
+#define ZOOM_MAX 40.0
+#define THUMB_W 64
 
 #ifndef DATADIR
 #define DATADIR "/usr/local/share/uranographia"
@@ -24,70 +32,65 @@
 typedef struct {
     Sky sky;
     Style styles[NSTYLES]; int nstyles;
-    int style;              /* index in styles */
-    int field;              /* Field version (white stars on black) */
-    int night;
-    int theme;              /* 0 system, 1 classic */
-    double ra, dec, fov, rot;
-    int mirror, flipv;
-    double max_mag, size_factor;
-    ChartOpts opt;
+    MapList maps;
+    long long cur;              /* the map on the table, 0 = none */
+    int night, theme, page;     /* page: index in PAGE_SIZES for the PDF */
+    int last_desk;              /* version to go back to when Field is turned off */
+    char observer[64];
+    /* the view of the sheet: never saved in the map */
+    double zoom, offx, offy, rot;
 
-    /* the window */
-    GtkWidget *win, *area, *status, *entry, *mag_spin, *size_spin;
-    GtkWidget *results_view, *objects_view, *maps_view, *info_view;
-    GtkListStore *results, *objects, *maps;
+    GtkWidget *win, *area, *status, *entry, *size_spin, *cards_view, *objects_view, *info_view, *toolbar;
+    GtkTreeStore *cards;
+    GtkListStore *objects;
     GtkUIManager *ui;
     GtkActionGroup *actions;
-    int updating;           /* while syncing toggles from code */
+    GHashTable *thumbs;         /* map id → GdkPixbuf */
+    int updating;
 
-    /* the chart image and what was drawn on it */
-    cairo_surface_t *img; int img_w, img_h; int dirty;
+    cairo_surface_t *img; int img_w, img_h;
     Proj proj; double mlim, mm;
     DrawnList drawn;
     guint idle;
 
-    /* dragging */
-    int dragging, rotating; double px0, py0; Proj p0; double rot0;
-    /* selection */
+    int dragging, rotating; double px0, py0, ox0, oy0, rot0;
     int has_sel; double sel_ra, sel_dec;
 
-    char **rc_default;      /* the system's gtkrc files */
-    char datadir[512];
-    char confdir[512], mapsdir[512];
-    Target hits[64]; int nhits;
+    char **rc_default;
+    char datadir[512], confdir[512], maps_path[600];
 } App;
 
 static App A;
 
-/* ---------- small helpers ---------- */
+static void queue_render(void);
+static void fill_cards(void);
+static void fill_objects(void);
+static void sync_actions(void);
+static void open_map(long long id);
 
-static const Palette *version_palette(const Style *st, int ver);
+/* ---------- helpers ---------- */
 
-static const Palette *current_palette(Palette *night_buf) {
-    const Style *st = &A.styles[A.style];
-    if (A.night) { palette_night(style_field(st), night_buf); return night_buf; }
-    return version_palette(st, A.field);
+static MapRecipe *cur_map(void) { return A.cur ? maps_get(&A.maps, A.cur) : NULL; }
+
+static const Style *style_by_id(const char *id) {
+    for (int i = 0; i < A.nstyles; i++) if (!strcmp(A.styles[i].id, id)) return &A.styles[i];
+    return &A.styles[0];
 }
-
-/* Version 0 Desk (black on white), 1 Field (white on black), 2 Color (the style's colour edition). */
-static const Palette *version_palette(const Style *st, int ver) {
-    if (ver == 1) return style_field(st);
-    for (int i = 0; i < st->npal; i++) if (!strcmp(st->pal[i].id, ver == 2 ? "deluxe" : "desk")) return &st->pal[i];
-    for (int i = 0; i < st->npal; i++) if (ver == 2 && !strcmp(st->pal[i].id, "color")) return &st->pal[i];
-    return style_desk(st);
+static int style_index(const char *id) {
+    for (int i = 0; i < A.nstyles; i++) if (!strcmp(A.styles[i].id, id)) return i;
+    return 0;
 }
-
-static double scale_for(double fov, int w) { return w / 2.0 / (2 * tan(fov * D2R / 4)); }
 
 static void fmt_ra(double ra, char *o, size_t n) {
     double h = ra / 15; int hh = (int)h; double m = (h - hh) * 60; int mm = (int)m; double s = (m - mm) * 60;
-    if (s >= 59.95) { s = 0; mm++; } if (mm >= 60) { mm = 0; hh = (hh + 1) % 24; }
+    if (s >= 59.95) { s = 0; mm++; }
+    if (mm >= 60) { mm = 0; hh = (hh + 1) % 24; }
     snprintf(o, n, "%02dh %02dm %04.1fs", hh, mm, s);
 }
 static void fmt_dec(double dec, char *o, size_t n) {
     double a = fabs(dec); int d = (int)a; double m = (a - d) * 60; int mm = (int)m; double s = (m - mm) * 60;
-    if (s >= 59.5) { s = 0; mm++; } if (mm >= 60) { mm = 0; d++; }
+    if (s >= 59.5) { s = 0; mm++; }
+    if (mm >= 60) { mm = 0; d++; }
     snprintf(o, n, "%s%02d° %02d′ %02.0f″", dec < 0 ? "−" : "+", d, mm, s);
 }
 
@@ -97,18 +100,24 @@ static void mkdirs(const char *path) {
     mkdir(tmp, 0755);
 }
 
-static void queue_render(void);
-static void update_status(double mx, double my, int has_mouse);
-static void fill_objects(void);
-static void show_info_point(double ra, double dec, double x, double y);
+static void save_maps(void) {
+    char *dir = g_path_get_dirname(A.maps_path); mkdirs(dir); g_free(dir);
+    if (maps_save(&A.maps, A.maps_path) < 0) {
+        GtkWidget *m = gtk_message_dialog_new(GTK_WINDOW(A.win), GTK_DIALOG_MODAL, GTK_MESSAGE_ERROR, GTK_BUTTONS_CLOSE,
+                                              "No pude guardar los mapas en %s", A.maps_path);
+        gtk_dialog_run(GTK_DIALOG(m)); gtk_widget_destroy(m);
+    }
+}
+
+static void say(const char *msg) {
+    gtk_statusbar_pop(GTK_STATUSBAR(A.status), 2);
+    gtk_statusbar_push(GTK_STATUSBAR(A.status), 2, msg);
+}
 
 /* ---------- themes ---------- */
 
-static GtkWidget *TOOLBAR;
-
 static void apply_theme(void) {
-    /* the stock icons are in colour: at night the toolbar shows only words */
-    if (TOOLBAR) gtk_toolbar_set_style(GTK_TOOLBAR(TOOLBAR), A.night ? GTK_TOOLBAR_TEXT : GTK_TOOLBAR_BOTH);
+    if (A.toolbar) gtk_toolbar_set_style(GTK_TOOLBAR(A.toolbar), A.night ? GTK_TOOLBAR_TEXT : GTK_TOOLBAR_BOTH);
     int n = 0;
     while (A.rc_default && A.rc_default[n]) n++;
     char **files = g_new0(char *, n + 3);
@@ -124,24 +133,17 @@ static void apply_theme(void) {
 
 /* ---------- settings ---------- */
 
-static void settings_path(char *o, size_t n) { snprintf(o, n, "%s/desktop.ini", A.confdir); }
-
 static void load_settings(void) {
-    char path[1024]; settings_path(path, sizeof path);
+    char path[1024]; snprintf(path, sizeof path, "%s/desktop.ini", A.confdir);
     GKeyFile *k = g_key_file_new();
     if (g_key_file_load_from_file(k, path, 0, NULL)) {
-        GError *e = NULL; double v;
-#define DBL(key, dst) do { e = NULL; v = g_key_file_get_double(k, "view", key, &e); if (!e) dst = v; else g_error_free(e); } while (0)
-#define INT(key, dst) do { e = NULL; int i = g_key_file_get_integer(k, "view", key, &e); if (!e) dst = i; else g_error_free(e); } while (0)
-        DBL("ra", A.ra); DBL("dec", A.dec); DBL("fov", A.fov); DBL("rot", A.rot);
-        DBL("max_mag", A.max_mag); DBL("size", A.size_factor);
-        INT("mirror", A.mirror); INT("flipv", A.flipv); INT("field", A.field); INT("theme", A.theme);
-        INT("figures", A.opt.figures); INT("milkyway", A.opt.milkyway); INT("boundaries", A.opt.boundaries);
-        INT("grid", A.opt.grid); INT("ecliptic", A.opt.ecliptic); INT("gal_eq", A.opt.gal_eq); INT("labels", A.opt.labels);
-        char *s = g_key_file_get_string(k, "view", "style", NULL);
-        if (s) { for (int i = 0; i < A.nstyles; i++) if (!strcmp(A.styles[i].id, s)) A.style = i; g_free(s); }
-#undef DBL
-#undef INT
+        GError *e = NULL;
+        int v = g_key_file_get_integer(k, "app", "theme", &e); if (!e) A.theme = v; else g_clear_error(&e);
+        v = g_key_file_get_integer(k, "app", "page", &e); if (!e && v >= 0 && v < NPAGE_SIZES) A.page = v; else g_clear_error(&e);
+        char *s = g_key_file_get_string(k, "app", "last_map", NULL);
+        if (s) { A.cur = g_ascii_strtoll(s, NULL, 10); g_free(s); }
+        s = g_key_file_get_string(k, "app", "observer", NULL);
+        if (s) { snprintf(A.observer, sizeof A.observer, "%s", s); g_free(s); }
     }
     g_key_file_free(k);
 }
@@ -149,38 +151,49 @@ static void load_settings(void) {
 static void save_settings(void) {
     mkdirs(A.confdir);
     GKeyFile *k = g_key_file_new();
-    g_key_file_set_double(k, "view", "ra", A.ra); g_key_file_set_double(k, "view", "dec", A.dec);
-    g_key_file_set_double(k, "view", "fov", A.fov); g_key_file_set_double(k, "view", "rot", A.rot);
-    g_key_file_set_double(k, "view", "max_mag", A.max_mag); g_key_file_set_double(k, "view", "size", A.size_factor);
-    g_key_file_set_integer(k, "view", "mirror", A.mirror); g_key_file_set_integer(k, "view", "flipv", A.flipv);
-    g_key_file_set_integer(k, "view", "field", A.field); g_key_file_set_integer(k, "view", "theme", A.theme);
-    g_key_file_set_integer(k, "view", "figures", A.opt.figures); g_key_file_set_integer(k, "view", "milkyway", A.opt.milkyway);
-    g_key_file_set_integer(k, "view", "boundaries", A.opt.boundaries); g_key_file_set_integer(k, "view", "grid", A.opt.grid);
-    g_key_file_set_integer(k, "view", "ecliptic", A.opt.ecliptic); g_key_file_set_integer(k, "view", "gal_eq", A.opt.gal_eq);
-    g_key_file_set_integer(k, "view", "labels", A.opt.labels);
-    g_key_file_set_string(k, "view", "style", A.styles[A.style].id);
-    char path[1024]; settings_path(path, sizeof path);
+    g_key_file_set_integer(k, "app", "theme", A.theme);
+    g_key_file_set_integer(k, "app", "page", A.page);
+    char id[32]; snprintf(id, sizeof id, "%lld", A.cur);
+    g_key_file_set_string(k, "app", "last_map", id);
+    g_key_file_set_string(k, "app", "observer", A.observer);
+    char path[1024]; snprintf(path, sizeof path, "%s/desktop.ini", A.confdir);
     gsize len; char *data = g_key_file_to_data(k, &len, NULL);
     g_file_set_contents(path, data, (gssize)len, NULL);
     g_free(data); g_key_file_free(k);
 }
 
-/* ---------- rendering ---------- */
+/* ---------- the chart on the table ---------- */
 
-static double chart_mlim(const Proj *p, double mm) {
-    const Style *st = &A.styles[A.style];
-    double mm_per_deg = p->scale * D2R / mm;
-    double local = sky_local_density(&A.sky, p->ra0, p->dec0, fmax(5.0, fmin(A.fov, 60)));
-    double m = mag_for_density(st->density, mm_per_deg, local);
-    double top = fmin(A.max_mag, sky_reach(&A.sky));
-    if (m > top) m = top;
-    if (m < fmin(top, 5.0)) m = fmin(top, 5.0);
-    return m;
+static double fit_scale(const MapRecipe *r, int w, int h) {
+    return fmin(w * 0.47 / map_outer_w(r), h * 0.47 / map_outer_h(r));
 }
 
-static void make_proj(Proj *p, int w, int h) {
-    proj_init(p, A.ra, A.dec, scale_for(A.fov, w), w / 2.0, h / 2.0, A.rot, A.mirror, A.flipv);
+static void make_proj(const MapRecipe *r, Proj *p, int w, int h) {
+    proj_init(p, r->ra, r->dec, fit_scale(r, w, h) * A.zoom, w / 2.0 + A.offx, h / 2.0 + A.offy, A.rot, r->mirror, 0);
 }
+
+/* Faintest stars at the present zoom: fewer when the whole sheet is seen, all of them up close (as on Android). */
+static double shown_mag(const MapRecipe *r, const Style *st, const Proj *p) {
+    double mm_per_deg = p->scale * D2R / A.mm;
+    double local = sky_local_density(&A.sky, r->ra, r->dec, fmax(5.0, fmin(r->fov, 60)));
+    double m = mag_for_density(st->density * (r->density > 0 ? r->density : 1), mm_per_deg, local);
+    double top = fmin(r->mlim, sky_reach(&A.sky));
+    return fmax(fmin(m, top), fmin(top, 5.0));
+}
+
+static void table_color(cairo_t *cr, int version) {
+    if (A.night) cairo_set_source_rgb(cr, 0.03, 0, 0);
+    else if (version == 1) cairo_set_source_rgb(cr, 0.16, 0.16, 0.17);
+    else cairo_set_source_rgb(cr, 0.50, 0.50, 0.51);
+}
+
+static int collect_subs(long long id, MapRecipe *out, int max) {
+    int n = 0;
+    for (int i = 0; i < A.maps.n && n < max; i++) if (A.maps.items[i].parent_id == id) out[n++] = A.maps.items[i];
+    return n;
+}
+
+static void update_status(double mx, double my, int has_mouse);
 
 static void render_now(void) {
     GtkAllocation al; gtk_widget_get_allocation(A.area, &al);
@@ -191,21 +204,43 @@ static void render_now(void) {
         A.img = cairo_image_surface_create(CAIRO_FORMAT_RGB24, w, h);
         A.img_w = w; A.img_h = h;
     }
-    make_proj(&A.proj, w, h);
-    A.mlim = chart_mlim(&A.proj, A.mm);
-    Palette nb; const Palette *pal = current_palette(&nb);
-    const Style *st = &A.styles[A.style];
-    ChartOpts o = A.opt;
-    o.size_factor = A.size_factor; o.adaptive_size = 1;
-    o.dso_per_cm2 = st->density / st->dso_ratio * 1.6;
-    o.grid_dec = auto_dec_step(st, A.fov);
     cairo_t *cr = cairo_create(A.img);
-    render_chart(cr, w, h, &A.proj, &A.sky, st, pal, &o, A.mm, A.mlim, &A.drawn);
-    /* selection ring */
-    if (A.has_sel) {
+    MapRecipe *r = cur_map();
+    drawn_clear(&A.drawn);
+    if (!r) {
+        table_color(cr, 0); cairo_paint(cr);
+        PangoLayout *ly = pango_cairo_create_layout(cr);
+        PangoFontDescription *fd = pango_font_description_from_string("Sans 11");
+        pango_layout_set_font_description(ly, fd);
+        pango_layout_set_alignment(ly, PANGO_ALIGN_CENTER);
+        pango_layout_set_text(ly, "Todavía no hay mapas.\n\nArchivo → Nuevo mapa (Ctrl+N)\no escribí un objeto en «Nuevo mapa» y Enter.", -1);
+        int tw, th; pango_layout_get_pixel_size(ly, &tw, &th);
+        cairo_set_source_rgb(cr, A.night ? 0.6 : 0.95, A.night ? 0 : 0.95, A.night ? 0 : 0.95);
+        cairo_move_to(cr, (w - tw) / 2.0, (h - th) / 2.0);
+        pango_cairo_show_layout(cr, ly);
+        pango_font_description_free(fd); g_object_unref(ly);
+        cairo_destroy(cr);
+        update_status(0, 0, 0);
+        return;
+    }
+    const Style *st = style_by_id(r->style);
+    int ver = recipe_version(r);
+    Palette nb; const Palette *pal = sheet_palette(st, ver, A.night, &nb);
+    make_proj(r, &A.proj, w, h);
+    A.mlim = shown_mag(r, st, &A.proj);
+    table_color(cr, ver); cairo_paint(cr);
+    ChartOpts o; sheet_opts(r, st, &o);
+    o.adaptive_size = 1;
+    o.dso_per_cm2 = st->density * (r->density > 0 ? r->density : 1) / st->dso_ratio;
+    MapRecipe subs[64]; int ns = collect_subs(r->id, subs, 64);
+    Col frame = { 0.1, 0.1, 0.1, 1 };
+    if (A.night) { frame.r = 0.5; frame.g = 0; frame.b = 0; }
+    draw_sheet(cr, w, h, r, &A.proj, &A.sky, st, pal, &o, A.mm, A.mlim, frame, subs, ns, &A.drawn);
+
+    if (A.has_sel && map_contains_sheet(r, A.sel_ra, A.sel_dec)) {
         double x, y;
         if (proj_xy(&A.proj, A.sel_ra, A.sel_dec, &x, &y) > 0) {
-            cairo_set_source_rgb(cr, A.night ? 0.8 : 0.85, A.night ? 0 : 0.1, A.night ? 0 : 0.1);
+            cairo_set_source_rgb(cr, A.night ? 0.85 : 0.85, A.night ? 0 : 0.1, A.night ? 0 : 0.1);
             cairo_set_line_width(cr, 1.5);
             cairo_new_path(cr);
             cairo_arc(cr, x, y, 3.2 * A.mm, 0, 2 * M_PI); cairo_stroke(cr);
@@ -217,21 +252,20 @@ static void render_now(void) {
             cairo_stroke(cr);
         }
     }
-    /* orientation rose: N and E arrows in the lower right corner */
+    /* orientation rose on the table, lower right */
     {
-        double cx = w - 9 * A.mm, cy = h - 9 * A.mm, L = 6 * A.mm;
-        double na = proj_north_angle(&A.proj, A.ra, A.dec);
-        double ea = na - proj_east_sign(&A.proj, A.ra, A.dec) * M_PI / 2;
-        cairo_set_source_rgb(cr, pal->text.r, pal->text.g, pal->text.b);
-        cairo_set_line_width(cr, 1.2);
+        double cx = w - 10 * A.mm, cy = h - 10 * A.mm, L = 6 * A.mm;
+        double na = proj_north_angle(&A.proj, r->ra, r->dec);
+        double ea = na - proj_east_sign(&A.proj, r->ra, r->dec) * M_PI / 2;
+        if (A.night) cairo_set_source_rgb(cr, 0.7, 0, 0); else cairo_set_source_rgb(cr, 0.95, 0.95, 0.95);
+        cairo_set_line_width(cr, 1.3);
         cairo_new_path(cr);
         PangoLayout *ly = pango_cairo_create_layout(cr);
         PangoFontDescription *fd = pango_font_description_from_string("Sans Bold 8");
         pango_layout_set_font_description(ly, fd);
         const char *lt[2] = { "N", "E" }; double an[2] = { na, ea }; double ln[2] = { L, L * 0.7 };
         for (int k = 0; k < 2; k++) {
-            double ex = cx + ln[k] * cos(an[k]), ey = cy + ln[k] * sin(an[k]);
-            cairo_move_to(cr, cx, cy); cairo_line_to(cr, ex, ey); cairo_stroke(cr);
+            cairo_move_to(cr, cx, cy); cairo_line_to(cr, cx + ln[k] * cos(an[k]), cy + ln[k] * sin(an[k])); cairo_stroke(cr);
             pango_layout_set_text(ly, lt[k], -1);
             int tw, th; pango_layout_get_pixel_size(ly, &tw, &th);
             cairo_move_to(cr, cx + (ln[k] + 2 * A.mm) * cos(an[k]) - tw / 2.0, cy + (ln[k] + 2 * A.mm) * sin(an[k]) - th / 2.0);
@@ -240,8 +274,6 @@ static void render_now(void) {
         pango_font_description_free(fd); g_object_unref(ly);
     }
     cairo_destroy(cr);
-    A.dirty = 0;
-    fill_objects();
     update_status(0, 0, 0);
 }
 
@@ -254,7 +286,6 @@ static gboolean idle_render(gpointer d) {
 }
 
 static void queue_render(void) {
-    A.dirty = 1;
     if (!A.idle) A.idle = g_idle_add_full(G_PRIORITY_DEFAULT_IDLE, idle_render, NULL, NULL);
 }
 
@@ -275,27 +306,136 @@ static gboolean on_expose(GtkWidget *w, GdkEventExpose *ev, gpointer d) {
 
 static void update_status(double mx, double my, int has_mouse) {
     char buf[512], ra[32], de[32];
-    const Style *st = &A.styles[A.style];
-    const char *ver = A.night ? "Noche" : (A.field == 1 ? "Field" : (A.field == 2 ? "Color" : "Desk"));
+    MapRecipe *r = cur_map();
     size_t l = 0;
+    if (!r) { gtk_statusbar_pop(GTK_STATUSBAR(A.status), 1); gtk_statusbar_push(GTK_STATUSBAR(A.status), 1, " Sin mapa"); return; }
+    const Style *st = style_by_id(r->style);
+    static const char *VER[] = { "Desk", "Field", "Color" };
     if (has_mouse) {
-        double r, d; proj_inv(&A.proj, mx, my, &r, &d);
-        fmt_ra(r, ra, sizeof ra); fmt_dec(d, de, sizeof de);
-        l += (size_t)snprintf(buf + l, sizeof buf - l, " AR %s   Dec %s   %s   │", ra, de, sky_constellation_at(&A.sky, r, d));
-    } else {
-        fmt_ra(A.ra, ra, sizeof ra); fmt_dec(A.dec, de, sizeof de);
-        l += (size_t)snprintf(buf + l, sizeof buf - l, " Centro %s  %s   │", ra, de);
+        double a, d; proj_inv(&A.proj, mx, my, &a, &d);
+        if (map_contains_sheet(r, a, d)) {
+            fmt_ra(a, ra, sizeof ra); fmt_dec(d, de, sizeof de);
+            l += (size_t)snprintf(buf + l, sizeof buf - l, " AR %s  Dec %s  %s  │", ra, de, sky_constellation_at(&A.sky, a, d));
+        }
     }
-    double fh = A.img_w > 0 ? A.fov * A.img_h / A.img_w : A.fov;
-    l += (size_t)snprintf(buf + l, sizeof buf - l, "  Campo %.1f°×%.1f°  │  mag %.1f  │  %s %s", A.fov, fh, A.mlim, st->sigla, ver);
-    if (A.rot != 0) l += (size_t)snprintf(buf + l, sizeof buf - l, "  │  rot %.0f°", A.rot);
-    if (A.mirror || A.flipv) l += (size_t)snprintf(buf + l, sizeof buf - l, "  │  %s", A.mirror && A.flipv ? "INVERTIDO 180°" : (A.mirror ? "ESPEJADO E-O" : "ESPEJADO N-S"));
-    if (A.drawn.faint) snprintf(buf + l, sizeof buf - l, "  │  %ld estrellas débiles", A.drawn.faint);
+    l += (size_t)snprintf(buf + l, sizeof buf - l, "  %s  │  %s %s  │  %.1f° × %.1f°  │  mag ", r->name, st->sigla,
+                          A.night ? "Noche" : VER[recipe_version(r)], r->fov, map_fov_h(r));
+    if (A.mlim < r->mlim - 0.05) l += (size_t)snprintf(buf + l, sizeof buf - l, "%.1f/", A.mlim);
+    l += (size_t)snprintf(buf + l, sizeof buf - l, "%.1f", r->mlim);
+    if (A.zoom > 1.01) l += (size_t)snprintf(buf + l, sizeof buf - l, "  │  ×%.1f", A.zoom);
+    if (fabs(A.rot) > 0.01) l += (size_t)snprintf(buf + l, sizeof buf - l, "  │  rot %.0f°", A.rot);
+    if (r->mirror) snprintf(buf + l, sizeof buf - l, "  │  ESPEJADO");
     gtk_statusbar_pop(GTK_STATUSBAR(A.status), 1);
     gtk_statusbar_push(GTK_STATUSBAR(A.status), 1, buf);
 }
 
-/* ---------- object list and info ---------- */
+/* ---------- cards ---------- */
+
+enum { CC_THUMB, CC_TEXT, CC_ID, CC_N };
+
+static GdkPixbuf *to_pixbuf(cairo_surface_t *s) {
+    int w = cairo_image_surface_get_width(s), h = cairo_image_surface_get_height(s);
+    GdkPixbuf *pb = gdk_pixbuf_new(GDK_COLORSPACE_RGB, TRUE, 8, w, h);
+    cairo_surface_flush(s);
+    unsigned char *src = cairo_image_surface_get_data(s), *dst = gdk_pixbuf_get_pixels(pb);
+    int ss = cairo_image_surface_get_stride(s), ds = gdk_pixbuf_get_rowstride(pb);
+    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+        unsigned v = *(unsigned *)(src + y * ss + 4 * x), a = v >> 24;
+        unsigned char *o = dst + y * ds + 4 * x;
+        o[0] = a ? (unsigned char)(((v >> 16) & 255) * 255 / a) : 0;
+        o[1] = a ? (unsigned char)(((v >> 8) & 255) * 255 / a) : 0;
+        o[2] = a ? (unsigned char)((v & 255) * 255 / a) : 0;
+        o[3] = (unsigned char)a;
+    }
+    return pb;
+}
+
+static GdkPixbuf *thumb_for(const MapRecipe *r) {
+    char key[96]; snprintf(key, sizeof key, "%lld/%d/%s/%.3f", r->id, recipe_version(r), r->style, r->fov + r->ra + r->dec + r->aspect + r->mlim);
+    GdkPixbuf *pb = g_hash_table_lookup(A.thumbs, key);
+    if (pb) return pb;
+    int w = r->aspect == ASPECT_PORTRAIT ? THUMB_W * 3 / 4 : THUMB_W;
+    cairo_surface_t *s = map_thumbnail(r, &A.sky, style_by_id(r->style), recipe_version(r), w);
+    pb = to_pixbuf(s);
+    cairo_surface_destroy(s);
+    g_hash_table_insert(A.thumbs, g_strdup(key), pb);
+    return pb;
+}
+
+static void card_text(const MapRecipe *r, char *o, size_t n) {
+    static const char *VER[] = { "Desk", "Field", "Color" };
+    const Style *st = style_by_id(r->style);
+    GDateTime *dt = g_date_time_new_from_unix_local(r->created / 1000);
+    char *date = dt ? g_date_time_format(dt, "%d/%m/%Y") : g_strdup("");
+    if (dt) g_date_time_unref(dt);
+    GString *grey = g_string_new(NULL);
+    if (r->con[0]) g_string_append_printf(grey, "%s · ", sky_con_name(&A.sky, r->con));
+    g_string_append(grey, date);
+    if (r->observer[0]) g_string_append_printf(grey, " · %s", r->observer);
+    char *name = g_markup_escape_text(r->name, -1), *g = g_markup_escape_text(grey->str, -1);
+    snprintf(o, n, "<b>%s</b>\n<small>%s · %s · %.0f°×%.0f° · mag %.1f</small>\n<small><span foreground=\"#777777\">%s</span></small>",
+             name, st->sigla, VER[recipe_version(r)], r->fov, map_fov_h(r), r->mlim, g);
+    g_free(name); g_free(g); g_free(date); g_string_free(grey, TRUE);
+}
+
+static int cmp_created_desc(const void *a, const void *b) {
+    long long x = (*(MapRecipe *const *)a)->created, y = (*(MapRecipe *const *)b)->created;
+    return x < y ? 1 : (x > y ? -1 : 0);
+}
+
+static void fill_cards(void) {
+    A.updating++;
+    gtk_tree_store_clear(A.cards);
+    int n = A.maps.n;
+    MapRecipe **v = malloc(sizeof(MapRecipe *) * (size_t)(n ? n : 1));
+    for (int i = 0; i < n; i++) v[i] = &A.maps.items[i];
+    qsort(v, (size_t)n, sizeof(MapRecipe *), cmp_created_desc);
+    GtkTreeIter sel_it; int have_sel = 0;
+    for (int i = 0; i < n; i++) {
+        if (v[i]->parent_id && maps_get(&A.maps, v[i]->parent_id)) continue;
+        GtkTreeIter it; char text[1024];
+        card_text(v[i], text, sizeof text);
+        gtk_tree_store_append(A.cards, &it, NULL);
+        gtk_tree_store_set(A.cards, &it, CC_THUMB, thumb_for(v[i]), CC_TEXT, text, CC_ID, v[i]->id, -1);
+        if (v[i]->id == A.cur) { sel_it = it; have_sel = 1; }
+        for (int k = 0; k < n; k++) {
+            if (v[k]->parent_id != v[i]->id) continue;
+            GtkTreeIter ch;
+            card_text(v[k], text, sizeof text);
+            gtk_tree_store_append(A.cards, &ch, &it);
+            gtk_tree_store_set(A.cards, &ch, CC_THUMB, thumb_for(v[k]), CC_TEXT, text, CC_ID, v[k]->id, -1);
+            if (v[k]->id == A.cur) { sel_it = ch; have_sel = 1; }
+        }
+    }
+    free(v);
+    gtk_tree_view_expand_all(GTK_TREE_VIEW(A.cards_view));
+    if (have_sel) {
+        GtkTreePath *p = gtk_tree_model_get_path(GTK_TREE_MODEL(A.cards), &sel_it);
+        gtk_tree_selection_select_path(gtk_tree_view_get_selection(GTK_TREE_VIEW(A.cards_view)), p);
+        gtk_tree_view_scroll_to_cell(GTK_TREE_VIEW(A.cards_view), p, NULL, FALSE, 0, 0);
+        gtk_tree_path_free(p);
+    }
+    A.updating--;
+}
+
+static void on_card_selected(GtkTreeSelection *sel, gpointer d) {
+    (void)d;
+    GtkTreeModel *m; GtkTreeIter it; gint64 id;
+    if (A.updating || !gtk_tree_selection_get_selected(sel, &m, &it)) return;
+    gtk_tree_model_get(m, &it, CC_ID, &id, -1);
+    if (id != A.cur) open_map(id);
+}
+
+/* The map changed: save it, redraw its card and the chart. */
+static void map_changed(void) {
+    save_maps();
+    fill_cards();
+    fill_objects();
+    sync_actions();
+    queue_render();
+}
+
+/* ---------- objects and information ---------- */
 
 enum { OC_NAME, OC_TYPE, OC_MAG, OC_RA, OC_DEC, OC_N };
 
@@ -310,34 +450,31 @@ static void mag_cell(GtkTreeViewColumn *c, GtkCellRenderer *r, GtkTreeModel *m, 
 
 static void fill_objects(void) {
     gtk_list_store_clear(A.objects);
-    for (int i = 0; i < A.drawn.n; i++) {
-        Drawn *d = &A.drawn.items[i];
+    MapRecipe *r = cur_map();
+    if (!r) return;
+    MapObject *o; int n = map_objects(r, &A.sky, &o);
+    for (int i = 0; i < n; i++) {
         Target t; const char *type = "";
-        if (d->kind == 0) {
-            const Star *s = &A.sky.stars[d->index];
-            if (!s->proper[0] && !s->bayer[0] && !s->flam[0]) continue;
-            star_target(&A.sky, s, &t); type = "Estrella";
-        } else if (d->kind == 1) {
-            dso_target(&A.sky.dso[d->index], &t); type = dso_type_name(A.sky.dso[d->index].type);
-        } else {
-            const Variable *v = &A.sky.vars[d->index];
+        double mag = o[i].mag;
+        if (o[i].kind == 0) { star_target(&A.sky, &A.sky.stars[o[i].index], &t); type = "Estrella"; }
+        else if (o[i].kind == 1) { dso_target(&A.sky.dso[o[i].index], &t); type = dso_type_name(A.sky.dso[o[i].index].type); }
+        else {
+            const Variable *v = &A.sky.vars[o[i].index];
             memset(&t, 0, sizeof t);
             snprintf(t.label, sizeof t.label, "%s %s", v->name, sky_constellation_at(&A.sky, v->ra, v->dec));
-            t.ra = v->ra; t.dec = v->dec; t.mag = v->vmax; type = "Variable";
+            t.ra = v->ra; t.dec = v->dec; type = "Variable";
         }
         GtkTreeIter it;
-        double mag = (d->kind == 1 && isnan(A.sky.dso[d->index].mag)) ? 99 : t.mag;
         gtk_list_store_append(A.objects, &it);
         gtk_list_store_set(A.objects, &it, OC_NAME, t.label, OC_TYPE, type, OC_MAG, mag, OC_RA, t.ra, OC_DEC, t.dec, -1);
     }
+    free(o);
 }
 
 static void info_set(const char *text) {
-    GtkTextBuffer *b = gtk_text_view_get_buffer(GTK_TEXT_VIEW(A.info_view));
-    gtk_text_buffer_set_text(b, text, -1);
+    gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(A.info_view)), text, -1);
 }
 
-/* A line "Key: value" */
 static size_t kv(char *o, size_t n, size_t l, const char *k, const char *v) {
     if (l >= n) return l;
     return l + (size_t)snprintf(o + l, n - l, "%-11s %s\n", k, v);
@@ -350,7 +487,6 @@ static void faint_hit(double ra, double dec, double m, void *ud) {
     if (d < h->tol && d < h->best) { h->best = d; h->m = m; h->bra = ra; h->bdec = dec; }
 }
 
-/* What is under the screen point (x, y): the nearest star or object drawn, else a faint star, else the sky. */
 static void show_info_point(double ra_click, double dec_click, double x, double y) {
     double tol = 2.5 * A.mm; int bi = -1; double bd = 1e9;
     for (int i = 0; i < A.drawn.n; i++) {
@@ -417,165 +553,11 @@ static void show_info_point(double ra_click, double dec_click, double x, double 
         snprintf(c, sizeof c, "%s%s%s", sky_con_name(&A.sky, con), es ? " · " : "", es ? es : "");
         l = kv(buf, sizeof buf, l, "Constelación", c);
     }
-    snprintf(c, sizeof c, "%.2f°", ang_sep(A.sel_ra, A.sel_dec, A.ra, A.dec));
-    kv(buf, sizeof buf, l, "Al centro", c);
+    MapRecipe *r = cur_map();
+    if (r) { snprintf(c, sizeof c, "%.2f°", ang_sep(A.sel_ra, A.sel_dec, r->ra, r->dec)); kv(buf, sizeof buf, l, "Al centro", c); }
     A.has_sel = 1;
     info_set(buf);
     queue_render();
-}
-
-/* ---------- navigation ---------- */
-
-static void go_to(double ra, double dec, double fov) {
-    A.ra = norm360(ra); A.dec = fmax(-90, fmin(90, dec));
-    if (fov > 0) A.fov = fov;
-    queue_render();
-}
-
-static void zoom_by(double f, double x, double y) {
-    double nf = fmax(0.2, fmin(160, A.fov * f));
-    if (x >= 0) {
-        /* keep the sky under the pointer where it is */
-        double ra, dec; proj_inv(&A.proj, x, y, &ra, &dec);
-        Proj np; proj_init(&np, A.ra, A.dec, scale_for(nf, A.img_w), A.img_w / 2.0, A.img_h / 2.0, A.rot, A.mirror, A.flipv);
-        double ra2, dec2; proj_inv(&np, x, y, &ra2, &dec2);
-        double cr, cd;
-        /* move the centre by the difference, through a projection centred at the old centre */
-        double nx, ny; proj_xy(&np, ra, dec, &nx, &ny);
-        proj_inv(&np, A.img_w / 2.0 + (nx - x), A.img_h / 2.0 + (ny - y), &cr, &cd);
-        A.ra = cr; A.dec = cd;
-        (void)ra2; (void)dec2;
-    }
-    A.fov = nf;
-    queue_render();
-}
-
-static gboolean on_button(GtkWidget *w, GdkEventButton *ev, gpointer d) {
-    (void)d;
-    gtk_widget_grab_focus(w);
-    if (ev->type == GDK_2BUTTON_PRESS && ev->button == 1) {
-        double ra, dec; proj_inv(&A.proj, ev->x, ev->y, &ra, &dec);
-        go_to(ra, dec, -1);
-        return TRUE;
-    }
-    if (ev->type != GDK_BUTTON_PRESS) return TRUE;
-    if (ev->button == 1 || ev->button == 2 || ev->button == 3) {
-        A.dragging = ev->button == 1 || ev->button == 2;
-        A.rotating = ev->button == 3 || (ev->state & GDK_SHIFT_MASK);
-        if (A.rotating) A.dragging = 0;
-        A.px0 = ev->x; A.py0 = ev->y; A.p0 = A.proj; A.rot0 = A.rot;
-    }
-    return TRUE;
-}
-
-static gboolean on_release(GtkWidget *w, GdkEventButton *ev, gpointer d) {
-    (void)w; (void)d;
-    int moved = hypot(ev->x - A.px0, ev->y - A.py0) > 3;
-    if (ev->button == 1 && !moved) {
-        double ra, dec; proj_inv(&A.proj, ev->x, ev->y, &ra, &dec);
-        show_info_point(ra, dec, ev->x, ev->y);
-    }
-    A.dragging = A.rotating = 0;
-    return TRUE;
-}
-
-static gboolean on_motion(GtkWidget *w, GdkEventMotion *ev, gpointer d) {
-    (void)w; (void)d;
-    if (A.dragging) {
-        double ra, dec;
-        proj_inv(&A.p0, A.p0.cx - (ev->x - A.px0), A.p0.cy - (ev->y - A.py0), &ra, &dec);
-        A.ra = ra; A.dec = dec;
-        queue_render();
-    } else if (A.rotating) {
-        double a0 = atan2(A.py0 - A.p0.cy, A.px0 - A.p0.cx), a1 = atan2(ev->y - A.p0.cy, ev->x - A.p0.cx);
-        A.rot = fmod(A.rot0 + (a1 - a0) / D2R + 720, 360);
-        queue_render();
-    }
-    update_status(ev->x, ev->y, 1);
-    if (ev->is_hint) gdk_window_get_pointer(ev->window, NULL, NULL, NULL);
-    return TRUE;
-}
-
-static gboolean on_scroll(GtkWidget *w, GdkEventScroll *ev, gpointer d) {
-    (void)w; (void)d;
-    if (ev->direction == GDK_SCROLL_UP) zoom_by(1 / 1.25, ev->x, ev->y);
-    else if (ev->direction == GDK_SCROLL_DOWN) zoom_by(1.25, ev->x, ev->y);
-    return TRUE;
-}
-
-static void activate(const char *name) {
-    GtkAction *a = gtk_action_group_get_action(A.actions, name);
-    if (a && gtk_action_is_sensitive(a)) gtk_action_activate(a);
-}
-
-static gboolean on_key(GtkWidget *w, GdkEventKey *ev, gpointer d) {
-    if (ev->state & (GDK_CONTROL_MASK | GDK_MOD1_MASK)) return FALSE;
-    (void)w; (void)d;
-    double step = A.fov / 8;
-    double dx = 0, dy = 0;
-    switch (ev->keyval) {
-    case GDK_KEY_Left: dx = -1; break;
-    case GDK_KEY_Right: dx = 1; break;
-    case GDK_KEY_Up: dy = -1; break;
-    case GDK_KEY_Down: dy = 1; break;
-    case GDK_KEY_plus: case GDK_KEY_KP_Add: case GDK_KEY_equal: zoom_by(1 / 1.25, -1, -1); return TRUE;
-    case GDK_KEY_minus: case GDK_KEY_KP_Subtract: zoom_by(1.25, -1, -1); return TRUE;
-    /* one-letter keys work on the chart only, so they never steal letters from the search box */
-    case GDK_KEY_m: activate("Mirror"); return TRUE;
-    case GDK_KEY_M: activate("FlipV"); return TRUE;
-    case GDK_KEY_f: activate("Field"); return TRUE;
-    case GDK_KEY_d: activate("Desk"); return TRUE;
-    case GDK_KEY_c: activate("Color"); return TRUE;
-    case GDK_KEY_n: activate("North"); return TRUE;
-    case GDK_KEY_s: activate("South"); return TRUE;
-    case GDK_KEY_bracketleft: activate("RotL"); return TRUE;
-    case GDK_KEY_bracketright: activate("RotR"); return TRUE;
-    case GDK_KEY_slash: gtk_widget_grab_focus(A.entry); return TRUE;
-    default: return FALSE;
-    }
-    double ra, dec, s = step * D2R * A.proj.scale / 2;
-    proj_inv(&A.proj, A.proj.cx + dx * s, A.proj.cy + dy * s, &ra, &dec);
-    go_to(ra, dec, -1);
-    return TRUE;
-}
-
-/* ---------- search ---------- */
-
-enum { RC_LABEL, RC_DETAIL, RC_INDEX, RC_N };
-
-static void on_search(GtkEntry *e, gpointer d) {
-    (void)d;
-    const char *q = gtk_entry_get_text(e);
-    A.nhits = sky_search(&A.sky, q, A.hits, 64);
-    gtk_list_store_clear(A.results);
-    for (int i = 0; i < A.nhits; i++) {
-        GtkTreeIter it;
-        gtk_list_store_append(A.results, &it);
-        gtk_list_store_set(A.results, &it, RC_LABEL, A.hits[i].label, RC_DETAIL, A.hits[i].detail, RC_INDEX, i, -1);
-    }
-    if (A.nhits > 0) {
-        Target *t = &A.hits[0];
-        go_to(t->ra, t->dec, strcmp(t->kind, "coord") ? t->fov : -1);
-        if (strcmp(t->kind, "con")) { A.sel_ra = t->ra; A.sel_dec = t->dec; A.has_sel = 1; }
-        GtkTreePath *p = gtk_tree_path_new_first();
-        gtk_tree_selection_select_path(gtk_tree_view_get_selection(GTK_TREE_VIEW(A.results_view)), p);
-        gtk_tree_path_free(p);
-        gtk_widget_grab_focus(A.area);
-    } else {
-        gtk_statusbar_push(GTK_STATUSBAR(A.status), 1, " Nada encontrado.");
-    }
-}
-
-static void on_result_activated(GtkTreeView *tv, GtkTreePath *path, GtkTreeViewColumn *col, gpointer d) {
-    (void)col; (void)d;
-    GtkTreeIter it; int idx;
-    GtkTreeModel *m = gtk_tree_view_get_model(tv);
-    if (!gtk_tree_model_get_iter(m, &it, path)) return;
-    gtk_tree_model_get(m, &it, RC_INDEX, &idx, -1);
-    if (idx < 0 || idx >= A.nhits) return;
-    Target *t = &A.hits[idx];
-    go_to(t->ra, t->dec, strcmp(t->kind, "coord") ? t->fov : -1);
-    if (strcmp(t->kind, "con")) { A.sel_ra = t->ra; A.sel_dec = t->dec; A.has_sel = 1; }
 }
 
 static void on_object_activated(GtkTreeView *tv, GtkTreePath *path, GtkTreeViewColumn *col, gpointer d) {
@@ -588,215 +570,275 @@ static void on_object_activated(GtkTreeView *tv, GtkTreePath *path, GtkTreeViewC
     show_info_point(ra, dec, x, y);
 }
 
-/* ---------- saved maps ---------- */
+/* ---------- opening, creating and deleting maps ---------- */
 
-enum { MC_NAME, MC_DETAIL, MC_PATH, MC_N };
+static void reset_view(void) { A.zoom = 1; A.offx = A.offy = 0; }
 
-static void fill_maps(void) {
-    gtk_list_store_clear(A.maps);
-    GDir *d = g_dir_open(A.mapsdir, 0, NULL);
-    if (!d) return;
-    const char *name;
-    GPtrArray *files = g_ptr_array_new_with_free_func(g_free);
-    while ((name = g_dir_read_name(d))) if (g_str_has_suffix(name, ".map")) g_ptr_array_add(files, g_strdup(name));
-    g_dir_close(d);
-    g_ptr_array_sort(files, (GCompareFunc)(void *)strcmp);
-    for (guint i = 0; i < files->len; i++) {
-        char *path = g_build_filename(A.mapsdir, (char *)g_ptr_array_index(files, i), NULL);
-        GKeyFile *k = g_key_file_new();
-        if (g_key_file_load_from_file(k, path, 0, NULL)) {
-            char *n = g_key_file_get_string(k, "map", "name", NULL);
-            char *st = g_key_file_get_string(k, "map", "style", NULL);
-            double fov = g_key_file_get_double(k, "map", "fov", NULL);
-            char det[96]; snprintf(det, sizeof det, "%s · %.0f°", st ? st : "", fov);
-            GtkTreeIter it;
-            gtk_list_store_append(A.maps, &it);
-            gtk_list_store_set(A.maps, &it, MC_NAME, n ? n : "?", MC_DETAIL, det, MC_PATH, path, -1);
-            g_free(n); g_free(st);
-        }
-        g_key_file_free(k); g_free(path);
-    }
-    g_ptr_array_free(files, TRUE);
+static void open_map(long long id) {
+    A.cur = maps_get(&A.maps, id) ? id : 0;
+    reset_view();
+    A.rot = 0;
+    A.has_sel = 0;
+    MapRecipe *r = cur_map();
+    if (r && recipe_version(r) != 1) A.last_desk = recipe_version(r);
+    info_set(r ? "Hacé clic en una estrella o un objeto para ver su información.\n\n"
+                 "Arrastrar: mover la hoja\nRueda, + y −: acercar / alejar\nMayús + arrastrar: rotar\n"
+                 "Doble clic: hoja completa, o abrir el submapa\nBotón derecho: nuevo submapa aquí\n\n"
+                 "Sobre el mapa:\n  M  espejo   D / F / C  Desk, Field, Color\n  N / S  norte o sur arriba\n"
+                 "  [ ]  rotar 15°   0  hoja completa\n  F12  visión nocturna" : "");
+    fill_objects();
+    sync_actions();
+    if (!A.updating) fill_cards();
+    save_settings();
+    queue_render();
 }
 
-static void act_save_map(GtkAction *a, gpointer d) {
+static NewMapEnv env(void) {
+    NewMapEnv e = { &A.sky, A.styles, A.nstyles, A.observer, sky_reach(&A.sky) };
+    return e;
+}
+
+static void remember_observer(const MapRecipe *r) {
+    if (r->observer[0]) snprintf(A.observer, sizeof A.observer, "%s", r->observer);
+}
+
+static void new_map_with(const char *query) {
+    MapRecipe r; NewMapEnv e = env();
+    if (!newmap_dialog(GTK_WINDOW(A.win), &e, 0, &r, NULL, 0, 0, 0, query)) return;
+    maps_put(&A.maps, &r);
+    remember_observer(&r);
+    save_maps();
+    A.cur = r.id;
+    fill_cards();
+    open_map(r.id);
+}
+
+static void act_new(GtkAction *a, gpointer d) { (void)a; (void)d; new_map_with(NULL); }
+
+static void on_entry(GtkEntry *e, gpointer d) {
+    (void)d;
+    char q[256]; snprintf(q, sizeof q, "%s", gtk_entry_get_text(e));
+    gtk_entry_set_text(e, "");
+    new_map_with(q);
+}
+
+static void new_submap_at(double ra, double dec) {
+    MapRecipe *p = cur_map();
+    if (!p) return;
+    if (p->parent_id) {   /* one level only, as on Android: a submap of a submap hangs from the main map */
+        MapRecipe *pp = maps_get(&A.maps, p->parent_id);
+        if (pp) p = pp;
+    }
+    MapRecipe parent = *p, r; NewMapEnv e = env();
+    if (!newmap_dialog(GTK_WINDOW(A.win), &e, 2, &r, &parent, maps_count_subs(&A.maps, parent.id), ra, dec, NULL)) return;
+    maps_put(&A.maps, &r);
+    save_maps();
+    A.cur = r.id;
+    fill_cards();
+    open_map(r.id);
+}
+
+static void act_new_sub(GtkAction *a, gpointer d) {
     (void)a; (void)d;
-    GtkWidget *dlg = gtk_dialog_new_with_buttons("Guardar mapa", GTK_WINDOW(A.win), GTK_DIALOG_MODAL,
-        GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, GTK_STOCK_SAVE, GTK_RESPONSE_OK, NULL);
+    MapRecipe *r = cur_map();
+    if (r) new_submap_at(r->ra, r->dec);
+}
+
+static void act_props(GtkAction *a, gpointer d) {
+    (void)a; (void)d;
+    MapRecipe *r = cur_map();
+    if (!r) return;
+    MapRecipe c = *r; NewMapEnv e = env();
+    if (!newmap_dialog(GTK_WINDOW(A.win), &e, 1, &c, NULL, 0, 0, 0, NULL)) return;
+    maps_put(&A.maps, &c);
+    remember_observer(&c);
+    reset_view();
+    map_changed();
+}
+
+static void act_rename(GtkAction *a, gpointer d) {
+    (void)a; (void)d;
+    MapRecipe *r = cur_map();
+    if (!r) return;
+    GtkWidget *dlg = gtk_dialog_new_with_buttons("Renombrar mapa", GTK_WINDOW(A.win), GTK_DIALOG_MODAL,
+        "Cancelar", GTK_RESPONSE_CANCEL, "_Aceptar", GTK_RESPONSE_OK, NULL);
     gtk_dialog_set_default_response(GTK_DIALOG(dlg), GTK_RESPONSE_OK);
-    GtkWidget *box = gtk_dialog_get_content_area(GTK_DIALOG(dlg));
-    GtkWidget *hb = gtk_hbox_new(FALSE, 6);
-    gtk_container_set_border_width(GTK_CONTAINER(hb), 8);
-    gtk_box_pack_start(GTK_BOX(hb), gtk_label_new("Nombre:"), FALSE, FALSE, 0);
     GtkWidget *e = gtk_entry_new();
+    gtk_entry_set_text(GTK_ENTRY(e), r->name);
+    gtk_entry_set_width_chars(GTK_ENTRY(e), 40);
     gtk_entry_set_activates_default(GTK_ENTRY(e), TRUE);
-    const char *con = sky_constellation_at(&A.sky, A.ra, A.dec);
-    gtk_entry_set_text(GTK_ENTRY(e), con[0] ? sky_con_name(&A.sky, con) : "Mapa");
-    gtk_entry_set_width_chars(GTK_ENTRY(e), 32);
-    gtk_box_pack_start(GTK_BOX(hb), e, TRUE, TRUE, 0);
-    gtk_box_pack_start(GTK_BOX(box), hb, FALSE, FALSE, 0);
+    gtk_container_set_border_width(GTK_CONTAINER(gtk_dialog_get_content_area(GTK_DIALOG(dlg))), 8);
+    gtk_box_pack_start(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(dlg))), e, FALSE, FALSE, 0);
     gtk_widget_show_all(dlg);
-    if (gtk_dialog_run(GTK_DIALOG(dlg)) == GTK_RESPONSE_OK) {
-        mkdirs(A.mapsdir);
-        GKeyFile *k = g_key_file_new();
-        g_key_file_set_string(k, "map", "name", gtk_entry_get_text(GTK_ENTRY(e)));
-        g_key_file_set_string(k, "map", "style", A.styles[A.style].sigla);
-        g_key_file_set_string(k, "map", "style_id", A.styles[A.style].id);
-        g_key_file_set_integer(k, "map", "field", A.field);
-        g_key_file_set_double(k, "map", "ra", A.ra); g_key_file_set_double(k, "map", "dec", A.dec);
-        g_key_file_set_double(k, "map", "fov", A.fov); g_key_file_set_double(k, "map", "rot", A.rot);
-        g_key_file_set_integer(k, "map", "mirror", A.mirror); g_key_file_set_integer(k, "map", "flipv", A.flipv);
-        g_key_file_set_double(k, "map", "max_mag", A.max_mag);
-        GDateTime *now = g_date_time_new_now_local();
-        char *stamp = g_date_time_format(now, "%Y%m%d-%H%M%S");
-        char *iso = g_date_time_format(now, "%Y-%m-%d %H:%M");
-        g_key_file_set_string(k, "map", "created", iso);
-        char file[64]; snprintf(file, sizeof file, "%s.map", stamp);
-        char *path = g_build_filename(A.mapsdir, file, NULL);
-        gsize len; char *data = g_key_file_to_data(k, &len, NULL);
-        g_file_set_contents(path, data, (gssize)len, NULL);
-        g_free(data); g_free(path); g_free(stamp); g_free(iso); g_date_time_unref(now); g_key_file_free(k);
-        fill_maps();
+    if (gtk_dialog_run(GTK_DIALOG(dlg)) == GTK_RESPONSE_OK && *gtk_entry_get_text(GTK_ENTRY(e))) {
+        snprintf(r->name, sizeof r->name, "%s", gtk_entry_get_text(GTK_ENTRY(e)));
+        map_changed();
     }
     gtk_widget_destroy(dlg);
 }
 
-static void sync_toggles(void);
-
-static void on_map_activated(GtkTreeView *tv, GtkTreePath *path, GtkTreeViewColumn *col, gpointer d) {
-    (void)col; (void)d;
-    GtkTreeIter it; char *file;
-    GtkTreeModel *m = gtk_tree_view_get_model(tv);
-    if (!gtk_tree_model_get_iter(m, &it, path)) return;
-    gtk_tree_model_get(m, &it, MC_PATH, &file, -1);
-    GKeyFile *k = g_key_file_new();
-    if (g_key_file_load_from_file(k, file, 0, NULL)) {
-        A.ra = g_key_file_get_double(k, "map", "ra", NULL);
-        A.dec = g_key_file_get_double(k, "map", "dec", NULL);
-        A.fov = g_key_file_get_double(k, "map", "fov", NULL);
-        A.rot = g_key_file_get_double(k, "map", "rot", NULL);
-        A.mirror = g_key_file_get_integer(k, "map", "mirror", NULL);
-        A.flipv = g_key_file_get_integer(k, "map", "flipv", NULL);
-        A.field = g_key_file_get_integer(k, "map", "field", NULL);
-        double mm = g_key_file_get_double(k, "map", "max_mag", NULL);
-        if (mm > 0) A.max_mag = mm;
-        char *sid = g_key_file_get_string(k, "map", "style_id", NULL);
-        if (sid) { for (int i = 0; i < A.nstyles; i++) if (!strcmp(A.styles[i].id, sid)) A.style = i; g_free(sid); }
-        A.has_sel = 0;
-        sync_toggles();
-        queue_render();
-    }
-    g_key_file_free(k); g_free(file);
-}
-
-static void act_delete_map(GtkAction *a, gpointer d) {
+static void act_delete(GtkAction *a, gpointer d) {
     (void)a; (void)d;
-    GtkTreeIter it; GtkTreeModel *m; char *file, *name;
-    if (!gtk_tree_selection_get_selected(gtk_tree_view_get_selection(GTK_TREE_VIEW(A.maps_view)), &m, &it)) return;
-    gtk_tree_model_get(m, &it, MC_PATH, &file, MC_NAME, &name, -1);
-    GtkWidget *q = gtk_message_dialog_new(GTK_WINDOW(A.win), GTK_DIALOG_MODAL, GTK_MESSAGE_QUESTION, GTK_BUTTONS_YES_NO,
-                                          "¿Borrar el mapa «%s»?", name);
-    if (gtk_dialog_run(GTK_DIALOG(q)) == GTK_RESPONSE_YES) { unlink(file); fill_maps(); }
+    MapRecipe *r = cur_map();
+    if (!r) return;
+    int ns = maps_count_subs(&A.maps, r->id);
+    GtkWidget *q = gtk_message_dialog_new(GTK_WINDOW(A.win), GTK_DIALOG_MODAL, GTK_MESSAGE_QUESTION, GTK_BUTTONS_NONE,
+        ns ? "¿Borrar el mapa «%s» y sus %d submapas?" : "¿Borrar el mapa «%s»?", r->name, ns);
+    gtk_dialog_add_buttons(GTK_DIALOG(q), "Cancelar", GTK_RESPONSE_CANCEL, "_Borrar", GTK_RESPONSE_OK, NULL);
+    if (gtk_dialog_run(GTK_DIALOG(q)) == GTK_RESPONSE_OK) {
+        long long parent = r->parent_id;
+        maps_delete(&A.maps, r->id);
+        save_maps();
+        long long next = parent && maps_get(&A.maps, parent) ? parent : 0;
+        if (!next && A.maps.n) {
+            long long best = 0;
+            for (int i = 0; i < A.maps.n; i++) if (!A.maps.items[i].parent_id && A.maps.items[i].created > best) { best = A.maps.items[i].created; next = A.maps.items[i].id; }
+        }
+        A.cur = next;
+        fill_cards();
+        open_map(next);
+    }
     gtk_widget_destroy(q);
-    g_free(file); g_free(name);
 }
 
 /* ---------- export ---------- */
 
-static const struct { const char *name; double w, h; } PAGES[] = {
-    { "A4 apaisada", 297, 210 }, { "A4 vertical", 210, 297 }, { "A3 apaisada", 420, 297 }, { "A3 vertical", 297, 420 },
-    { "A5 apaisada", 210, 148 }, { "Carta apaisada", 279.4, 215.9 },
-};
-
-static void draw_page(cairo_t *cr, double pw, double ph, int with_frame) {
-    const double PT = 72.0 / 25.4;              /* points per mm */
-    double margin = 12 * PT, foot = with_frame ? 9 * PT : 0;
-    double cw = pw - 2 * margin, ch = ph - 2 * margin - foot;
-    Palette nb; const Palette *pal = current_palette(&nb);
-    const Style *st = &A.styles[A.style];
-    /* same field across the chart as on the screen */
-    Proj p; proj_init(&p, A.ra, A.dec, scale_for(A.fov, (int)cw), cw / 2, ch / 2, A.rot, A.mirror, A.flipv);
-    p.cx = cw / 2; p.cy = ch / 2;
-    double mlim = chart_mlim(&p, PT);
-    ChartOpts o = A.opt;
-    o.size_factor = A.size_factor; o.adaptive_size = 0; o.dso_per_cm2 = NAN;
-    o.grid_dec = auto_dec_step(st, A.fov);
-    if (A.field == 1 || A.night) { cairo_set_source_rgb(cr, pal->bg.r, pal->bg.g, pal->bg.b); cairo_paint(cr); }
-    cairo_save(cr);
-    cairo_translate(cr, margin, margin);
-    render_chart(cr, cw, ch, &p, &A.sky, st, pal, &o, PT, mlim, NULL);
-    cairo_restore(cr);
-    if (!with_frame) return;
-    Col fc = pal->text;
-    cairo_set_source_rgb(cr, fc.r, fc.g, fc.b);
-    cairo_set_line_width(cr, 0.35 * PT);
-    cairo_rectangle(cr, margin, margin, cw, ch); cairo_stroke(cr);
-    /* footer: what the map is, its scale and limit, the style by its abbreviation */
-    PangoLayout *ly = pango_cairo_create_layout(cr);
-    PangoFontDescription *fd = pango_font_description_new();
-    pango_font_description_set_family(fd, "Sans");
-    pango_font_description_set_absolute_size(fd, 7.5 * PANGO_SCALE);
-    pango_layout_set_font_description(ly, fd);
-    char ra[32], de[32], left[256], right[256];
-    fmt_ra(A.ra, ra, sizeof ra); fmt_dec(A.dec, de, sizeof de);
-    const char *con = sky_constellation_at(&A.sky, A.ra, A.dec);
-    snprintf(left, sizeof left, "%s  ·  centro %s  %s  ·  %.1f° × %.1f°  ·  mag %.1f  ·  %.1f mm/°%s",
-             con[0] ? sky_con_name(&A.sky, con) : "", ra, de, A.fov, A.fov * ch / cw, mlim, p.scale * D2R / PT,
-             A.mirror ? "  ·  espejado" : "");
-    snprintf(right, sizeof right, "%s %s  ·  Uranographia Desktop", st->sigla, A.field == 1 ? "Field" : (A.field == 2 ? "Color" : "Desk"));
-    pango_layout_set_text(ly, left, -1);
-    cairo_move_to(cr, margin, ph - margin - foot + 3 * PT);
-    pango_cairo_show_layout(cr, ly);
-    pango_layout_set_text(ly, right, -1);
-    int tw, th; pango_layout_get_pixel_size(ly, &tw, &th);
-    cairo_move_to(cr, pw - margin - tw, ph - margin - foot + 3 * PT);
-    pango_cairo_show_layout(cr, ly);
-    pango_font_description_free(fd); g_object_unref(ly);
+static char *safe_name(const char *name, const char *ext) {
+    GString *s = g_string_new(NULL);
+    for (const char *p = name; *p; p++) g_string_append_c(s, (*p == '/' || *p == '\\' || *p == ':') ? '_' : *p);
+    if (!s->len) g_string_append(s, "mapa");
+    g_string_append(s, ext);
+    return g_string_free(s, FALSE);
 }
 
-static void act_export_pdf(GtkAction *a, gpointer d) {
+static void fill_job(PdfJob *j, const MapRecipe *r, MapRecipe *subs, int *ns, int version, int refs, int page) {
+    memset(j, 0, sizeof *j);
+    j->map = r; j->sky = &A.sky; j->style = style_by_id(r->style); j->version = version; j->references = refs;
+    j->page_w = PAGE_SIZES[page].w; j->page_h = PAGE_SIZES[page].h;
+    *ns = collect_subs(r->id, subs, 64);
+    j->subs = subs; j->nsubs = *ns;
+    if (r->parent_id) {
+        const MapRecipe *p = maps_get(&A.maps, r->parent_id);
+        if (p) {
+            j->parent = p;
+            int k = 0;
+            for (int i = 0; i < A.maps.n; i++) {
+                const MapRecipe *m = &A.maps.items[i];
+                if (m->parent_id == p->id && m->created <= r->created) k++;
+            }
+            j->sub_index = k;
+        }
+    }
+}
+
+static int default_page(const MapRecipe *r) { return r->aspect == ASPECT_PORTRAIT ? 1 : 0; }
+
+static void act_pdf(GtkAction *a, gpointer d) {
     (void)a; (void)d;
+    MapRecipe *r = cur_map();
+    if (!r) return;
     GtkWidget *dlg = gtk_file_chooser_dialog_new("Exportar PDF", GTK_WINDOW(A.win), GTK_FILE_CHOOSER_ACTION_SAVE,
-        GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, GTK_STOCK_SAVE, GTK_RESPONSE_ACCEPT, NULL);
+        "Cancelar", GTK_RESPONSE_CANCEL, "_Guardar", GTK_RESPONSE_ACCEPT, NULL);
     gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(dlg), TRUE);
-    const char *con = sky_constellation_at(&A.sky, A.ra, A.dec);
-    char name[96]; snprintf(name, sizeof name, "%s-%s.pdf", con[0] ? con : "mapa", A.styles[A.style].id);
-    gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(dlg), name);
+    char *fn = safe_name(r->name, ".pdf");
+    gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(dlg), fn);
+    g_free(fn);
     GtkWidget *hb = gtk_hbox_new(FALSE, 6);
     gtk_box_pack_start(GTK_BOX(hb), gtk_label_new("Página:"), FALSE, FALSE, 0);
-    GtkWidget *combo = gtk_combo_box_new_text();
-    for (size_t i = 0; i < sizeof PAGES / sizeof PAGES[0]; i++) gtk_combo_box_append_text(GTK_COMBO_BOX(combo), PAGES[i].name);
-    gtk_combo_box_set_active(GTK_COMBO_BOX(combo), 0);
-    gtk_box_pack_start(GTK_BOX(hb), combo, FALSE, FALSE, 0);
+    GtkWidget *page = gtk_combo_box_new_text();
+    for (int i = 0; i < NPAGE_SIZES; i++) gtk_combo_box_append_text(GTK_COMBO_BOX(page), PAGE_SIZES[i].name);
+    gtk_combo_box_set_active(GTK_COMBO_BOX(page), default_page(r) == 1 && A.page == 0 ? 1 : A.page);
+    gtk_box_pack_start(GTK_BOX(hb), page, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(hb), gtk_label_new("   Versión:"), FALSE, FALSE, 0);
+    GtkWidget *ver = gtk_combo_box_new_text();
+    gtk_combo_box_append_text(GTK_COMBO_BOX(ver), "Desk");
+    gtk_combo_box_append_text(GTK_COMBO_BOX(ver), "Field");
+    gtk_combo_box_append_text(GTK_COMBO_BOX(ver), "Color");
+    gtk_combo_box_set_active(GTK_COMBO_BOX(ver), recipe_version(r));
+    gtk_box_pack_start(GTK_BOX(hb), ver, FALSE, FALSE, 0);
+    GtkWidget *refs = gtk_check_button_new_with_mnemonic("Con _referencias");
+    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(refs), TRUE);
+    gtk_box_pack_start(GTK_BOX(hb), refs, FALSE, FALSE, 12);
     gtk_widget_show_all(hb);
     gtk_file_chooser_set_extra_widget(GTK_FILE_CHOOSER(dlg), hb);
     if (gtk_dialog_run(GTK_DIALOG(dlg)) == GTK_RESPONSE_ACCEPT) {
         char *file = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dlg));
-        int pg = gtk_combo_box_get_active(GTK_COMBO_BOX(combo)); if (pg < 0) pg = 0;
-        double pw = PAGES[pg].w * 72 / 25.4, ph = PAGES[pg].h * 72 / 25.4;
-        cairo_surface_t *s = cairo_pdf_surface_create(file, pw, ph);
-        cairo_t *cr = cairo_create(s);
-        draw_page(cr, pw, ph, 1);
-        cairo_show_page(cr);
-        cairo_destroy(cr); cairo_surface_destroy(s);
-        char msg[1200]; snprintf(msg, sizeof msg, " PDF guardado: %s", file);
-        gtk_statusbar_push(GTK_STATUSBAR(A.status), 1, msg);
+        A.page = gtk_combo_box_get_active(GTK_COMBO_BOX(page)); if (A.page < 0) A.page = 0;
+        PdfJob j; MapRecipe subs[64]; int ns;
+        fill_job(&j, r, subs, &ns, gtk_combo_box_get_active(GTK_COMBO_BOX(ver)), gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(refs)), A.page);
+        char err[256], msg[1200];
+        if (pdf_write(file, &j, err, sizeof err) == 0) snprintf(msg, sizeof msg, " PDF guardado: %s", file);
+        else snprintf(msg, sizeof msg, " No pude escribir el PDF: %s", err);
+        say(msg);
+        save_settings();
         g_free(file);
     }
     gtk_widget_destroy(dlg);
 }
 
-static void act_export_png(GtkAction *a, gpointer d) {
+static void act_png(GtkAction *a, gpointer d) {
     (void)a; (void)d;
-    if (!A.img) return;
+    if (!A.img || !cur_map()) return;
     GtkWidget *dlg = gtk_file_chooser_dialog_new("Exportar imagen PNG", GTK_WINDOW(A.win), GTK_FILE_CHOOSER_ACTION_SAVE,
-        GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, GTK_STOCK_SAVE, GTK_RESPONSE_ACCEPT, NULL);
+        "Cancelar", GTK_RESPONSE_CANCEL, "_Guardar", GTK_RESPONSE_ACCEPT, NULL);
     gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(dlg), TRUE);
-    gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(dlg), "mapa.png");
+    char *fn = safe_name(cur_map()->name, ".png");
+    gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(dlg), fn);
+    g_free(fn);
     if (gtk_dialog_run(GTK_DIALOG(dlg)) == GTK_RESPONSE_ACCEPT) {
         char *file = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dlg));
         cairo_surface_write_to_png(A.img, file);
         g_free(file);
+    }
+    gtk_widget_destroy(dlg);
+}
+
+static void act_export_card(GtkAction *a, gpointer d) {
+    (void)a; (void)d;
+    MapRecipe *r = cur_map();
+    if (!r) return;
+    long long id = r->parent_id && maps_get(&A.maps, r->parent_id) ? r->parent_id : r->id;
+    const MapRecipe *top = maps_get(&A.maps, id);
+    GtkWidget *dlg = gtk_file_chooser_dialog_new("Exportar ficha (con sus submapas)", GTK_WINDOW(A.win), GTK_FILE_CHOOSER_ACTION_SAVE,
+        "Cancelar", GTK_RESPONSE_CANCEL, "_Guardar", GTK_RESPONSE_ACCEPT, NULL);
+    gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(dlg), TRUE);
+    char *fn = safe_name(top->name, ".uranographia.json");
+    gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(dlg), fn);
+    g_free(fn);
+    if (gtk_dialog_run(GTK_DIALOG(dlg)) == GTK_RESPONSE_ACCEPT) {
+        char *file = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dlg));
+        char msg[1200];
+        if (maps_export(&A.maps, id, file) == 0) snprintf(msg, sizeof msg, " Ficha exportada: %s (se abre también en Uranographia para Android)", file);
+        else snprintf(msg, sizeof msg, " No pude escribir %s", file);
+        say(msg);
+        g_free(file);
+    }
+    gtk_widget_destroy(dlg);
+}
+
+static void act_import(GtkAction *a, gpointer d) {
+    (void)a; (void)d;
+    GtkWidget *dlg = gtk_file_chooser_dialog_new("Importar fichas", GTK_WINDOW(A.win), GTK_FILE_CHOOSER_ACTION_OPEN,
+        "Cancelar", GTK_RESPONSE_CANCEL, "_Abrir", GTK_RESPONSE_ACCEPT, NULL);
+    gtk_file_chooser_set_select_multiple(GTK_FILE_CHOOSER(dlg), TRUE);
+    GtkFileFilter *f = gtk_file_filter_new();
+    gtk_file_filter_set_name(f, "Fichas de Uranographia (.json)");
+    gtk_file_filter_add_pattern(f, "*.json");
+    gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(dlg), f);
+    if (gtk_dialog_run(GTK_DIALOG(dlg)) == GTK_RESPONSE_ACCEPT) {
+        GSList *files = gtk_file_chooser_get_filenames(GTK_FILE_CHOOSER(dlg));
+        int total = 0, bad = 0; long long first = 0;
+        for (GSList *p = files; p; p = p->next) {
+            long long id = 0;
+            int n = maps_import(&A.maps, p->data, &id);
+            if (n < 0) bad++; else { total += n; if (!first && id) first = id; }
+            g_free(p->data);
+        }
+        g_slist_free(files);
+        char msg[256];
+        snprintf(msg, sizeof msg, " %d mapas importados%s", total, bad ? " (algún archivo no era de Uranographia)" : "");
+        say(msg);
+        if (total) { save_maps(); A.cur = first; fill_cards(); open_map(first); }
     }
     gtk_widget_destroy(dlg);
 }
@@ -818,7 +860,7 @@ static void act_packs(GtkAction *a, gpointer d) {
         "github.com/sculptor-astro-soft/uranographia-data (release packs-v1).\n"
         "Copialos a esa carpeta y apretá «Recargar».", sky_reach(&A.sky), A.sky.packdir);
     GtkWidget *dlg = gtk_dialog_new_with_buttons("Paquetes de estrellas", GTK_WINDOW(A.win), GTK_DIALOG_MODAL,
-        GTK_STOCK_REFRESH, 1, GTK_STOCK_CLOSE, GTK_RESPONSE_CLOSE, NULL);
+        "_Recargar", 1, "_Cerrar", GTK_RESPONSE_CLOSE, NULL);
     GtkWidget *lab = gtk_label_new(s->str);
     gtk_label_set_selectable(GTK_LABEL(lab), TRUE);
     gtk_misc_set_alignment(GTK_MISC(lab), 0, 0);
@@ -827,23 +869,189 @@ static void act_packs(GtkAction *a, gpointer d) {
     gtk_widget_modify_font(lab, fd); pango_font_description_free(fd);
     gtk_box_pack_start(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(dlg))), lab, TRUE, TRUE, 0);
     gtk_widget_show_all(dlg);
-    int r = gtk_dialog_run(GTK_DIALOG(dlg));
+    int res = gtk_dialog_run(GTK_DIALOG(dlg));
     gtk_widget_destroy(dlg);
     g_string_free(s, TRUE);
-    if (r == 1) { mkdirs(A.sky.packdir); sky_load_packs(&A.sky); queue_render(); act_packs(NULL, NULL); }
+    if (res == 1) { mkdirs(A.sky.packdir); sky_load_packs(&A.sky); queue_render(); act_packs(NULL, NULL); }
+}
+
+/* ---------- navigation on the sheet ---------- */
+
+/* Keeps the sheet on the screen: its centre no farther than its half diagonal. */
+static void clamp_view(void) {
+    MapRecipe *r = cur_map();
+    if (!r) return;
+    double s = fit_scale(r, A.img_w, A.img_h) * A.zoom;
+    double reach = hypot(map_outer_w(r) * s, map_outer_h(r) * s);
+    double d = hypot(A.offx, A.offy);
+    if (d > reach) { A.offx *= reach / d; A.offy *= reach / d; }
+}
+
+static void zoom_by(double f, double x, double y) {
+    if (!cur_map()) return;
+    double z = fmin(fmax(A.zoom * f, 1.0), ZOOM_MAX);
+    f = z / A.zoom;
+    if (x < 0) { x = A.img_w / 2.0; y = A.img_h / 2.0; }
+    double cx = A.img_w / 2.0 + A.offx, cy = A.img_h / 2.0 + A.offy;
+    double ncx = x + (cx - x) * f, ncy = y + (cy - y) * f;
+    A.zoom = z;
+    A.offx = ncx - A.img_w / 2.0; A.offy = ncy - A.img_h / 2.0;
+    if (A.zoom <= 1.0001) A.offx = A.offy = 0;
+    clamp_view();
+    queue_render();
+}
+
+static void popup_menu(GdkEventButton *ev, double ra, double dec);
+
+static gboolean on_button(GtkWidget *w, GdkEventButton *ev, gpointer d) {
+    (void)d;
+    gtk_widget_grab_focus(w);
+    MapRecipe *r = cur_map();
+    if (!r) return TRUE;
+    double ra, dec; proj_inv(&A.proj, ev->x, ev->y, &ra, &dec);
+    if (ev->type == GDK_2BUTTON_PRESS && ev->button == 1) {
+        /* on a submap outline: open it; elsewhere: the whole sheet */
+        MapRecipe subs[64]; int ns = collect_subs(r->id, subs, 64);
+        for (int i = 0; i < ns; i++) if (map_contains(&subs[i], ra, dec)) { open_map(subs[i].id); return TRUE; }
+        reset_view(); queue_render();
+        return TRUE;
+    }
+    if (ev->type != GDK_BUTTON_PRESS) return TRUE;
+    if (ev->button == 3) { popup_menu(ev, ra, dec); return TRUE; }
+    A.rotating = (ev->state & (GDK_SHIFT_MASK | GDK_CONTROL_MASK)) != 0;
+    A.dragging = !A.rotating;
+    A.px0 = ev->x; A.py0 = ev->y; A.ox0 = A.offx; A.oy0 = A.offy; A.rot0 = A.rot;
+    return TRUE;
+}
+
+static gboolean on_release(GtkWidget *w, GdkEventButton *ev, gpointer d) {
+    (void)w; (void)d;
+    int moved = hypot(ev->x - A.px0, ev->y - A.py0) > 3;
+    if (ev->button == 1 && !moved && cur_map()) {
+        double ra, dec; proj_inv(&A.proj, ev->x, ev->y, &ra, &dec);
+        if (map_contains_sheet(cur_map(), ra, dec)) show_info_point(ra, dec, ev->x, ev->y);
+    }
+    A.dragging = A.rotating = 0;
+    return TRUE;
+}
+
+static gboolean on_motion(GtkWidget *w, GdkEventMotion *ev, gpointer d) {
+    (void)w; (void)d;
+    if (A.dragging) {
+        A.offx = A.ox0 + (ev->x - A.px0); A.offy = A.oy0 + (ev->y - A.py0);
+        clamp_view();
+        queue_render();
+    } else if (A.rotating) {
+        double cx = A.img_w / 2.0 + A.offx, cy = A.img_h / 2.0 + A.offy;
+        double a0 = atan2(A.py0 - cy, A.px0 - cx), a1 = atan2(ev->y - cy, ev->x - cx);
+        A.rot = fmod(A.rot0 + (a1 - a0) / D2R + 720, 360);
+        queue_render();
+    }
+    if (cur_map()) update_status(ev->x, ev->y, 1);
+    if (ev->is_hint) gdk_window_get_pointer(ev->window, NULL, NULL, NULL);
+    return TRUE;
+}
+
+static gboolean on_scroll(GtkWidget *w, GdkEventScroll *ev, gpointer d) {
+    (void)w; (void)d;
+    if (ev->direction == GDK_SCROLL_UP) zoom_by(1.25, ev->x, ev->y);
+    else if (ev->direction == GDK_SCROLL_DOWN) zoom_by(1 / 1.25, ev->x, ev->y);
+    return TRUE;
+}
+
+static void activate(const char *name) {
+    GtkAction *a = gtk_action_group_get_action(A.actions, name);
+    if (a && gtk_action_is_sensitive(a)) gtk_action_activate(a);
+}
+
+static gboolean on_key(GtkWidget *w, GdkEventKey *ev, gpointer d) {
+    (void)w; (void)d;
+    if (ev->state & (GDK_CONTROL_MASK | GDK_MOD1_MASK)) return FALSE;
+    double step = fmin(A.img_w, A.img_h) / 8.0;
+    switch (ev->keyval) {
+    case GDK_KEY_Left: A.offx += step; break;
+    case GDK_KEY_Right: A.offx -= step; break;
+    case GDK_KEY_Up: A.offy += step; break;
+    case GDK_KEY_Down: A.offy -= step; break;
+    case GDK_KEY_plus: case GDK_KEY_KP_Add: case GDK_KEY_equal: zoom_by(1.25, -1, -1); return TRUE;
+    case GDK_KEY_minus: case GDK_KEY_KP_Subtract: zoom_by(1 / 1.25, -1, -1); return TRUE;
+    case GDK_KEY_0: case GDK_KEY_KP_0: reset_view(); queue_render(); return TRUE;
+    /* one-letter keys work on the chart only, so they never steal letters from a text box */
+    case GDK_KEY_m: activate("Mirror"); return TRUE;
+    case GDK_KEY_f: activate("Field"); return TRUE;
+    case GDK_KEY_d: activate("Desk"); return TRUE;
+    case GDK_KEY_c: activate("Color"); return TRUE;
+    case GDK_KEY_n: activate("North"); return TRUE;
+    case GDK_KEY_s: activate("South"); return TRUE;
+    case GDK_KEY_bracketleft: activate("RotL"); return TRUE;
+    case GDK_KEY_bracketright: activate("RotR"); return TRUE;
+    default: return FALSE;
+    }
+    clamp_view();
+    queue_render();
+    return TRUE;
+}
+
+static double menu_ra, menu_dec;
+static void on_menu_sub(GtkMenuItem *i, gpointer d) { (void)i; (void)d; new_submap_at(menu_ra, menu_dec); }
+static void on_menu_fit(GtkMenuItem *i, gpointer d) { (void)i; (void)d; reset_view(); queue_render(); }
+static void on_menu_props(GtkMenuItem *i, gpointer d) { (void)i; (void)d; act_props(NULL, NULL); }
+static void on_menu_open(GtkMenuItem *i, gpointer d) { (void)i; open_map(*(long long *)d); }
+
+static void popup_menu(GdkEventButton *ev, double ra, double dec) {
+    MapRecipe *r = cur_map();
+    if (!r) return;
+    menu_ra = ra; menu_dec = dec;
+    GtkWidget *m = gtk_menu_new();
+    static long long sub_ids[16];
+    MapRecipe subs[64]; int ns = collect_subs(r->id, subs, 64), k = 0;
+    for (int i = 0; i < ns && k < 16; i++) if (map_contains(&subs[i], ra, dec)) {
+        char s[160]; snprintf(s, sizeof s, "Abrir «%s»", subs[i].name);
+        GtkWidget *it = gtk_menu_item_new_with_label(s);
+        sub_ids[k] = subs[i].id;
+        g_signal_connect(it, "activate", G_CALLBACK(on_menu_open), &sub_ids[k]);
+        gtk_menu_shell_append(GTK_MENU_SHELL(m), it); k++;
+    }
+    if (k) gtk_menu_shell_append(GTK_MENU_SHELL(m), gtk_separator_menu_item_new());
+    if (map_contains_sheet(r, ra, dec)) {
+        GtkWidget *it = gtk_menu_item_new_with_mnemonic("Nuevo _submapa aquí…");
+        g_signal_connect(it, "activate", G_CALLBACK(on_menu_sub), NULL);
+        gtk_menu_shell_append(GTK_MENU_SHELL(m), it);
+    }
+    GtkWidget *fit = gtk_menu_item_new_with_mnemonic("_Hoja completa");
+    g_signal_connect(fit, "activate", G_CALLBACK(on_menu_fit), NULL);
+    gtk_menu_shell_append(GTK_MENU_SHELL(m), fit);
+    GtkWidget *pr = gtk_menu_item_new_with_mnemonic("_Propiedades del mapa…");
+    g_signal_connect(pr, "activate", G_CALLBACK(on_menu_props), NULL);
+    gtk_menu_shell_append(GTK_MENU_SHELL(m), pr);
+    gtk_widget_show_all(m);
+    gtk_menu_popup(GTK_MENU(m), NULL, NULL, NULL, NULL, ev->button, ev->time);
+}
+
+static gboolean on_cards_button(GtkWidget *w, GdkEventButton *ev, gpointer d) {
+    (void)d;
+    if (ev->type != GDK_BUTTON_PRESS || ev->button != 3) return FALSE;
+    GtkTreePath *p;
+    if (gtk_tree_view_get_path_at_pos(GTK_TREE_VIEW(w), (gint)ev->x, (gint)ev->y, &p, NULL, NULL, NULL)) {
+        gtk_tree_selection_select_path(gtk_tree_view_get_selection(GTK_TREE_VIEW(w)), p);
+        gtk_tree_path_free(p);
+    }
+    if (!cur_map()) return TRUE;
+    GtkWidget *m = gtk_ui_manager_get_widget(A.ui, "/CardMenu");
+    gtk_menu_popup(GTK_MENU(m), NULL, NULL, NULL, NULL, ev->button, ev->time);
+    return TRUE;
 }
 
 /* ---------- actions ---------- */
 
 static void act_quit(GtkAction *a, gpointer d) { (void)a; (void)d; save_settings(); gtk_main_quit(); }
-static void act_zoom_in(GtkAction *a, gpointer d) { (void)a; (void)d; zoom_by(1 / 1.25, -1, -1); }
-static void act_zoom_out(GtkAction *a, gpointer d) { (void)a; (void)d; zoom_by(1.25, -1, -1); }
+static void act_zoom_in(GtkAction *a, gpointer d) { (void)a; (void)d; zoom_by(1.25, -1, -1); }
+static void act_zoom_out(GtkAction *a, gpointer d) { (void)a; (void)d; zoom_by(1 / 1.25, -1, -1); }
+static void act_fit(GtkAction *a, gpointer d) { (void)a; (void)d; reset_view(); queue_render(); }
 static void act_rot_l(GtkAction *a, gpointer d) { (void)a; (void)d; A.rot = fmod(A.rot + 345, 360); queue_render(); }
 static void act_rot_r(GtkAction *a, gpointer d) { (void)a; (void)d; A.rot = fmod(A.rot + 15, 360); queue_render(); }
 static void act_north(GtkAction *a, gpointer d) { (void)a; (void)d; A.rot = 0; queue_render(); }
 static void act_south(GtkAction *a, gpointer d) { (void)a; (void)d; A.rot = 180; queue_render(); }
-static void act_search_focus(GtkAction *a, gpointer d) { (void)a; (void)d; gtk_widget_grab_focus(A.entry); }
-static void act_whole(GtkAction *a, gpointer d) { (void)a; (void)d; A.fov = 100; queue_render(); }
 
 static void act_about(GtkAction *a, gpointer d) {
     (void)a; (void)d;
@@ -859,107 +1067,138 @@ static void act_about(GtkAction *a, gpointer d) {
         "authors", authors, NULL);
 }
 
-/* Toggles that map onto flags. */
-typedef struct { const char *name; int *flag; int style_default; } Flag;
-static Flag FLAGS[] = {
-    { "Mirror", &A.mirror, 0 }, { "FlipV", &A.flipv, 0 }, { "Night", &A.night, 0 },
-    { "Figures", &A.opt.figures, 1 }, { "MilkyWay", &A.opt.milkyway, 1 }, { "Boundaries", &A.opt.boundaries, 0 },
-    { "Grid", &A.opt.grid, 0 }, { "Ecliptic", &A.opt.ecliptic, 1 }, { "GalEq", &A.opt.gal_eq, 1 }, { "Labels", &A.opt.labels, 0 },
+/* Layers and mirror belong to the map; night vision to the application. */
+typedef struct { const char *name; size_t off; } MapFlag;
+static const MapFlag MAP_FLAGS[] = {
+    { "Mirror", offsetof(MapRecipe, mirror) }, { "Figures", offsetof(MapRecipe, figures) },
+    { "MilkyWay", offsetof(MapRecipe, milky_way) }, { "Boundaries", offsetof(MapRecipe, boundaries) },
+    { "Grid", offsetof(MapRecipe, grid) }, { "Edge", offsetof(MapRecipe, edge_labels) },
+    { "Ecliptic", offsetof(MapRecipe, ecliptic) }, { "GalEq", offsetof(MapRecipe, gal_eq) },
 };
 
-static int flag_value(Flag *f) {
-    if (*f->flag >= 0) return *f->flag;
-    const Style *st = &A.styles[A.style];
-    if (f->flag == &A.opt.figures) return st->figures;
-    if (f->flag == &A.opt.milkyway) return strcmp(st->milkyway, "none") != 0;
-    if (f->flag == &A.opt.ecliptic) return st->ecliptic;
-    if (f->flag == &A.opt.gal_eq) return st->gal_eq;
-    return 0;
+static void on_map_flag(GtkToggleAction *t, gpointer d) {
+    if (A.updating) return;
+    MapRecipe *r = cur_map();
+    if (!r) return;
+    const MapFlag *f = d;
+    *(int *)((char *)r + f->off) = gtk_toggle_action_get_active(t) ? 1 : 0;
+    map_changed();
 }
 
-static void on_toggle(GtkToggleAction *t, gpointer d) {
+static void on_night(GtkToggleAction *t, gpointer d) {
+    (void)d;
     if (A.updating) return;
-    Flag *f = d;
-    int was_night = A.night;
-    *f->flag = gtk_toggle_action_get_active(t) ? 1 : 0;
-    if (A.night != was_night) apply_theme();
-    if (f->flag == &A.mirror || f->flag == &A.flipv) A.has_sel = A.has_sel;
+    A.night = gtk_toggle_action_get_active(t);
+    apply_theme();
     queue_render();
+}
+
+static void set_version(int v) {
+    MapRecipe *r = cur_map();
+    if (!r || recipe_version(r) == v) return;
+    if (v != 1) A.last_desk = v;
+    recipe_set_version(r, v);
+    map_changed();
+}
+
+/* The Field button on the toolbar: on = Field, off = back to Desk or Color. */
+static void on_field_toggle(GtkToggleAction *t, gpointer d) {
+    (void)d;
+    if (A.updating) return;
+    set_version(gtk_toggle_action_get_active(t) ? 1 : A.last_desk);
+}
+
+static void on_version_radio(GtkRadioAction *a, GtkRadioAction *cur, gpointer d) {
+    (void)a; (void)d;
+    if (A.updating) return;
+    set_version(gtk_radio_action_get_current_value(cur));
 }
 
 static void on_style_radio(GtkRadioAction *a, GtkRadioAction *cur, gpointer d) {
     (void)a; (void)d;
     if (A.updating) return;
-    A.style = gtk_radio_action_get_current_value(cur);
-    /* the style decides these again */
-    A.opt.figures = A.opt.milkyway = A.opt.ecliptic = A.opt.gal_eq = -1;
-    sync_toggles();
-    queue_render();
+    MapRecipe *r = cur_map();
+    if (!r) return;
+    const Style *st = &A.styles[gtk_radio_action_get_current_value(cur)];
+    if (!strcmp(r->style, st->id)) return;
+    snprintf(r->style, sizeof r->style, "%s", st->id);
+    /* the layers follow the new style's conventions */
+    r->figures = st->figures; r->milky_way = strcmp(st->milkyway, "none") != 0;
+    r->ecliptic = st->ecliptic; r->gal_eq = st->gal_eq;
+    map_changed();
 }
-static void on_version_radio(GtkRadioAction *a, GtkRadioAction *cur, gpointer d) {
-    (void)a; (void)d;
-    if (A.updating) return;
-    A.field = gtk_radio_action_get_current_value(cur);
-    queue_render();
-}
+
 static void on_theme_radio(GtkRadioAction *a, GtkRadioAction *cur, gpointer d) {
     (void)a; (void)d;
     if (A.updating) return;
     A.theme = gtk_radio_action_get_current_value(cur);
     apply_theme();
+    save_settings();
 }
 
-static void sync_toggles(void) {
-    A.updating = 1;
-    for (size_t i = 0; i < sizeof FLAGS / sizeof FLAGS[0]; i++) {
-        GtkAction *a = gtk_action_group_get_action(A.actions, FLAGS[i].name);
-        if (a) gtk_toggle_action_set_active(GTK_TOGGLE_ACTION(a), flag_value(&FLAGS[i]));
-    }
-    GtkAction *s = gtk_action_group_get_action(A.actions, "Style0");
-    if (s) gtk_radio_action_set_current_value(GTK_RADIO_ACTION(s), A.style);
-    GtkAction *v = gtk_action_group_get_action(A.actions, "Desk");
-    if (v) gtk_radio_action_set_current_value(GTK_RADIO_ACTION(v), A.field);
-    {
-        const Style *st = &A.styles[A.style];
-        int has = 0;
-        for (int i = 0; i < st->npal; i++) if (!strcmp(st->pal[i].id, "deluxe")) has = 1;
-        int desk = 0;
-        for (int i = 0; i < st->npal; i++) if (!strcmp(st->pal[i].id, "desk")) desk = 1;
-        /* with no black-on-white edition, Desk is the colour one */
-        gtk_action_set_sensitive(gtk_action_group_get_action(A.actions, "Color"), has || desk);
-        if (!(has || desk) && A.field == 2) A.field = 0;
-        if (v) gtk_radio_action_set_current_value(GTK_RADIO_ACTION(v), A.field);
-    }
-    GtkAction *t = gtk_action_group_get_action(A.actions, "ThemeSystem");
-    if (t) gtk_radio_action_set_current_value(GTK_RADIO_ACTION(t), A.theme);
-    gtk_spin_button_set_value(GTK_SPIN_BUTTON(A.mag_spin), A.max_mag);
-    gtk_spin_button_set_value(GTK_SPIN_BUTTON(A.size_spin), A.size_factor);
-    A.updating = 0;
+static void on_size_spin(GtkSpinButton *s, gpointer d) {
+    (void)d;
+    if (A.updating) return;
+    MapRecipe *r = cur_map();
+    if (!r) return;
+    r->size_factor = gtk_spin_button_get_value(s);
+    save_maps();
+    queue_render();
 }
 
-static void on_mag_spin(GtkSpinButton *s, gpointer d) { (void)d; if (A.updating) return; A.max_mag = gtk_spin_button_get_value(s); queue_render(); }
-static void on_size_spin(GtkSpinButton *s, gpointer d) { (void)d; if (A.updating) return; A.size_factor = gtk_spin_button_get_value(s); queue_render(); }
+static void sync_actions(void) {
+    A.updating++;
+    MapRecipe *r = cur_map();
+    const char *need_map[] = { "SaveAs", "ExportPdf", "ExportPng", "ExportCard", "Delete", "Rename", "Props", "NewSub",
+                               "ZoomIn", "ZoomOut", "Fit", "RotL", "RotR", "North", "South", "Desk", "Field", "Color",
+                               "FieldTog", "StyleMenu", "LayersMenu", "Mirror" };
+    for (size_t i = 0; i < G_N_ELEMENTS(need_map); i++) {
+        GtkAction *a = gtk_action_group_get_action(A.actions, need_map[i]);
+        if (a) gtk_action_set_sensitive(a, r != NULL);
+    }
+    gtk_widget_set_sensitive(A.size_spin, r != NULL);
+    if (r) {
+        for (size_t i = 0; i < G_N_ELEMENTS(MAP_FLAGS); i++)
+            gtk_toggle_action_set_active(GTK_TOGGLE_ACTION(gtk_action_group_get_action(A.actions, MAP_FLAGS[i].name)),
+                                         *(int *)((char *)r + MAP_FLAGS[i].off));
+        gtk_radio_action_set_current_value(GTK_RADIO_ACTION(gtk_action_group_get_action(A.actions, "Style0")), style_index(r->style));
+        const Style *st = style_by_id(r->style);
+        int color = 0;
+        for (int i = 0; i < st->npal; i++) if (!strcmp(st->pal[i].id, "deluxe") || !strcmp(st->pal[i].id, "desk")) color = 1;
+        gtk_action_set_sensitive(gtk_action_group_get_action(A.actions, "Color"), color);
+        gtk_radio_action_set_current_value(GTK_RADIO_ACTION(gtk_action_group_get_action(A.actions, "Desk")), recipe_version(r));
+        gtk_toggle_action_set_active(GTK_TOGGLE_ACTION(gtk_action_group_get_action(A.actions, "FieldTog")), recipe_version(r) == 1);
+        gtk_spin_button_set_value(GTK_SPIN_BUTTON(A.size_spin), r->size_factor > 0 ? r->size_factor : 1);
+    }
+    gtk_toggle_action_set_active(GTK_TOGGLE_ACTION(gtk_action_group_get_action(A.actions, "Night")), A.night);
+    gtk_radio_action_set_current_value(GTK_RADIO_ACTION(gtk_action_group_get_action(A.actions, "ThemeSystem")), A.theme);
+    A.updating--;
+}
 
 static const GtkActionEntry ENTRIES[] = {
     { "FileMenu", NULL, "_Archivo", NULL, NULL, NULL },
-    { "SaveMap", GTK_STOCK_SAVE, "_Guardar mapa…", "<control>S", "Guardar esta vista en la lista de mapas", G_CALLBACK(act_save_map) },
-    { "DeleteMap", GTK_STOCK_DELETE, "_Borrar mapa", NULL, "Borrar el mapa elegido en la lista", G_CALLBACK(act_delete_map) },
-    { "ExportPdf", GTK_STOCK_PRINT, "Exportar _PDF…", "<control>P", "Exportar el mapa a PDF en tamaño de página", G_CALLBACK(act_export_pdf) },
-    { "ExportPng", NULL, "Exportar _imagen PNG…", NULL, NULL, G_CALLBACK(act_export_png) },
+    { "New", GTK_STOCK_NEW, "_Nuevo mapa…", "<control>N", "Generar un mapa nuevo para una región del cielo", G_CALLBACK(act_new) },
+    { "NewSub", GTK_STOCK_ADD, "Nuevo _submapa…", "<control><shift>N", "Mapa más profundo de una parte de este", G_CALLBACK(act_new_sub) },
+    { "Import", GTK_STOCK_OPEN, "_Importar fichas…", "<control>O", "Abrir fichas exportadas (también de Android)", G_CALLBACK(act_import) },
+    { "ExportCard", GTK_STOCK_SAVE_AS, "Exportar _ficha…", "<control>S", "Guardar el mapa y sus submapas en un archivo para compartir", G_CALLBACK(act_export_card) },
+    { "ExportPdf", GTK_STOCK_PRINT, "Exportar _PDF…", "<control>P", "Mapa con referencias, en tamaño de página", G_CALLBACK(act_pdf) },
+    { "ExportPng", NULL, "Exportar _imagen PNG…", NULL, NULL, G_CALLBACK(act_png) },
     { "Quit", GTK_STOCK_QUIT, "_Salir", "<control>Q", NULL, G_CALLBACK(act_quit) },
+    { "MapMenu", NULL, "_Mapa", NULL, NULL, NULL },
+    { "Props", GTK_STOCK_PROPERTIES, "_Propiedades…", "<alt>Return", "Campo, magnitud, hoja, estilo y capas del mapa", G_CALLBACK(act_props) },
+    { "Rename", NULL, "_Renombrar…", "F2", NULL, G_CALLBACK(act_rename) },
+    { "Delete", GTK_STOCK_DELETE, "_Borrar mapa", "<shift>Delete", NULL, G_CALLBACK(act_delete) },
     { "ViewMenu", NULL, "_Ver", NULL, NULL, NULL },
     { "StyleMenu", NULL, "_Estilo", NULL, NULL, NULL },
     { "LayersMenu", NULL, "_Capas", NULL, NULL, NULL },
     { "ThemeMenu", NULL, "_Aspecto de la ventana", NULL, NULL, NULL },
-    { "GoMenu", NULL, "_Ir", NULL, NULL, NULL },
-    { "Find", GTK_STOCK_FIND, "_Buscar…", "<control>F", "Buscar un objeto o unas coordenadas", G_CALLBACK(act_search_focus) },
     { "ZoomIn", GTK_STOCK_ZOOM_IN, "_Acercar", "<control>plus", "Acercar", G_CALLBACK(act_zoom_in) },
     { "ZoomOut", GTK_STOCK_ZOOM_OUT, "A_lejar", "<control>minus", "Alejar", G_CALLBACK(act_zoom_out) },
-    { "Whole", GTK_STOCK_ZOOM_FIT, "Campo _amplio", "<control>0", "Campo de 100°", G_CALLBACK(act_whole) },
+    { "Fit", GTK_STOCK_ZOOM_FIT, "_Hoja completa", "<control>0", "Ver la hoja entera", G_CALLBACK(act_fit) },
     { "RotL", GTK_STOCK_UNDO, "Rotar a la _izquierda", "<control>bracketleft", "Rotar 15°", G_CALLBACK(act_rot_l) },
     { "RotR", GTK_STOCK_REDO, "Rotar a la _derecha", "<control>bracketright", "Rotar 15°", G_CALLBACK(act_rot_r) },
-    { "North", GTK_STOCK_GOTO_TOP, "_Norte arriba", "<control>n", "Norte arriba", G_CALLBACK(act_north) },
-    { "South", GTK_STOCK_GOTO_BOTTOM, "_Sur arriba", "<control><shift>n", "Sur arriba", G_CALLBACK(act_south) },
+    { "North", GTK_STOCK_GOTO_TOP, "_Norte arriba", NULL, "Norte arriba", G_CALLBACK(act_north) },
+    { "South", GTK_STOCK_GOTO_BOTTOM, "_Sur arriba", NULL, "Sur arriba", G_CALLBACK(act_south) },
     { "CatMenu", NULL, "_Catálogos", NULL, NULL, NULL },
     { "Packs", GTK_STOCK_HARDDISK, "_Paquetes de estrellas…", NULL, "Paquetes de estrellas débiles (Gaia DR3)", G_CALLBACK(act_packs) },
     { "HelpMenu", NULL, "Ay_uda", NULL, NULL, NULL },
@@ -968,20 +1207,20 @@ static const GtkActionEntry ENTRIES[] = {
 
 static const GtkToggleActionEntry TOGGLES[] = {
     { "Mirror", "ura-mirror", "_Espejo E-O (diagonal)", "<control>m", "Imagen especular, como con un espejo diagonal", NULL, FALSE },
-    { "FlipV", NULL, "Invertir _N-S", "<control><shift>m", "Invertir norte y sur", NULL, FALSE },
     { "Night", "ura-night", "Visión _nocturna", "F12", "Rojo sobre negro en toda la aplicación", NULL, FALSE },
+    { "FieldTog", "ura-field", "Field", NULL, "Versión Field (blanco sobre negro); otra vez para volver", NULL, FALSE },
     { "Figures", NULL, "_Figuras de las constelaciones", NULL, NULL, NULL, FALSE },
     { "MilkyWay", NULL, "_Vía Láctea", NULL, NULL, NULL, TRUE },
     { "Boundaries", NULL, "_Límites de constelaciones", NULL, NULL, NULL, TRUE },
     { "Grid", NULL, "_Grilla de coordenadas", NULL, NULL, NULL, TRUE },
+    { "Edge", NULL, "_Coordenadas en el borde", NULL, NULL, NULL, TRUE },
     { "Ecliptic", NULL, "_Eclíptica", NULL, NULL, NULL, FALSE },
     { "GalEq", NULL, "Ecuador _galáctico", NULL, NULL, NULL, FALSE },
-    { "Labels", NULL, "_Rótulos", NULL, NULL, NULL, TRUE },
 };
 
 static const GtkRadioActionEntry VERSIONS[] = {
     { "Desk", NULL, "_Desk (negro sobre blanco)", "<control>d", "Versión de escritorio", 0 },
-    { "Field", "ura-field", "_Field (blanco sobre negro)", "<control>e", "Versión de campo", 1 },
+    { "Field", NULL, "_Field (blanco sobre negro)", "<control>e", "Versión de campo", 1 },
     { "Color", NULL, "_Color (edición en colores)", "<control>k", "Edición en colores del atlas, si la tiene", 2 },
 };
 static const GtkRadioActionEntry THEMES[] = {
@@ -992,46 +1231,32 @@ static const GtkRadioActionEntry THEMES[] = {
 static const char *UI =
     "<ui>"
     " <menubar name='Menu'>"
-    "  <menu action='FileMenu'><menuitem action='SaveMap'/><menuitem action='DeleteMap'/><separator/>"
+    "  <menu action='FileMenu'><menuitem action='New'/><menuitem action='NewSub'/><separator/>"
+    "   <menuitem action='Import'/><menuitem action='ExportCard'/><separator/>"
     "   <menuitem action='ExportPdf'/><menuitem action='ExportPng'/><separator/><menuitem action='Quit'/></menu>"
+    "  <menu action='MapMenu'><menuitem action='Props'/><menuitem action='Rename'/><separator/><menuitem action='Delete'/></menu>"
     "  <menu action='ViewMenu'><menu action='StyleMenu'><placeholder name='Styles'/></menu>"
     "   <separator/><menuitem action='Desk'/><menuitem action='Field'/><menuitem action='Color'/><menuitem action='Night'/><separator/>"
     "   <menu action='LayersMenu'><menuitem action='Figures'/><menuitem action='MilkyWay'/><menuitem action='Boundaries'/>"
-    "    <menuitem action='Grid'/><menuitem action='Ecliptic'/><menuitem action='GalEq'/><separator/><menuitem action='Labels'/></menu>"
-    "   <separator/><menuitem action='Mirror'/><menuitem action='FlipV'/><separator/>"
+    "    <menuitem action='Grid'/><menuitem action='Edge'/><menuitem action='Ecliptic'/><menuitem action='GalEq'/></menu>"
+    "   <menuitem action='Mirror'/><separator/>"
+    "   <menuitem action='ZoomIn'/><menuitem action='ZoomOut'/><menuitem action='Fit'/><separator/>"
+    "   <menuitem action='RotL'/><menuitem action='RotR'/><menuitem action='North'/><menuitem action='South'/><separator/>"
     "   <menu action='ThemeMenu'><menuitem action='ThemeSystem'/><menuitem action='ThemeClassic'/></menu></menu>"
-    "  <menu action='GoMenu'><menuitem action='Find'/><separator/><menuitem action='ZoomIn'/><menuitem action='ZoomOut'/>"
-    "   <menuitem action='Whole'/><separator/><menuitem action='RotL'/><menuitem action='RotR'/><menuitem action='North'/>"
-    "   <menuitem action='South'/></menu>"
     "  <menu action='CatMenu'><menuitem action='Packs'/></menu>"
     "  <menu action='HelpMenu'><menuitem action='About'/></menu>"
     " </menubar>"
     " <toolbar name='Tools'>"
-    "  <toolitem action='SaveMap'/><toolitem action='ExportPdf'/><separator/>"
-    "  <toolitem action='ZoomIn'/><toolitem action='ZoomOut'/><toolitem action='RotL'/><toolitem action='RotR'/>"
+    "  <toolitem action='New'/><toolitem action='NewSub'/><toolitem action='ExportPdf'/><separator/>"
+    "  <toolitem action='ZoomIn'/><toolitem action='ZoomOut'/><toolitem action='Fit'/><toolitem action='RotL'/><toolitem action='RotR'/>"
     "  <toolitem action='North'/><separator/>"
-    "  <toolitem action='Mirror'/><toolitem action='Field'/><toolitem action='Night'/>"
+    "  <toolitem action='Mirror'/><toolitem action='FieldTog'/><toolitem action='Night'/>"
     " </toolbar>"
+    " <popup name='CardMenu'><menuitem action='Props'/><menuitem action='Rename'/><menuitem action='NewSub'/><separator/>"
+    "  <menuitem action='ExportPdf'/><menuitem action='ExportCard'/><separator/><menuitem action='Delete'/></popup>"
     "</ui>";
 
 /* ---------- icons, drawn with Cairo so the app needs no icon theme ---------- */
-
-static GdkPixbuf *to_pixbuf(cairo_surface_t *s) {
-    int w = cairo_image_surface_get_width(s), h = cairo_image_surface_get_height(s);
-    GdkPixbuf *pb = gdk_pixbuf_new(GDK_COLORSPACE_RGB, TRUE, 8, w, h);
-    cairo_surface_flush(s);
-    unsigned char *src = cairo_image_surface_get_data(s), *dst = gdk_pixbuf_get_pixels(pb);
-    int ss = cairo_image_surface_get_stride(s), ds = gdk_pixbuf_get_rowstride(pb);
-    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
-        unsigned v = *(unsigned *)(src + y * ss + 4 * x), a = v >> 24;
-        unsigned char *o = dst + y * ds + 4 * x;
-        o[0] = a ? (unsigned char)(((v >> 16) & 255) * 255 / a) : 0;
-        o[1] = a ? (unsigned char)(((v >> 8) & 255) * 255 / a) : 0;
-        o[2] = a ? (unsigned char)((v & 255) * 255 / a) : 0;
-        o[3] = (unsigned char)a;
-    }
-    return pb;
-}
 
 static void icon_mirror(cairo_t *cr) {
     cairo_set_line_width(cr, 1.2);
@@ -1046,7 +1271,7 @@ static void icon_field(cairo_t *cr) {
     cairo_set_source_rgb(cr, 0.5, 0.5, 0.5); cairo_set_line_width(cr, 1); cairo_stroke(cr);
     cairo_set_source_rgb(cr, 1, 1, 1);
     double st[][3] = { {7, 8, 1.8}, {15, 7, 1.1}, {11, 13, 2.4}, {18, 15, 1.3}, {6, 16, 0.9}, {16, 11, 0.7} };
-    for (int i = 0; i < 6; i++) { cairo_arc(cr, st[i][0], st[i][1], st[i][2], 0, 2 * M_PI); cairo_fill(cr); }
+    for (int i = 0; i < 6; i++) { cairo_new_path(cr); cairo_arc(cr, st[i][0], st[i][1], st[i][2], 0, 2 * M_PI); cairo_fill(cr); }
 }
 static void icon_night(cairo_t *cr) {
     cairo_set_source_rgb(cr, 0.75, 0.05, 0.05);
@@ -1099,24 +1324,10 @@ static GtkWidget *framed(const char *title, GtkWidget *child) {
     return f;
 }
 
-static GtkWidget *list_view(GtkListStore *store, const char **titles, const int *cols, int n) {
-    GtkWidget *tv = gtk_tree_view_new_with_model(GTK_TREE_MODEL(store));
-    gtk_tree_view_set_rules_hint(GTK_TREE_VIEW(tv), TRUE);
-    for (int i = 0; i < n; i++) {
-        GtkCellRenderer *r = gtk_cell_renderer_text_new();
-        g_object_set(r, "ypad", 0, NULL);
-        GtkTreeViewColumn *c = gtk_tree_view_column_new_with_attributes(titles[i], r, "text", cols[i], NULL);
-        gtk_tree_view_column_set_resizable(c, TRUE);
-        gtk_tree_view_column_set_sort_column_id(c, cols[i]);
-        gtk_tree_view_append_column(GTK_TREE_VIEW(tv), c);
-    }
-    return tv;
-}
-
 static void build_window(void) {
     A.win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
     gtk_window_set_title(GTK_WINDOW(A.win), APP_NAME);
-    gtk_window_set_default_size(GTK_WINDOW(A.win), 1180, 760);
+    gtk_window_set_default_size(GTK_WINDOW(A.win), 1240, 780);
     gtk_window_set_wmclass(GTK_WINDOW(A.win), "uranographia", "Uranographia");
     char *icon = g_build_filename(A.datadir, "icons", "uranographia.png", NULL);
     gtk_window_set_icon_from_file(GTK_WINDOW(A.win), icon, NULL);
@@ -1126,9 +1337,11 @@ static void build_window(void) {
     A.actions = gtk_action_group_new("main");
     gtk_action_group_add_actions(A.actions, ENTRIES, G_N_ELEMENTS(ENTRIES), NULL);
     gtk_action_group_add_toggle_actions(A.actions, TOGGLES, G_N_ELEMENTS(TOGGLES), NULL);
-    for (size_t i = 0; i < G_N_ELEMENTS(FLAGS); i++)
-        g_signal_connect(gtk_action_group_get_action(A.actions, FLAGS[i].name), "toggled", G_CALLBACK(on_toggle), &FLAGS[i]);
-    gtk_action_group_add_radio_actions(A.actions, VERSIONS, G_N_ELEMENTS(VERSIONS), A.field, G_CALLBACK(on_version_radio), NULL);
+    for (size_t i = 0; i < G_N_ELEMENTS(MAP_FLAGS); i++)
+        g_signal_connect(gtk_action_group_get_action(A.actions, MAP_FLAGS[i].name), "toggled", G_CALLBACK(on_map_flag), (gpointer)&MAP_FLAGS[i]);
+    g_signal_connect(gtk_action_group_get_action(A.actions, "Night"), "toggled", G_CALLBACK(on_night), NULL);
+    g_signal_connect(gtk_action_group_get_action(A.actions, "FieldTog"), "toggled", G_CALLBACK(on_field_toggle), NULL);
+    gtk_action_group_add_radio_actions(A.actions, VERSIONS, G_N_ELEMENTS(VERSIONS), 0, G_CALLBACK(on_version_radio), NULL);
     gtk_action_group_add_radio_actions(A.actions, THEMES, G_N_ELEMENTS(THEMES), A.theme, G_CALLBACK(on_theme_radio), NULL);
     GtkRadioActionEntry styles[NSTYLES]; char names[NSTYLES][16], labels[NSTYLES][96], accel[NSTYLES][16];
     for (int i = 0; i < A.nstyles; i++) {
@@ -1138,16 +1351,12 @@ static void build_window(void) {
         styles[i].name = names[i]; styles[i].stock_id = NULL; styles[i].label = labels[i];
         styles[i].accelerator = accel[i]; styles[i].tooltip = A.styles[i].ref; styles[i].value = i;
     }
-    gtk_action_group_add_radio_actions(A.actions, styles, A.nstyles, A.style, G_CALLBACK(on_style_radio), NULL);
-    gtk_action_set_short_label(gtk_action_group_get_action(A.actions, "Field"), "Field");
-    gtk_action_set_short_label(gtk_action_group_get_action(A.actions, "Mirror"), "Espejo");
-    gtk_action_set_short_label(gtk_action_group_get_action(A.actions, "Night"), "Noche");
-    gtk_action_set_short_label(gtk_action_group_get_action(A.actions, "North"), "Norte");
-    gtk_action_set_short_label(gtk_action_group_get_action(A.actions, "SaveMap"), "Guardar");
-    gtk_action_set_short_label(gtk_action_group_get_action(A.actions, "ExportPdf"), "PDF");
-    gtk_action_set_short_label(gtk_action_group_get_action(A.actions, "RotL"), "Rotar");
-    gtk_action_set_short_label(gtk_action_group_get_action(A.actions, "RotR"), "Rotar");
-    g_object_set(gtk_action_group_get_action(A.actions, "Mirror"), "is-important", TRUE, NULL);
+    gtk_action_group_add_radio_actions(A.actions, styles, A.nstyles, 0, G_CALLBACK(on_style_radio), NULL);
+    struct { const char *a, *s; } shorts[] = {
+        { "New", "Nuevo" }, { "NewSub", "Submapa" }, { "ExportPdf", "PDF" }, { "Fit", "Hoja" }, { "RotL", "Rotar" },
+        { "RotR", "Rotar" }, { "North", "Norte" }, { "Mirror", "Espejo" }, { "Night", "Noche" },
+    };
+    for (size_t i = 0; i < G_N_ELEMENTS(shorts); i++) gtk_action_set_short_label(gtk_action_group_get_action(A.actions, shorts[i].a), shorts[i].s);
 
     A.ui = gtk_ui_manager_new();
     gtk_ui_manager_insert_action_group(A.ui, A.actions, 0);
@@ -1161,60 +1370,61 @@ static void build_window(void) {
     gtk_container_add(GTK_CONTAINER(A.win), vbox);
     gtk_box_pack_start(GTK_BOX(vbox), gtk_ui_manager_get_widget(A.ui, "/Menu"), FALSE, FALSE, 0);
 
-    /* toolbar with the search box and the magnitude and size controls */
     GtkWidget *tb = gtk_ui_manager_get_widget(A.ui, "/Tools");
+    A.toolbar = tb;
     gtk_toolbar_set_style(GTK_TOOLBAR(tb), GTK_TOOLBAR_BOTH);
-    TOOLBAR = tb;
     gtk_toolbar_set_icon_size(GTK_TOOLBAR(tb), GTK_ICON_SIZE_SMALL_TOOLBAR);
-    GtkToolItem *sep = gtk_separator_tool_item_new();
-    gtk_toolbar_insert(GTK_TOOLBAR(tb), sep, -1);
-    GtkWidget *ctl = gtk_table_new(2, 3, FALSE);
+    gtk_toolbar_set_show_arrow(GTK_TOOLBAR(tb), FALSE);
+    gtk_toolbar_insert(GTK_TOOLBAR(tb), gtk_separator_tool_item_new(), -1);
+    GtkWidget *ctl = gtk_table_new(2, 2, FALSE);
     gtk_table_set_col_spacings(GTK_TABLE(ctl), 4);
     gtk_container_set_border_width(GTK_CONTAINER(ctl), 2);
     A.entry = gtk_entry_new();
-    gtk_entry_set_width_chars(GTK_ENTRY(A.entry), 22);
-    gtk_widget_set_tooltip_text(A.entry, "Nombre, designación o coordenadas: Rigel, alfa Cen, M42, NGC 3372, Cruz del Sur, 12h53m -60°20′");
-    g_signal_connect(A.entry, "activate", G_CALLBACK(on_search), NULL);
-    GtkWidget *l1 = gtk_label_new("Buscar:"); gtk_misc_set_alignment(GTK_MISC(l1), 1, 0.5);
+    gtk_entry_set_width_chars(GTK_ENTRY(A.entry), 18);
+    gtk_widget_set_tooltip_text(A.entry, "Escribí una constelación, estrella u objeto y Enter para generar un mapa nuevo: "
+                                         "Cruz del Sur, alfa Cen, M42, NGC 3372, 12h53m -60°20′");
+    g_signal_connect(A.entry, "activate", G_CALLBACK(on_entry), NULL);
+    GtkWidget *l1 = gtk_label_new("Nuevo mapa:"); gtk_misc_set_alignment(GTK_MISC(l1), 1, 0.5);
     gtk_table_attach(GTK_TABLE(ctl), l1, 0, 1, 0, 1, GTK_FILL, 0, 0, 0);
-    gtk_table_attach(GTK_TABLE(ctl), A.entry, 1, 3, 0, 1, GTK_FILL | GTK_EXPAND, 0, 0, 0);
-    A.mag_spin = gtk_spin_button_new_with_range(5, 18, 0.5);
-    gtk_spin_button_set_digits(GTK_SPIN_BUTTON(A.mag_spin), 1);
-    gtk_widget_set_tooltip_text(A.mag_spin, "Magnitud límite más débil (el mapa la alcanza al acercarse)");
-    g_signal_connect(A.mag_spin, "value-changed", G_CALLBACK(on_mag_spin), NULL);
+    gtk_table_attach(GTK_TABLE(ctl), A.entry, 1, 2, 0, 1, GTK_FILL | GTK_EXPAND, 0, 0, 0);
     A.size_spin = gtk_spin_button_new_with_range(0.5, 2.0, 0.05);
     gtk_spin_button_set_digits(GTK_SPIN_BUTTON(A.size_spin), 2);
-    gtk_widget_set_tooltip_text(A.size_spin, "Tamaño de todas las estrellas a la vez");
+    gtk_widget_set_tooltip_text(A.size_spin, "Tamaño de todas las estrellas a la vez (cielo urbano o rural, gusto del observador)");
     g_signal_connect(A.size_spin, "value-changed", G_CALLBACK(on_size_spin), NULL);
-    GtkWidget *row = gtk_hbox_new(FALSE, 4);
-    GtkWidget *l2 = gtk_label_new("Mag. lím.:"); gtk_misc_set_alignment(GTK_MISC(l2), 1, 0.5);
+    GtkWidget *l2 = gtk_label_new("Estrellas:"); gtk_misc_set_alignment(GTK_MISC(l2), 1, 0.5);
     gtk_table_attach(GTK_TABLE(ctl), l2, 0, 1, 1, 2, GTK_FILL, 0, 0, 0);
-    gtk_box_pack_start(GTK_BOX(row), A.mag_spin, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(row), gtk_label_new("  Tamaño:"), FALSE, FALSE, 0);
+    GtkWidget *row = gtk_hbox_new(FALSE, 0);
     gtk_box_pack_start(GTK_BOX(row), A.size_spin, FALSE, FALSE, 0);
-    gtk_table_attach(GTK_TABLE(ctl), row, 1, 3, 1, 2, GTK_FILL, 0, 0, 0);
+    gtk_table_attach(GTK_TABLE(ctl), row, 1, 2, 1, 2, GTK_FILL, 0, 0, 0);
     GtkToolItem *ti = gtk_tool_item_new();
     gtk_container_add(GTK_CONTAINER(ti), ctl);
     gtk_toolbar_insert(GTK_TOOLBAR(tb), ti, -1);
     gtk_box_pack_start(GTK_BOX(vbox), tb, FALSE, FALSE, 0);
 
-    /* three panes, as in a mail reader: maps and search | chart and objects | information */
+    /* three panes: cards | chart and its objects | object information */
     GtkWidget *outer = gtk_hpaned_new();
     gtk_box_pack_start(GTK_BOX(vbox), outer, TRUE, TRUE, 0);
 
-    GtkWidget *left = gtk_vpaned_new();
-    A.maps = gtk_list_store_new(MC_N, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING);
-    { const char *t[] = { "Mapa", "Estilo · campo" }; const int c[] = { MC_NAME, MC_DETAIL };
-      A.maps_view = list_view(A.maps, t, c, 2); }
-    g_signal_connect(A.maps_view, "row-activated", G_CALLBACK(on_map_activated), NULL);
-    A.results = gtk_list_store_new(RC_N, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_INT);
-    { const char *t[] = { "Resultado", "Detalle" }; const int c[] = { RC_LABEL, RC_DETAIL };
-      A.results_view = list_view(A.results, t, c, 2); }
-    g_signal_connect(A.results_view, "row-activated", G_CALLBACK(on_result_activated), NULL);
-    gtk_paned_pack1(GTK_PANED(left), framed(" Mapas guardados ", scrolled(A.maps_view)), TRUE, FALSE);
-    gtk_paned_pack2(GTK_PANED(left), framed(" Búsqueda ", scrolled(A.results_view)), TRUE, FALSE);
-    gtk_widget_set_size_request(left, 230, -1);
-    gtk_paned_pack1(GTK_PANED(outer), left, FALSE, TRUE);
+    A.cards = gtk_tree_store_new(CC_N, GDK_TYPE_PIXBUF, G_TYPE_STRING, G_TYPE_INT64);
+    A.cards_view = gtk_tree_view_new_with_model(GTK_TREE_MODEL(A.cards));
+    gtk_tree_view_set_headers_visible(GTK_TREE_VIEW(A.cards_view), FALSE);
+    gtk_tree_view_set_rules_hint(GTK_TREE_VIEW(A.cards_view), TRUE);
+    gtk_tree_view_set_level_indentation(GTK_TREE_VIEW(A.cards_view), 4);
+    GtkTreeViewColumn *col = gtk_tree_view_column_new();
+    GtkCellRenderer *pr = gtk_cell_renderer_pixbuf_new();
+    g_object_set(pr, "xpad", 3, "ypad", 3, "yalign", 0.0, NULL);
+    gtk_tree_view_column_pack_start(col, pr, FALSE);
+    gtk_tree_view_column_add_attribute(col, pr, "pixbuf", CC_THUMB);
+    GtkCellRenderer *tr = gtk_cell_renderer_text_new();
+    g_object_set(tr, "yalign", 0.0, "ypad", 3, "ellipsize", PANGO_ELLIPSIZE_END, NULL);
+    gtk_tree_view_column_pack_start(col, tr, TRUE);
+    gtk_tree_view_column_add_attribute(col, tr, "markup", CC_TEXT);
+    gtk_tree_view_append_column(GTK_TREE_VIEW(A.cards_view), col);
+    g_signal_connect(gtk_tree_view_get_selection(GTK_TREE_VIEW(A.cards_view)), "changed", G_CALLBACK(on_card_selected), NULL);
+    g_signal_connect(A.cards_view, "button-press-event", G_CALLBACK(on_cards_button), NULL);
+    GtkWidget *cards = framed(" Fichas ", scrolled(A.cards_view));
+    gtk_widget_set_size_request(cards, 270, -1);
+    gtk_paned_pack1(GTK_PANED(outer), cards, FALSE, TRUE);
 
     GtkWidget *inner = gtk_hpaned_new();
     gtk_paned_pack2(GTK_PANED(outer), inner, TRUE, TRUE);
@@ -1236,22 +1446,27 @@ static void build_window(void) {
     gtk_container_add(GTK_CONTAINER(af), A.area);
     gtk_widget_set_size_request(af, 400, 300);
     gtk_paned_pack1(GTK_PANED(center), af, TRUE, FALSE);
+
     A.objects = gtk_list_store_new(OC_N, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_DOUBLE, G_TYPE_DOUBLE, G_TYPE_DOUBLE);
-    { const char *t[] = { "Objeto", "Tipo", "Mag." }; const int c[] = { OC_NAME, OC_TYPE, OC_MAG };
-      A.objects_view = list_view(A.objects, t, c, 3); }
-    g_signal_connect(A.objects_view, "row-activated", G_CALLBACK(on_object_activated), NULL);
-    {
-        GtkTreeViewColumn *mc = gtk_tree_view_get_column(GTK_TREE_VIEW(A.objects_view), 2);
-        GList *cells = gtk_cell_layout_get_cells(GTK_CELL_LAYOUT(mc));
-        gtk_tree_view_column_set_cell_data_func(mc, cells->data, mag_cell, NULL, NULL);
-        g_list_free(cells);
-        gtk_tree_sortable_set_sort_column_id(GTK_TREE_SORTABLE(A.objects), OC_MAG, GTK_SORT_ASCENDING);
-        gtk_tree_view_column_set_expand(gtk_tree_view_get_column(GTK_TREE_VIEW(A.objects_view), 0), TRUE);
+    A.objects_view = gtk_tree_view_new_with_model(GTK_TREE_MODEL(A.objects));
+    gtk_tree_view_set_rules_hint(GTK_TREE_VIEW(A.objects_view), TRUE);
+    const char *ot[] = { "Objeto", "Tipo", "Mag." }; int oc[] = { OC_NAME, OC_TYPE, OC_MAG };
+    for (int i = 0; i < 3; i++) {
+        GtkCellRenderer *r = gtk_cell_renderer_text_new();
+        g_object_set(r, "ypad", 0, NULL);
+        GtkTreeViewColumn *c = gtk_tree_view_column_new_with_attributes(ot[i], r, "text", oc[i], NULL);
+        if (i == 2) gtk_tree_view_column_set_cell_data_func(c, r, mag_cell, NULL, NULL);
+        gtk_tree_view_column_set_resizable(c, TRUE);
+        gtk_tree_view_column_set_sort_column_id(c, oc[i]);
+        if (i == 0) gtk_tree_view_column_set_expand(c, TRUE);
+        gtk_tree_view_append_column(GTK_TREE_VIEW(A.objects_view), c);
     }
+    gtk_tree_sortable_set_sort_column_id(GTK_TREE_SORTABLE(A.objects), OC_MAG, GTK_SORT_ASCENDING);
+    g_signal_connect(A.objects_view, "row-activated", G_CALLBACK(on_object_activated), NULL);
     GtkWidget *objs = scrolled(A.objects_view);
-    gtk_widget_set_size_request(objs, -1, 120);
+    gtk_widget_set_size_request(objs, -1, 110);
     gtk_paned_pack2(GTK_PANED(center), framed(" Objetos en el mapa ", objs), FALSE, TRUE);
-    gtk_paned_set_position(GTK_PANED(center), 520);
+    gtk_paned_set_position(GTK_PANED(center), 540);
     gtk_paned_pack1(GTK_PANED(inner), center, TRUE, TRUE);
 
     A.info_view = gtk_text_view_new();
@@ -1261,13 +1476,9 @@ static void build_window(void) {
     gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(A.info_view), GTK_WRAP_WORD);
     PangoFontDescription *fd = pango_font_description_from_string("Monospace 9");
     gtk_widget_modify_font(A.info_view, fd); pango_font_description_free(fd);
-    GtkWidget *info = framed(" Ficha ", scrolled(A.info_view));
-    gtk_widget_set_size_request(info, 250, -1);
+    GtkWidget *info = framed(" Objeto ", scrolled(A.info_view));
+    gtk_widget_set_size_request(info, 240, -1);
     gtk_paned_pack2(GTK_PANED(inner), info, FALSE, TRUE);
-    info_set("Hacé clic en una estrella o un objeto para ver su ficha.\n\n"
-             "Arrastrar: mover\nRueda, + y −: acercar / alejar\nFlechas: desplazar\nBotón derecho o Mayús + arrastrar: rotar\n"
-             "Doble clic: centrar\n\nSobre el mapa:\n  M  espejo E-O   Mayús+M  N-S\n  D / F / C  Desk, Field, Color\n"
-             "  N / S  norte o sur arriba\n  [ ]  rotar 15°\n  /  buscar\n  F12  visión nocturna");
 
     A.status = gtk_statusbar_new();
     gtk_box_pack_start(GTK_BOX(vbox), A.status, FALSE, FALSE, 0);
@@ -1280,7 +1491,7 @@ static int has_data(const char *dir) {
     return access(p, R_OK) == 0;
 }
 
-static void find_datadir(const char *argv0) {
+static void find_datadir(void) {
     const char *env = getenv("URANOGRAPHIA_DATA");
     if (env && has_data(env)) { snprintf(A.datadir, sizeof A.datadir, "%s", env); return; }
     char exe[1024]; ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
@@ -1290,66 +1501,150 @@ static void find_datadir(const char *argv0) {
         const char *rel[] = { "data", "../data", "../share/uranographia" };
         for (int i = 0; i < 3; i++) {
             char *c = g_build_filename(dir, rel[i], NULL);
-            if (has_data(c)) { char *r = realpath(c, NULL); snprintf(A.datadir, sizeof A.datadir, "%s", r ? r : c); free(r); g_free(c); g_free(dir); return; }
+            if (has_data(c)) {
+                char *r = realpath(c, NULL);
+                snprintf(A.datadir, sizeof A.datadir, "%s", r ? r : c);
+                free(r); g_free(c); g_free(dir);
+                return;
+            }
             g_free(c);
         }
         g_free(dir);
     }
-    (void)argv0;
     snprintf(A.datadir, sizeof A.datadir, "%s", DATADIR);
 }
 
+/* ---------- command line ---------- */
+
 static void usage(void) {
     printf("Uso: uranographia [opciones]\n\n"
-           "  --goto TEXTO       centrar en un objeto o coordenadas (\"M42\", \"alfa Cen\", \"12h53m -60 20\")\n"
-           "  --fov GRADOS       campo a lo ancho\n"
-           "  --style ID         sa2k, csa, cdsa, u2k, nsa, sp, psa, vsa\n"
+           "Sin opciones abre la ventana. Para generar mapas sin ventana (no hace falta DISPLAY):\n\n"
+           "  --goto TEXTO       región del mapa: constelación, objeto o coordenadas (\"Cruz del Sur\", M42, \"12h53m -60 20\")\n"
+           "  --map ID|NOMBRE    un mapa guardado (ver --list-maps)\n"
+           "  --fov GRADOS       ancho del mapa\n"
+           "  --aspect A         portrait, landscape o square (vertical, apaisada, cuadrada)\n"
+           "  --style ID         sa2k, csa, cdsa, u2k, nsa, sp, psa, vsa (ver --list-styles)\n"
            "  --desk | --field | --color   versión del estilo\n"
-           "  --mirror           espejo E-O (diagonal)   --flip  invertir N-S\n"
-           "  --rot GRADOS       rotación\n"
-           "  --mag MAG          magnitud límite más débil\n"
-           "  --pdf ARCHIVO      exportar a PDF y salir (sin ventana)\n"
-           "  --page NOMBRE      a4, a4v, a3, a3v, a5, letter (con --pdf)\n"
-           "  --png ARCHIVO      exportar a PNG y salir; --size ANCHOxALTO (1600x1100)\n"
-           "  --list-styles      mostrar los estilos\n"
-           "  --version\n");
+           "  --mirror           espejo E-O (diagonal)\n"
+           "  --mag MAG          magnitud límite (por defecto, la de la densidad del atlas)\n"
+           "  --observer NOMBRE\n"
+           "  --pdf ARCHIVO      exportar a PDF con referencias\n"
+           "  --page NOMBRE      a4, a4v, a3, a3v, a5, letter, letterv\n"
+           "  --no-refs          PDF solo con el mapa\n"
+           "  --png ARCHIVO      exportar a PNG; --size ANCHOxALTO (1600x1100)\n"
+           "  --save             guardar el mapa generado entre las fichas\n"
+           "  --list-maps | --list-styles | --version\n");
 }
 
-/* Exports without a window; returns the exit code. */
-static int batch_export(const char *pdf, const char *png, const char *page, int pw_px, int ph_px) {
+static int run_cli(int argc, char **argv, int *handled) {
+    *handled = 0;
+    if (argc < 2) return 0;
+    *handled = 1;
+    const char *go = NULL, *map = NULL, *pdf = NULL, *png = NULL, *page = NULL, *style = NULL, *aspect = NULL, *obs = NULL;
+    double fov = 0, mag = 0; int version = -1, mirror = 0, refs = 1, save = 0, pw = 1600, ph = 1100;
+    for (int i = 1; i < argc; i++) {
+        const char *a = argv[i], *v = i + 1 < argc ? argv[i + 1] : NULL;
+        if (!strcmp(a, "--help") || !strcmp(a, "-h")) { usage(); return 0; }
+        else if (!strcmp(a, "--version")) { printf("%s %s\n", APP_NAME, APP_VERSION); return 0; }
+        else if (!strcmp(a, "--list-styles")) {
+            for (int k = 0; k < A.nstyles; k++) printf("%-5s %-5s %s — %s\n", A.styles[k].id, A.styles[k].sigla, A.styles[k].name, A.styles[k].ref);
+            return 0;
+        }
+        else if (!strcmp(a, "--list-maps")) {
+            for (int k = 0; k < A.maps.n; k++) {
+                MapRecipe *r = &A.maps.items[k];
+                printf("%lld  %-5s %5.1f°  mag %4.1f  %s%s\n", r->id, style_by_id(r->style)->sigla, r->fov, r->mlim, r->parent_id ? "  └ " : "", r->name);
+            }
+            return 0;
+        }
+        else if (!strcmp(a, "--goto") && v) { go = v; i++; }
+        else if (!strcmp(a, "--map") && v) { map = v; i++; }
+        else if (!strcmp(a, "--fov") && v) { fov = atof(v); i++; }
+        else if (!strcmp(a, "--aspect") && v) { aspect = v; i++; }
+        else if (!strcmp(a, "--mag") && v) { mag = atof(v); i++; }
+        else if (!strcmp(a, "--style") && v) { style = v; i++; }
+        else if (!strcmp(a, "--observer") && v) { obs = v; i++; }
+        else if (!strcmp(a, "--desk")) version = 0;
+        else if (!strcmp(a, "--field")) version = 1;
+        else if (!strcmp(a, "--color")) version = 2;
+        else if (!strcmp(a, "--mirror")) mirror = 1;
+        else if (!strcmp(a, "--no-refs")) refs = 0;
+        else if (!strcmp(a, "--save")) save = 1;
+        else if (!strcmp(a, "--pdf") && v) { pdf = v; i++; }
+        else if (!strcmp(a, "--png") && v) { png = v; i++; }
+        else if (!strcmp(a, "--page") && v) { page = v; i++; }
+        else if (!strcmp(a, "--size") && v) { sscanf(v, "%dx%d", &pw, &ph); i++; }
+        else { fprintf(stderr, "uranographia: opción desconocida: %s\n", a); usage(); return 2; }
+    }
+    MapRecipe r; memset(&r, 0, sizeof r);
+    if (map) {
+        MapRecipe *m = NULL;
+        for (int k = 0; k < A.maps.n && !m; k++)
+            if (A.maps.items[k].id == g_ascii_strtoll(map, NULL, 10) || !g_ascii_strcasecmp(A.maps.items[k].name, map)) m = &A.maps.items[k];
+        if (!m) { fprintf(stderr, "uranographia: no hay un mapa «%s» (ver --list-maps)\n", map); return 1; }
+        r = *m;
+    } else if (go) {
+        Target t[4];
+        if (!sky_search(&A.sky, go, t, 4)) { fprintf(stderr, "uranographia: no encuentro «%s»\n", go); return 1; }
+        r.id = now_ms(); r.created = r.id;
+        snprintf(r.name, sizeof r.name, "%s", t[0].label);
+        snprintf(r.kind, sizeof r.kind, "%s", t[0].kind);
+        r.ra = t[0].ra; r.dec = t[0].dec;
+        r.aspect = ASPECT_PORTRAIT;
+        if (aspect) r.aspect = (aspect[0] == 'l' || aspect[0] == 'a') ? ASPECT_LANDSCAPE : (aspect[0] == 's' || aspect[0] == 'c') ? ASPECT_SQUARE : ASPECT_PORTRAIT;
+        const Style *st = style ? NULL : &A.styles[0];
+        if (style) for (int k = 0; k < A.nstyles; k++) if (!g_ascii_strcasecmp(A.styles[k].id, style) || !g_ascii_strcasecmp(A.styles[k].sigla, style)) st = &A.styles[k];
+        if (!st) { fprintf(stderr, "uranographia: estilo desconocido: %s (ver --list-styles)\n", style); return 2; }
+        snprintf(r.style, sizeof r.style, "%s", st->id);
+        r.fov = fov > 0 ? fov : 20;
+        if (fov <= 0 && !strcmp(t[0].kind, "con")) {
+            double a, d, f; const char *id = strrchr(t[0].detail, ' ');
+            if (sky_constellation_frame(&A.sky, id ? id + 1 : t[0].detail, aspect_ratio(r.aspect), &a, &d, &f)) r.fov = f;
+        } else if (fov <= 0) r.fov = fmin(fmax(t[0].fov, 2), 30);
+        r.density = 1; r.overlap = 0.05; r.size_factor = 1;
+        r.figures = st->figures; r.milky_way = strcmp(st->milkyway, "none") != 0; r.boundaries = 1; r.grid = 1;
+        r.edge_labels = 1; r.ecliptic = st->ecliptic; r.gal_eq = st->gal_eq;
+        r.mlim = linked_mag(&A.sky, st, r.fov, r.ra, r.dec, 1, sky_reach(&A.sky));
+        snprintf(r.con, sizeof r.con, "%s", sky_constellation_at(&A.sky, r.ra, r.dec));
+        snprintf(r.observer, sizeof r.observer, "%s", A.observer);
+    } else { fprintf(stderr, "uranographia: falta --goto o --map\n"); usage(); return 2; }
+    if (style && map) { for (int k = 0; k < A.nstyles; k++) if (!g_ascii_strcasecmp(A.styles[k].id, style) || !g_ascii_strcasecmp(A.styles[k].sigla, style)) snprintf(r.style, sizeof r.style, "%s", A.styles[k].id); }
+    if (fov > 0 && map) r.fov = fov;
+    if (mag > 0) r.mlim = mag;
+    if (version >= 0) recipe_set_version(&r, version);
+    if (mirror) r.mirror = 1;
+    if (obs) snprintf(r.observer, sizeof r.observer, "%s", obs);
+    if (save) { maps_put(&A.maps, &r); save_maps(); printf("%lld  %s\n", r.id, r.name); }
     if (pdf) {
-        int pg = 0;
-        const char *ids[] = { "a4", "a4v", "a3", "a3v", "a5", "letter" };
-        for (int i = 0; page && i < 6; i++) if (!g_ascii_strcasecmp(page, ids[i])) pg = i;
-        double pw = PAGES[pg].w * 72 / 25.4, ph = PAGES[pg].h * 72 / 25.4;
-        cairo_surface_t *s = cairo_pdf_surface_create(pdf, pw, ph);
-        cairo_t *cr = cairo_create(s);
-        draw_page(cr, pw, ph, 1);
-        cairo_show_page(cr);
-        cairo_destroy(cr);
-        cairo_status_t st = cairo_surface_status(s);
-        cairo_surface_destroy(s);
-        if (st != CAIRO_STATUS_SUCCESS) { fprintf(stderr, "uranographia: %s: %s\n", pdf, cairo_status_to_string(st)); return 1; }
+        int pg = default_page(&r);
+        for (int k = 0; page && k < NPAGE_SIZES; k++) if (!g_ascii_strcasecmp(page, PAGE_SIZES[k].id)) pg = k;
+        PdfJob j; MapRecipe subs[64]; int ns;
+        fill_job(&j, &r, subs, &ns, recipe_version(&r), refs, pg);
+        char err[256];
+        if (pdf_write(pdf, &j, err, sizeof err)) { fprintf(stderr, "uranographia: %s: %s\n", pdf, err); return 1; }
     }
     if (png) {
-        cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_RGB24, pw_px, ph_px);
+        cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_RGB24, pw, ph);
         cairo_t *cr = cairo_create(s);
-        Proj p; proj_init(&p, A.ra, A.dec, scale_for(A.fov, pw_px), pw_px / 2.0, ph_px / 2.0, A.rot, A.mirror, A.flipv);
-        Palette nb; const Palette *pal = current_palette(&nb);
-        const Style *st = &A.styles[A.style];
-        ChartOpts o = A.opt; o.size_factor = A.size_factor; o.adaptive_size = 1;
-        o.dso_per_cm2 = st->density / st->dso_ratio * 1.6; o.grid_dec = auto_dec_step(st, A.fov);
-        render_chart(cr, pw_px, ph_px, &p, &A.sky, st, pal, &o, A.mm, chart_mlim(&p, A.mm), NULL);
+        const Style *st = style_by_id(r.style);
+        Proj p; proj_init(&p, r.ra, r.dec, fit_scale(&r, pw, ph), pw / 2.0, ph / 2.0, 0, r.mirror, 0);
+        cairo_set_source_rgb(cr, 1, 1, 1); cairo_paint(cr);
+        ChartOpts o; sheet_opts(&r, st, &o);
+        Palette nb; const Palette *pal = sheet_palette(st, recipe_version(&r), 0, &nb);
+        MapRecipe subs[64]; int ns = collect_subs(r.id, subs, 64);
+        draw_sheet(cr, pw, ph, &r, &p, &A.sky, st, pal, &o, A.mm, r.mlim, pal->frame, subs, ns, NULL);
         cairo_destroy(cr);
-        if (cairo_surface_write_to_png(s, png) != CAIRO_STATUS_SUCCESS) { fprintf(stderr, "uranographia: no pude escribir %s\n", png); return 1; }
+        int bad = cairo_surface_write_to_png(s, png) != CAIRO_STATUS_SUCCESS;
         cairo_surface_destroy(s);
+        if (bad) { fprintf(stderr, "uranographia: no pude escribir %s\n", png); return 1; }
     }
+    if (!pdf && !png && !save) { fprintf(stderr, "uranographia: indicá --pdf, --png o --save\n"); return 2; }
     return 0;
 }
 
 int main(int argc, char **argv) {
     int have_display = gtk_init_check(&argc, &argv);
-    find_datadir(argv[0]);
+    find_datadir();
     if (sky_load(&A.sky, A.datadir) < 0) {
         fprintf(stderr, "uranographia: no encuentro los datos del cielo en %s (definí URANOGRAPHIA_DATA)\n", A.datadir);
         if (!have_display) return 1;
@@ -1362,71 +1657,34 @@ int main(int argc, char **argv) {
         char p[1024]; snprintf(p, sizeof p, "%s/styles/%s.json", A.datadir, STYLE_ORDER[i]);
         if (style_load(&A.styles[A.nstyles], p) == 0) A.nstyles++;
     }
-    if (!A.nstyles) { fprintf(stderr, "uranographia: no styles in %s/styles\n", A.datadir); return 1; }
+    if (!A.nstyles) { fprintf(stderr, "uranographia: no hay estilos en %s/styles\n", A.datadir); return 1; }
 
     const char *xdg = getenv("XDG_CONFIG_HOME");
     if (xdg && *xdg) snprintf(A.confdir, sizeof A.confdir, "%s/uranographia", xdg);
     else snprintf(A.confdir, sizeof A.confdir, "%s/.config/uranographia", getenv("HOME") ? getenv("HOME") : ".");
-    { char *d = g_path_get_dirname(A.sky.packdir); snprintf(A.mapsdir, sizeof A.mapsdir, "%s/maps", d); g_free(d); }
-
-    /* defaults: the Southern Cross, Sky Atlas 2000.0 style */
-    A.ra = 187.0; A.dec = -60.0; A.fov = 40; A.rot = 0;
-    A.max_mag = 11.0; A.size_factor = 1.0;
-    chart_opts_default(&A.opt);
+    { char *d = g_path_get_dirname(A.sky.packdir); snprintf(A.maps_path, sizeof A.maps_path, "%s/maps.json", d); g_free(d); }
+    maps_load(&A.maps, A.maps_path);
     load_settings();
-    if (A.max_mag > sky_reach(&A.sky) && sky_reach(&A.sky) >= 11) A.max_mag = sky_reach(&A.sky);
-
     double dpi = have_display ? gdk_screen_get_resolution(gdk_screen_get_default()) : 96;
-    if (dpi <= 0) dpi = 96;
-    A.mm = dpi / 25.4;
+    A.mm = (dpi > 0 ? dpi : 96) / 25.4;
 
-    /* command line */
-    const char *go = NULL, *pdf = NULL, *png = NULL, *page = NULL; int pw = 1600, ph = 1100;
-    for (int i = 1; i < argc; i++) {
-        const char *a = argv[i]; const char *v = i + 1 < argc ? argv[i + 1] : NULL;
-        if (!strcmp(a, "--help") || !strcmp(a, "-h")) { usage(); return 0; }
-        else if (!strcmp(a, "--version")) { printf("%s %s\n", APP_NAME, APP_VERSION); return 0; }
-        else if (!strcmp(a, "--list-styles")) { for (int k = 0; k < A.nstyles; k++) printf("%-5s %-5s %s — %s\n", A.styles[k].id, A.styles[k].sigla, A.styles[k].name, A.styles[k].ref); return 0; }
-        else if (!strcmp(a, "--goto") && v) { go = v; i++; }
-        else if (!strcmp(a, "--fov") && v) { A.fov = atof(v); i++; }
-        else if (!strcmp(a, "--rot") && v) { A.rot = atof(v); i++; }
-        else if (!strcmp(a, "--mag") && v) { A.max_mag = atof(v); i++; }
-        else if (!strcmp(a, "--style") && v) {
-            int found = 0;
-            for (int k = 0; k < A.nstyles; k++) if (!g_ascii_strcasecmp(A.styles[k].id, v) || !g_ascii_strcasecmp(A.styles[k].sigla, v)) { A.style = k; found = 1; }
-            if (!found) { fprintf(stderr, "uranographia: estilo desconocido: %s (ver --list-styles)\n", v); return 2; }
-            A.opt.figures = A.opt.milkyway = A.opt.ecliptic = A.opt.gal_eq = -1;
-            i++;
-        }
-        else if (!strcmp(a, "--desk")) A.field = 0;
-        else if (!strcmp(a, "--field")) A.field = 1;
-        else if (!strcmp(a, "--color")) A.field = 2;
-        else if (!strcmp(a, "--mirror")) A.mirror = 1;
-        else if (!strcmp(a, "--flip")) A.flipv = 1;
-        else if (!strcmp(a, "--pdf") && v) { pdf = v; i++; }
-        else if (!strcmp(a, "--png") && v) { png = v; i++; }
-        else if (!strcmp(a, "--page") && v) { page = v; i++; }
-        else if (!strcmp(a, "--size") && v) { sscanf(v, "%dx%d", &pw, &ph); i++; }
-        else { fprintf(stderr, "uranographia: opción desconocida: %s\n", a); usage(); return 2; }
-    }
-    if (go) {
-        Target t[4];
-        int n = sky_search(&A.sky, go, t, 4);
-        if (!n) { fprintf(stderr, "uranographia: no encuentro «%s»\n", go); return 1; }
-        A.ra = t[0].ra; A.dec = t[0].dec;
-        int fov_given = 0;
-        for (int i = 1; i < argc; i++) if (!strcmp(argv[i], "--fov")) fov_given = 1;
-        if (!fov_given && strcmp(t[0].kind, "coord")) A.fov = t[0].fov;
-    }
-    if (pdf || png) return batch_export(pdf, png, page, pw, ph);
-    if (!have_display) { fprintf(stderr, "uranographia: no hay pantalla (DISPLAY). Para exportar sin ventana: --pdf o --png.\n"); return 1; }
+    int handled;
+    int rc = run_cli(argc, argv, &handled);
+    if (handled) return rc;
+    if (!have_display) { fprintf(stderr, "uranographia: no hay pantalla (DISPLAY). Para generar mapas sin ventana: --pdf o --png.\n"); return 1; }
 
+    A.thumbs = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_object_unref);
     A.rc_default = g_strdupv(gtk_rc_get_default_files());
     if (A.theme) apply_theme();
     register_icons();
     build_window();
-    sync_toggles();
-    fill_maps();
+    if (!maps_get(&A.maps, A.cur)) A.cur = 0;
+    if (!A.cur && A.maps.n) {
+        long long best = 0;
+        for (int i = 0; i < A.maps.n; i++) if (A.maps.items[i].created > best) { best = A.maps.items[i].created; A.cur = A.maps.items[i].id; }
+    }
+    fill_cards();
+    open_map(A.cur);
     gtk_widget_show_all(A.win);
     gtk_widget_grab_focus(A.area);
     gtk_main();

@@ -10,7 +10,7 @@ typedef struct { double r, g, b; int ok; } Col;
 typedef struct {
     char id[16], name[32];
     Col bg, star, halo, mw[MAX_LEVELS], mw_line, grid, bound, lines, fig, con_name, greek, label,
-        dso_line, gal_fill, gal_line, ocl_fill, ocl_line, gcl_fill, pn, neb_fill[MAX_LEVELS], neb_line, text, text2;
+        dso_line, gal_fill, gal_line, ocl_fill, ocl_line, gcl_fill, pn, neb_fill[MAX_LEVELS], neb_line, text, text2, frame, sub;
     int nmw, nneb;
     double faint_boost, d_min;
 } Palette;

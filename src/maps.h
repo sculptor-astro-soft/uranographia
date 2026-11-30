@@ -1,0 +1,53 @@
+/*
+ * Saved maps (port of Maps.kt). A map is a recipe, not a picture: it is drawn again every time it is opened.
+ * Stored as a JSON array in ~/.local/share/uranographia/maps.json, the same fields as the Android app, so the
+ * files shared between the two ("uranographia-maps") open on both.
+ */
+#ifndef URA_MAPS_H
+#define URA_MAPS_H
+
+#include "sky.h"
+
+typedef enum { ASPECT_PORTRAIT = 0, ASPECT_LANDSCAPE = 1, ASPECT_SQUARE = 2 } Aspect;
+double aspect_ratio(Aspect a);   /* height / width */
+
+typedef struct {
+    long long id, created, parent_id;
+    char name[96], kind[8], style[16], con[8], observer[64];
+    char palette[12];            /* desktop only: "color" for the colour edition, "" otherwise */
+    double ra, dec, fov, mlim, overlap, grid_dec, density, size_factor;
+    Aspect aspect;
+    int field, figures, milky_way, boundaries, ecliptic, gal_eq, grid, mirror, edge_labels;
+} MapRecipe;
+
+/* Sheet geometry in the projection plane (stereographic, radius 1). */
+double map_half_w(const MapRecipe *r);
+double map_half_h(const MapRecipe *r);
+double map_fov_h(const MapRecipe *r);
+double map_outer_w(const MapRecipe *r);
+double map_outer_h(const MapRecipe *r);
+int map_contains(const MapRecipe *r, double ra, double dec);        /* the chart proper */
+int map_contains_sheet(const MapRecipe *r, double ra, double dec);  /* with the overlap margin */
+/* Outline of the chart proper on the sky: 4·n points as ra, dec pairs into out (8·n doubles). */
+void map_outline(const MapRecipe *r, int n, double *out);
+
+typedef struct { MapRecipe *items; int n, cap; } MapList;
+
+int maps_load(MapList *l, const char *path);
+int maps_save(const MapList *l, const char *path);
+MapRecipe *maps_get(MapList *l, long long id);
+void maps_put(MapList *l, const MapRecipe *r);          /* add or replace by id */
+void maps_delete(MapList *l, long long id);             /* with its submaps */
+int maps_count_subs(const MapList *l, long long id);
+
+/* Shared files: {"format": "uranographia-maps", "version": 1, "maps": [ … ]} */
+int maps_export(const MapList *l, long long id, const char *path);   /* a map and its submaps */
+int maps_import(MapList *l, const char *path, long long *first_id);  /* returns number added, -1 not ours */
+
+/* What lies on the sheet, for the object list and the PDF references. */
+typedef struct { int kind; int index; double mag; } MapObject;   /* kind: 0 star, 1 dso, 2 variable */
+int map_objects(const MapRecipe *r, const Sky *s, MapObject **out);
+
+long long now_ms(void);
+
+#endif
