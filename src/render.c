@@ -95,14 +95,19 @@ double auto_dec_step(const Style *st, double fov) {
     return fmin(best, st->dec_step);
 }
 
+/* The RA step that goes with a Dec step: cells about square, opened up towards the poles where the hour circles
+   close in. The grid follows the field, finer on small charts, rather than the printed atlas. */
+double grid_ra_step(const Style *st, double dec_step, double dec0) {
+    (void)st;
+    double target = dec_step / fmax(cos(dec0 * D2R), 0.05);
+    for (size_t i = 0; i < sizeof NICE_RA / sizeof NICE_RA[0]; i++) if (NICE_RA[i] >= target * 0.9) return NICE_RA[i];
+    return 30;
+}
+
 static void grid_steps(const Style *st, double grid_dec, double dec0, double *ra_step, double *dec_step) {
     *dec_step = isnan(grid_dec) ? st->dec_step : grid_dec;
-    *ra_step = isnan(grid_dec) ? st->ra_step : *dec_step;
-    if (st->ra_adaptive || !isnan(grid_dec)) {
-        double target = *dec_step / fmax(cos(dec0 * D2R), 0.05);
-        *ra_step = 30;
-        for (size_t i = 0; i < sizeof NICE_RA / sizeof NICE_RA[0]; i++) if (NICE_RA[i] >= target * 0.9) { *ra_step = NICE_RA[i]; break; }
-    }
+    *ra_step = isnan(grid_dec) ? st->ra_step : grid_ra_step(st, *dec_step, dec0);
+    if (st->ra_adaptive && isnan(grid_dec)) *ra_step = grid_ra_step(st, *dec_step, dec0);
 }
 
 /* ---------- drawing helpers ---------- */
@@ -114,6 +119,8 @@ typedef struct {
     cairo_t *lk;              /* colour under each point (Milky Way, filled objects), for the stars' rings */
     cairo_surface_t *lks;
     unsigned char *lkdata; int lkstride, lkw, lkh;
+    cairo_t *om; cairo_surface_t *oms;   /* where the filled objects are, so the constellation names keep off them */
+    int in_dso;
     double w, h, mm;
     const Proj *p;
     const Style *st;
@@ -132,6 +139,21 @@ static void block(R *r, double l, double t, double rr, double b) {
     if (r->nbox == r->capbox) { r->capbox = r->capbox ? r->capbox * 2 : 1024; r->boxes = realloc(r->boxes, sizeof(Box) * (size_t)r->capbox); }
     Box *x = &r->boxes[r->nbox++]; x->l = l; x->t = t; x->r = rr; x->b = b;
 }
+/* Whether a point of the sky is inside a constellation: its boundaries run along RA and Dec, so the test is done
+   in those coordinates, with RA taken around the point. */
+static int in_rings(const RingSet *rs, double ra, double dec) {
+    int c = 0;
+    for (int k = 0; k < rs->nrings; k++) {
+        const Ring *g = &rs->rings[k];
+        for (int i = 0, j = g->n - 1; i < g->n; j = i++) {
+            double x1 = fmod(g->xy[2 * i] - ra + 540, 360) - 180, y1 = g->xy[2 * i + 1];
+            double x2 = fmod(g->xy[2 * j] - ra + 540, 360) - 180, y2 = g->xy[2 * j + 1];
+            if ((y1 > dec) != (y2 > dec) && 0 < (x2 - x1) * (dec - y1) / (y2 - y1) + x1) c = !c;
+        }
+    }
+    return c;
+}
+
 static int box_free(R *r, Box b) {
     if (b.l < 2 || b.t < 2 || b.r > r->w - 2 || b.b > r->h - 2) return 0;
     for (int i = 0; i < r->nbox; i++) {
@@ -149,6 +171,10 @@ static void fill_both(R *r, Col c, cairo_fill_rule_t rule) {
     if (r->lk) {
         cairo_new_path(r->lk); cairo_append_path(r->lk, path);
         cairo_set_source_rgb(r->lk, c.r, c.g, c.b); cairo_set_fill_rule(r->lk, rule); cairo_fill(r->lk);
+    }
+    if (r->om && r->in_dso) {
+        cairo_new_path(r->om); cairo_append_path(r->om, path);
+        cairo_set_fill_rule(r->om, rule); cairo_fill(r->om);
     }
     cairo_path_destroy(path);
 }
@@ -344,6 +370,10 @@ static double draw_dso(R *r, const Dso *o, double x, double y, double mm_per_deg
     if (st->noutline && (is_neb(o->type) || !strcmp(o->type, "Cl+N"))) {
         int lv[4]; int n = st->noutline; memcpy(lv, st->outline_levels, sizeof lv);
         for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) if (lv[j] < lv[i]) { int t = lv[i]; lv[i] = lv[j]; lv[j] = t; }
+        /* none of the style's levels for this object: its brightest outline, rather than a square symbol */
+        int any = 0;
+        for (int i = 0; i < n; i++) if (lv[i] >= 1 && lv[i] < MAX_OUTLINE_LV && o->outline[lv[i]]) any = 1;
+        if (!any) for (int l = MAX_OUTLINE_LV - 1; l >= 1; l--) if (o->outline[l]) { lv[0] = l; n = 1; break; }
         int drew = 0; double x0 = 1e30, x1 = -1e30, y0 = 1e30, y1 = -1e30;
         for (int i = 0; i < n; i++) {
             if (lv[i] < 1 || lv[i] >= MAX_OUTLINE_LV) continue;
@@ -420,7 +450,9 @@ static double draw_dso(R *r, const Dso *o, double x, double y, double mm_per_deg
     if (!strcmp(o->type, "PN")) {
         double rad = 0.8 * mm;
         rgb(cr, pal->pn);
-        cairo_new_path(cr); cairo_arc(cr, x, y, rad * 0.6, 0, 2 * M_PI); cairo_stroke(cr);
+        cairo_new_path(cr); cairo_arc(cr, x, y, rad * 0.6, 0, 2 * M_PI);
+        if (!strcmp(st->pn_mode, "filled")) { cairo_path_t *pp = cairo_copy_path(cr); fill_both(r, pal->pn, CAIRO_FILL_RULE_WINDING); cairo_append_path(cr, pp); cairo_path_destroy(pp); rgb(cr, pal->pn); }
+        cairo_stroke(cr);
         for (int k = 0; k < 4; k++) {
             double a = k * M_PI / 2;
             cairo_move_to(cr, x + rad * 0.6 * cos(a), y + rad * 0.6 * sin(a));
@@ -482,6 +514,62 @@ static void faint_star(double ra, double dec, double m, void *ud) {
     if (r->drawn) r->drawn->faint++;
 }
 
+static int on_object(R *r, Box b) {
+    if (!r->oms) return 0;
+    unsigned char *d = cairo_image_surface_get_data(r->oms); int st = cairo_image_surface_get_stride(r->oms);
+    for (int y = (int)fmax(b.t, 0); y < (int)fmin(b.b, r->lkh); y += 2)
+        for (int x = (int)fmax(b.l, 0); x < (int)fmin(b.r, r->lkw); x += 2) if (d[y * st + x]) return 1;
+    return 0;
+}
+
+/* Tirion writes each name inside its constellation, close to a boundary and clear of stars: the free place of the
+   view nearest to the boundary, with the whole name inside the constellation. */
+static int con_along_boundary(R *r, const Sky *sky, const char *id, double tw, double th, Box *out) {
+    const Feature *f = NULL;
+    for (int i = 0; i < sky->nbounds; i++) if (!g_ascii_strcasecmp(sky->bounds[i].id, id)) { f = &sky->bounds[i]; break; }
+    if (!f) return 0;
+    /* the boundary on the screen, in small steps */
+    int cap = 4096, np = 0; double *pt = malloc(sizeof(double) * 2 * (size_t)cap);
+    for (int k = 0; k < f->parts.nrings; k++) {
+        const Ring *g = &f->parts.rings[k];
+        for (int q = 0; q < g->n; q++) {
+            int q2 = (q + 1) % g->n;
+            double r1 = g->xy[2 * q], d1 = g->xy[2 * q + 1], dr = fmod(g->xy[2 * q2] - r1 + 540, 360) - 180, dd = g->xy[2 * q2 + 1] - d1;
+            int n = (int)(fmax(fabs(dr) * cos(d1 * D2R), fabs(dd)) / 0.5) + 1;
+            for (int s = 0; s < n; s++) {
+                double x, y;
+                if (proj_xy(r->p, r1 + dr * s / n, d1 + dd * s / n, &x, &y) <= 0) continue;
+                if (x < -r->w || y < -r->h || x > 2 * r->w || y > 2 * r->h) continue;
+                if (np == cap) { cap *= 2; pt = realloc(pt, sizeof(double) * 2 * (size_t)cap); }
+                pt[2 * np] = x; pt[2 * np + 1] = y; np++;
+            }
+        }
+    }
+    double g = fmax(th, 3.0 * r->mm), best = 1e30, pad = 0.6 * r->mm;
+    Box bb = { 0, 0, 0, 0 };
+    for (double cy = g / 2; cy < r->h && np; cy += g * 0.5) for (double cx = g / 2; cx < r->w; cx += g * 0.5) {
+        Box b = { cx - tw / 2 - pad, cy - th / 2, cx + tw / 2 + pad, cy + th / 2 };
+        if (!cairo_in_clip(r->cr, b.l, b.t) || !cairo_in_clip(r->cr, b.r, b.b) || !cairo_in_clip(r->cr, b.l, b.b) || !cairo_in_clip(r->cr, b.r, b.t)) continue;
+        double d2 = 1e30; int cross = 0;
+        double m = 0.7 * r->mm;   /* the line runs beside the name, never through it */
+        for (int i = 0; i < np && !cross; i++) {
+            double dx = pt[2 * i] - cx, dy = pt[2 * i + 1] - cy; double e = dx * dx + dy * dy; if (e < d2) d2 = e;
+            cross = pt[2 * i] > b.l - m && pt[2 * i] < b.r + m && pt[2 * i + 1] > b.t - m && pt[2 * i + 1] < b.b + m;
+        }
+        if (cross || d2 >= best) continue;
+        int in = 1;
+        double cs[5][2] = { { cx, cy }, { b.l, b.t }, { b.r, b.t }, { b.l, b.b }, { b.r, b.b } };
+        for (int k = 0; k < 5 && in; k++) { double ra, dec; proj_inv(r->p, cs[k][0], cs[k][1], &ra, &dec); in = in_rings(&f->parts, ra, dec); }
+        if (!in || !box_free(r, b) || on_object(r, b)) continue;
+        best = d2; bb = b;
+    }
+    free(pt);
+    if (best >= 1e30) return 0;
+    bb.l += pad; bb.r -= pad;
+    *out = bb;
+    return 1;
+}
+
 /* ---------- the chart ---------- */
 
 void render_chart(cairo_t *cr, double w, double h, const Proj *p, const Sky *sky, const Style *st, const Palette *pal,
@@ -492,6 +580,7 @@ void render_chart(cairo_t *cr, double w, double h, const Proj *p, const Sky *sky
     r.lkw = (int)ceil(w); r.lkh = (int)ceil(h);
     r.lks = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, r.lkw, r.lkh);
     r.lk = cairo_create(r.lks);
+    if (st->con_boundary) { r.oms = cairo_image_surface_create(CAIRO_FORMAT_A8, r.lkw, r.lkh); r.om = cairo_create(r.oms); }
     cairo_set_antialias(r.lk, CAIRO_ANTIALIAS_NONE);
     r.layout = pango_cairo_create_layout(cr);
     r.font = pango_font_description_new();
@@ -566,7 +655,9 @@ void render_chart(cairo_t *cr, double w, double h, const Proj *p, const Sky *sky
 
     /* constellation boundaries */
     if (opt->boundaries) {
-        rgb(cr, pal->bound); cairo_set_line_width(cr, fmax(1.0, 0.14 * mm)); dash(cr, 0.75 * mm, 0.5 * mm);
+        rgb(cr, pal->bound);
+        if (st->bound_dash) { cairo_set_line_width(cr, fmax(1.0, 0.14 * mm)); dash(cr, 0.75 * mm, 0.5 * mm); }
+        else cairo_set_line_width(cr, fmax(0.8, 0.1 * mm));
         for (int i = 0; i < sky->nbounds; i++) for (int k = 0; k < sky->bounds[i].parts.nrings; k++) {
             const Ring *g = &sky->bounds[i].parts.rings[k];
             int first = 1;
@@ -616,6 +707,7 @@ void render_chart(cairo_t *cr, double w, double h, const Proj *p, const Sky *sky
     }
 
     /* deep sky */
+    r.in_dso = 1;
     double mm_per_deg = (p->scale * D2R) / mm;
     double dso_lim = fmin(mlim + 4.5, 12.0);
     Cand *cands = malloc(sizeof(Cand) * (size_t)(sky->ndso ? sky->ndso : 1)); int nc = 0;
@@ -714,6 +806,8 @@ void render_chart(cairo_t *cr, double w, double h, const Proj *p, const Sky *sky
         drawn_add(drawn, 2, i, x, y, rad);
     }
 
+    r.in_dso = 0;
+    if (r.oms) cairo_surface_flush(r.oms);
     /* labels: grid at the edges, constellation names, variables, stars, then objects */
     if (opt->labels) {
         set_font(&r, 6.0, 0, 0);
@@ -736,9 +830,10 @@ void render_chart(cairo_t *cr, double w, double h, const Proj *p, const Sky *sky
         set_font(&r, st->con_size, 0, st->con_spacing);
         for (int i = 0; i < sky->ncons; i++) {
             const ConLabel *c = &sky->cons[i];
-            if (ang_sep(c->ra, c->dec, cra, cdec) > radius) continue;
-            if (proj_xy(p, c->ra, c->dec, &x, &y) < 0) continue;
-            if (x < 0 || y < 0 || x > w || y > h) continue;
+            /* along the boundary, a constellation can be on the chart with its centre far away (Eridanus) */
+            int vis = ang_sep(c->ra, c->dec, cra, cdec) <= radius && proj_xy(p, c->ra, c->dec, &x, &y) >= 0
+                      && x >= 0 && y >= 0 && x <= w && y <= h;
+            if (!vis && !(st->con_boundary && ang_sep(c->ra, c->dec, cra, cdec) <= radius + 40)) continue;
             char name[48]; const char *src = st->con_abbrev ? c->id : c->name;
             size_t j = 0;
             for (const char *s = src; *s && j < sizeof name - 1; s++) name[j++] = (char)((*s >= 'a' && *s <= 'z') ? *s - 32 : *s);
@@ -746,7 +841,11 @@ void render_chart(cairo_t *cr, double w, double h, const Proj *p, const Sky *sky
             double tw, th, base;
             measure(&r, name, &tw, &th, &base);
             Box b = { x - tw / 2, y - th / 2, x + tw / 2, y + th / 2 };
-            if (box_free(&r, b)) { block(&r, b.l, b.t, b.r, b.b); text_at(&r, name, b.l, b.b, pal->con_name); }
+            if (st->con_boundary && con_along_boundary(&r, sky, c->id, tw, th, &b)) {
+                block(&r, b.l, b.t, b.r, b.b); text_at(&r, name, b.l, b.b, pal->con_name);
+            } else if (vis && box_free(&r, b) && cairo_in_clip(cr, b.l, b.t) && cairo_in_clip(cr, b.r, b.b)) {
+                block(&r, b.l, b.t, b.r, b.b); text_at(&r, name, b.l, b.b, pal->con_name);
+            }
         }
 
         set_font(&r, st->star_size * 0.9, 1, 0);
@@ -787,8 +886,11 @@ void render_chart(cairo_t *cr, double w, double h, const Proj *p, const Sky *sky
                 char t[96];
                 if (st->messier_labels && o->messier[0]) snprintf(t, sizeof t, "M%d", atoi(o->messier));
                 else if (!strcmp(o->cat, "NGC")) snprintf(t, sizeof t, "%s", o->num);
-                else snprintf(t, sizeof t, "%s%s", st->ic_prefix, o->num);
-                if (st->common_names && o->common[0] && (isnan(o->mag) ? 99 : o->mag) < 7.5) {
+                else if (!strcmp(o->cat, "IC")) snprintf(t, sizeof t, "%s%s", st->ic_prefix, o->num);
+                else snprintf(t, sizeof t, "%s-%s", o->cat, o->num);   /* Sh2-276 */
+                /* the name too for the bright ones, and for the big nebulae that have none (Barnard's Loop) */
+                int big = isnan(o->mag) && (o->outline[1] || o->outline[2]) && o->maj >= 120;
+                if (st->common_names && o->common[0] && ((isnan(o->mag) ? 99 : o->mag) < 7.5 || big)) {
                     size_t l = strlen(t); snprintf(t + l, sizeof t - l, "%s%s", st->common_sep, o->common);
                 }
                 label(&r, dso_marks[i].x, dso_marks[i].y, dso_marks[i].r, t, pal->label);
@@ -801,6 +903,7 @@ void render_chart(cairo_t *cr, double w, double h, const Proj *p, const Sky *sky
     g_object_unref(r.layout);
     pango_font_description_free(r.font);
     cairo_destroy(r.lk);
+    if (r.om) { cairo_destroy(r.om); cairo_surface_destroy(r.oms); }
     cairo_surface_destroy(r.lks);
 }
 

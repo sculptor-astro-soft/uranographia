@@ -65,11 +65,13 @@ static void dec_text(double dec, double step, char *o, size_t n) {
     const char *sg = dec < 0 ? "−" : (dec > 0 ? "+" : "");
     double a = fabs(dec); int d = (int)a; int m = (int)lround((a - d) * 60);
     if (m == 60) { d++; m = 0; }
-    if (step >= 1 || m == 0) snprintf(o, n, "%s%d°", sg, d); else snprintf(o, n, "%s%d°%02d′", sg, d, m);
+    (void)step;
+    if (m == 0) snprintf(o, n, "%s%d°", sg, d); else snprintf(o, n, "%s%d°%02d′", sg, d, m);
 }
 
 typedef struct {
     cairo_t *cr; const Proj *p; double ow, oh, c, s, mm, inset, corner;
+    int outside;                /* on the margin, outside the frame, with a tick */
     PangoLayout *ly; Col ink, paper;
     double placed[256][3]; int np; double fs;
 } Edge;
@@ -84,12 +86,23 @@ static int local_pt(Edge *e, double ra, double dec, double *u, double *v) {
 
 static void edge_put(Edge *e, double u, double v, const char *text) {
     if (fabs(u) > e->ow - e->corner && fabs(v) > e->oh - e->corner) return;
-    pango_layout_set_text(e->ly, text, -1);
+    if (e->outside) pango_layout_set_markup(e->ly, text, -1); else pango_layout_set_text(e->ly, text, -1);
     int tw, th; pango_layout_get_pixel_size(e->ly, &tw, &th);
     double PW = tw, PH = th;
     { PangoRectangle lr; pango_layout_get_extents(e->ly, NULL, &lr); PW = lr.width / (double)PANGO_SCALE; PH = lr.height / (double)PANGO_SCALE; }
     double iu = u, iv = v;
-    if (fabs(fabs(u) - e->ow) < 1) iu = u - (u > 0 ? 1 : -1) * (e->inset + PW / 2);
+    int side = fabs(fabs(u) - e->ow) < 1;   /* on the left or right edge */
+    if (e->outside) {
+        /* the printed atlas: a short tick out of the frame and the number beyond it */
+        double tk = 1.0 * e->mm, gap = 1.5 * e->mm;
+        if (side) iu = u + (u > 0 ? 1 : -1) * (gap + PW / 2); else iv = v + (v > 0 ? 1 : -1) * (gap + PH / 2);
+        double tu = side ? u + (u > 0 ? 1 : -1) * tk : u, tv = side ? v : v + (v > 0 ? 1 : -1) * tk;
+        cairo_move_to(e->cr, e->p->cx + u * e->c - v * e->s, e->p->cy + u * e->s + v * e->c);
+        cairo_line_to(e->cr, e->p->cx + tu * e->c - tv * e->s, e->p->cy + tu * e->s + tv * e->c);
+        cairo_set_source_rgb(e->cr, e->ink.r, e->ink.g, e->ink.b);
+        cairo_set_line_width(e->cr, fmax(0.5, 0.12 * e->mm));
+        cairo_stroke(e->cr);
+    } else if (side) iu = u - (u > 0 ? 1 : -1) * (e->inset + PW / 2);
     else iv = v - (v > 0 ? 1 : -1) * e->inset;
     double sx = e->p->cx + iu * e->c - iv * e->s, sy = e->p->cy + iu * e->s + iv * e->c;
     /* keep clear of labels already written: boxes apart, with a little room */
@@ -97,6 +110,11 @@ static void edge_put(Edge *e, double u, double v, const char *text) {
         if (fabs(e->placed[i][0] - sx) < (e->placed[i][2] + PW) / 2 + e->fs && fabs(e->placed[i][1] - sy) < PH + e->fs * 0.5) return;
     if (e->np < 256) { e->placed[e->np][0] = sx; e->placed[e->np][1] = sy; e->placed[e->np][2] = PW; e->np++; }
     cairo_move_to(e->cr, sx - PW / 2, sy - PH / 2);
+    if (e->outside) {   /* on clean paper: no halo needed */
+        cairo_set_source_rgb(e->cr, e->ink.r, e->ink.g, e->ink.b);
+        pango_cairo_show_layout(e->cr, e->ly);
+        return;
+    }
     pango_cairo_layout_path(e->cr, e->ly);
     cairo_set_source_rgb(e->cr, e->paper.r, e->paper.g, e->paper.b);
     cairo_set_line_width(e->cr, 0.5 * e->mm);
@@ -130,9 +148,19 @@ static void follow(Edge *e, int n, At at, const double *par, const char *text) {
     }
 }
 
+/* Hours large and minutes small, as Tirion writes them: 6ʰ, 40ᵐ. */
+static void ra_markup(double ra, char *o, size_t n) {
+    double total = fmod((ra / 15.0) * 60.0 + 360000, 1440);
+    int h = (int)(total / 60); double m = total - h * 60;
+    if (fabs(m) < 0.01 || fabs(m - 60) < 0.01) snprintf(o, n, "<span size=\"140%%\">%d<sup>h</sup></span>", (h + (m > 30)) % 24);
+    else if (fabs(m - lround(m)) < 0.01) snprintf(o, n, "%ld<sup>m</sup>", lround(m));
+    else snprintf(o, n, "%.1f<sup>m</sup>", m);
+}
+
 static void edge_labels(cairo_t *cr, const MapRecipe *r, const Style *st, const Palette *pal, const Proj *p, double mm, double grid_dec) {
     Edge e; memset(&e, 0, sizeof e);
     e.cr = cr; e.p = p; e.mm = mm;
+    e.outside = st->edge_outside;
     e.ow = map_outer_w(r) * p->scale; e.oh = map_outer_h(r) * p->scale;
     e.c = cos(p->rot * D2R); e.s = sin(p->rot * D2R);
     e.inset = 2.2 * mm; e.corner = 6 * mm; e.ink = pal->text2; e.paper = pal->bg;
@@ -144,12 +172,11 @@ static void edge_labels(cairo_t *cr, const MapRecipe *r, const Style *st, const 
     pango_layout_set_font_description(e.ly, fd);
     pango_font_description_free(fd);
 
-    double dec_step = grid_dec, ra_step;
-    double target = dec_step / fmax(cos(r->dec * D2R), 0.05);
-    static const double NICE_RA[] = { 0.25, 0.5, 1, 1.25, 1.5, 2, 2.5, 3, 3.75, 5, 7.5, 10, 15, 30 };
-    ra_step = 30;
-    for (size_t i = 0; i < sizeof NICE_RA / sizeof NICE_RA[0]; i++) if (NICE_RA[i] >= target * 0.9) { ra_step = NICE_RA[i]; break; }
-    (void)st;
+    double dec_step = grid_dec, ra_step = grid_ra_step(st, dec_step, r->dec);
+    if (e.outside) {   /* numbers between the lines too: every 20ᵐ and 5° on SA2K */
+        ra_step *= st->label_ra / st->ra_step;
+        dec_step *= st->label_dec / st->dec_step;
+    }
     double reach = hypot(r->fov, map_fov_h(r)) / 2 * (1 + 2 * r->overlap) + 1;
     double d0 = fmax(r->dec - reach, -89.9), d1 = fmin(r->dec + reach, 89.9);
     double win = ra_window(r->dec, reach);
@@ -157,11 +184,11 @@ static void edge_labels(cairo_t *cr, const MapRecipe *r, const Style *st, const 
     int nd = (int)((d1 - d0) / seg); if (nd < 20) nd = 20; if (nd > 1500) nd = 1500;
     double ra = win >= 180 ? 0 : floor((r->ra - win) / ra_step) * ra_step;
     double ra_end = win >= 180 ? 360 - 1e-6 : r->ra + win;
-    char t[32];
+    char t[80];
     for (; ra <= ra_end; ra += ra_step) {
         double rr = norm360(ra);
         double par[3] = { rr, d0, d1 };
-        ra_text(rr, ra_step, t, sizeof t);
+        if (e.outside) ra_markup(rr, t, sizeof t); else ra_text(rr, ra_step, t, sizeof t);
         follow(&e, nd, at_ra, par, t);
     }
     for (double dec = ceil((d0 + 1e-9) / dec_step) * dec_step; dec <= d1; dec += dec_step) {
@@ -345,10 +372,20 @@ static void submap_mark(cairo_t *cr, const MapRecipe *sub, const Proj *p, Col c,
     pango_font_description_free(fd); g_object_unref(ly);
 }
 
+double sheet_margin(const MapRecipe *r, const Style *st, double mm) {
+    return st->edge_outside && r->edge_labels && r->grid ? 7.5 * mm : 0;
+}
+
 void draw_sheet(cairo_t *cr, double w, double h, const MapRecipe *r, const Proj *p, const Sky *sky, const Style *st,
                 const Palette *pal, const ChartOpts *o, double mm, double mlim, Col frame,
                 const MapRecipe *subs, int nsubs, DrawnList *drawn) {
     double ow = map_outer_w(r) * p->scale, oh = map_outer_h(r) * p->scale;
+    double margin = sheet_margin(r, st, mm);
+    if (margin > 0) {   /* the paper around the frame, where the numbers go */
+        rect_path(cr, p, ow + margin, oh + margin);
+        cairo_set_source_rgb(cr, pal->bg.r, pal->bg.g, pal->bg.b);
+        cairo_fill(cr);
+    }
     cairo_save(cr);
     rect_path(cr, p, ow, oh);
     cairo_clip(cr);
@@ -364,8 +401,9 @@ void draw_sheet(cairo_t *cr, double w, double h, const MapRecipe *r, const Proj 
     }
     for (int i = 0; i < nsubs; i++) submap_mark(cr, &subs[i], p, pal->sub.ok ? pal->sub : pal->text2, mm);
     if (o->notes && r->notes && r->notes->n) draw_notes(cr, r, p, pal, mm);
-    if (r->edge_labels && o->grid) edge_labels(cr, r, st, pal, p, mm, o->grid_dec);
+    if (r->edge_labels && o->grid && !margin) edge_labels(cr, r, st, pal, p, mm, o->grid_dec);
     cairo_restore(cr);
+    if (margin > 0) edge_labels(cr, r, st, pal, p, mm, o->grid_dec);
     rect_path(cr, p, ow, oh);
     cairo_set_source_rgb(cr, frame.r, frame.g, frame.b);
     cairo_set_line_width(cr, fmax(1.0, 0.3 * mm));
@@ -466,7 +504,7 @@ static const Sky *sample_sky(void) {
     return &s;
 }
 
-static void tag(cairo_t *cr, const char *text, double x, double y, int bottom, double px) {
+static void tag(cairo_t *cr, const char *text, double x, double y, int bottom, double px, int night) {
     PangoLayout *ly = pango_cairo_create_layout(cr);
     PangoFontDescription *fd = pango_font_description_from_string("Sans Bold");
     pango_font_description_set_absolute_size(fd, px * 0.15 * PANGO_SCALE);
@@ -478,7 +516,8 @@ static void tag(cairo_t *cr, const char *text, double x, double y, int bottom, d
     cairo_set_source_rgba(cr, 0, 0, 0, 0.62);
     cairo_rectangle(cr, bx, by, tw + 2 * pad, th + 2 * pad);
     cairo_fill(cr);
-    cairo_set_source_rgb(cr, 1, 1, 1);
+    if (night) cairo_set_source_rgb(cr, 0.9, 0, 0);   /* red like the rest of the night screen */
+    else cairo_set_source_rgb(cr, 1, 1, 1);
     cairo_move_to(cr, bx + pad, by + pad);
     pango_cairo_show_layout(cr, ly);
     pango_font_description_free(fd); g_object_unref(ly);
@@ -493,8 +532,8 @@ cairo_surface_t *style_thumbnail(const Style *st, int version, int night, int px
     o.milkyway = 1; o.labels = 0; o.size_factor = 1.2; o.grid = 0; o.edge_labels = 0;
     render_chart(cr, px, px, &p, sample_sky(), st, pal, &o, px / 55.0, 7.0, NULL);
     static const char *VER[] = { "Desk", "Field", "Color" };
-    tag(cr, st->sigla, 0, 0, 0, px);
-    tag(cr, night ? "Noche" : VER[version], 0, px, 1, px);
+    tag(cr, st->sigla, 0, 0, 0, px, night);
+    tag(cr, night ? "Noche" : VER[version], 0, px, 1, px, night);
     cairo_destroy(cr);
     return s;
 }

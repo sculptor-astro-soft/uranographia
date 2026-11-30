@@ -24,6 +24,8 @@ void draw_sheet(cairo_t *cr, double w, double h, const MapRecipe *r, const Proj 
 int note_at(const MapRecipe *r, const Proj *p, double x, double y, double tol);
 
 /* Corners of the sheet on the screen (4 points, x y pairs). */
+/* The paper outside the frame that holds the grid numbers, when the style writes them there (0 if not). */
+double sheet_margin(const MapRecipe *r, const Style *st, double mm);
 void sheet_corners(const MapRecipe *r, const Proj *p, double *xy);
 
 /*
