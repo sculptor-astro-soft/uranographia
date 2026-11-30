@@ -331,8 +331,13 @@ int pdf_write(const char *path, const PdfJob *job, char *err, size_t errn) {
     r = &fill;
     Proj p; proj_init(&p, r->ra, r->dec, scale, area.x + area.w / 2, area.y + area.h / 2, 0, r->mirror, 0);
     ChartOpts o; sheet_opts(r, st, &o);
-    o.adaptive_size = 1; o.dso_per_cm2 = NAN;
-    double mlim = r->mlim;
+    o.adaptive_size = 1; o.dso_per_cm2 = NAN; o.notes = job->notes;
+    /* no deeper than the style's star density allows at the plate's scale (the density slider moves it), so a map
+       made for another page or another field stays readable */
+    double mm_per_deg = scale * D2R / PT;
+    double local = sky_local_density(job->sky, r->ra, r->dec, fmax(5.0, fmin(r->fov, 60)));
+    double mlim = fmin(r->mlim, fmax(mag_for_density(st->density * (r->density > 0 ? r->density : 1), mm_per_deg, local), 5.0));
+    mlim = fmin(mlim, sky_reach(job->sky));
     f.star_scale = chart_star_scale(&o, st, scale * D2R / PT);
     f.soft = o.bright_soft;
     draw_sheet(cr, pw, ph, r, &p, job->sky, st, pal, &o, PT, mlim, pal->frame, job->subs, job->nsubs, NULL);

@@ -336,6 +336,8 @@ int newmap_dialog(GtkWindow *win, const NewMapEnv *env, int mode, MapRecipe *r, 
         if (query && *query) { gtk_entry_set_text(GTK_ENTRY(d->search), query); on_search(NULL, d); }
     }
     update_size(d);
+    GtkWidget *spins[] = { d->fov, d->mag, d->density, d->overlap, d->bright, d->observer };
+    for (size_t i = 0; i < G_N_ELEMENTS(spins); i++) gtk_entry_set_activates_default(GTK_ENTRY(spins[i]), TRUE);
     gtk_widget_show_all(d->dlg);
     if (mode == 0) gtk_widget_grab_focus(d->search);
 

@@ -10,7 +10,7 @@ void chart_opts_default(ChartOpts *o) {
     o->boundaries = o->grid = o->labels = 1;
     o->edge_labels = 1;
     o->grid_dec = NAN; o->dso_max_mag = NAN; o->dso_per_cm2 = NAN;
-    o->size_factor = 1.0; o->adaptive_size = 0; o->bright_soft = 0;
+    o->size_factor = 1.0; o->adaptive_size = 0; o->bright_soft = 0; o->notes = 1;
 }
 
 void drawn_clear(DrawnList *d) { d->n = 0; d->faint = 0; }

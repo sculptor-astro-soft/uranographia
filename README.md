@@ -51,7 +51,20 @@ pero sin salir de la hoja.
   - leyenda de magnitudes y de símbolos;
   - tabla de objetos por brillo, que sigue en páginas extra si no entra.
 - **Fichas compartibles**: Archivo → Exportar ficha guarda el mapa y sus submapas en el mismo formato
-  `uranographia-maps` de la app Android. Se abren en las dos.
+  `uranographia-maps` de la app Android. Se abren en las dos: los mapas de Android se importan con sus submapas
+  (Ctrl+O, o `--import`).
+- **Anotaciones** para otros observadores: texto, marca, círculo de ocular y línea con flecha (caminos de salto de
+  estrella). Se ponen con el botón derecho o con A, X, O, W. Quedan en el cielo, así que siguen al mapa cuando se
+  espeja o se gira, y los textos siempre se leen derechos. Salen en el PDF, con o sin ellas, y viajan en la ficha
+  exportada (campo `notes`).
+- **Repositorio de estrellas** (Ctrl+R): baja los paquetes de Gaia DR3 de la release `packs-v1` de uranographia-data
+  con `curl` o `wget` y verifica la suma SHA-256. Si un mapa importado llega más hondo que las estrellas instaladas,
+  la ventana avisa y ofrece bajar lo que falta.
+- **Mapas** agrupados por fecha, estilo, versión, magnitud, campo o constelación. Las miniaturas muestran el estilo
+  como en Android. Los submapas quedan plegados bajo su mapa (❐ N).
+- Deslizadores de **tamaño** y **densidad** de estrellas, **perilla** de rotación, **candado** para congelar el
+  mapa (se puede mover y acercar, pero no rotar, espejar ni cambiar), **pantalla completa** con controles flotantes,
+  y una tecla para cada control (F1 las muestra todas).
 - Dos aspectos de ventana: el **tema del sistema** o un **clásico Unix** (Motif / NeXT / Window Maker).
 - Línea de comandos para generar mapas y PDF sin abrir la ventana.
 

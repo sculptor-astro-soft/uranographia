@@ -175,6 +175,147 @@ static void edge_labels(cairo_t *cr, const MapRecipe *r, const Style *st, const 
     g_object_unref(e.ly);
 }
 
+/* ---------- annotations ---------- */
+
+static Col note_ink(const Palette *pal) {
+    Col c;
+    if (!strcmp(pal->id, "night")) { c.r = 0.9; c.g = 0; c.b = 0; }
+    else if (0.3 * pal->bg.r + 0.59 * pal->bg.g + 0.11 * pal->bg.b < 0.5) { c.r = 1.0; c.g = 0.55; c.b = 0.25; }
+    else { c.r = 0.78; c.g = 0.16; c.b = 0.10; }
+    c.ok = 1;
+    return c;
+}
+
+/* A text the right way round, with a ring of paper so it reads over stars and lines. */
+static void note_text(cairo_t *cr, PangoLayout *ly, const char *t, double x, double y, Col ink, Col paper, double mm) {
+    pango_layout_set_text(ly, t, -1);
+    cairo_move_to(cr, x, y);
+    pango_cairo_layout_path(cr, ly);
+    cairo_set_source_rgb(cr, paper.r, paper.g, paper.b);
+    cairo_set_line_width(cr, 0.6 * mm); cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
+    cairo_stroke_preserve(cr);
+    cairo_set_source_rgb(cr, ink.r, ink.g, ink.b);
+    cairo_fill(cr);
+}
+
+static double circle_px(const Proj *p, double ra, double dec, double arcmin) {
+    double x0, y0, x1, y1;
+    proj_xy(p, ra, dec, &x0, &y0);
+    proj_xy(p, ra, dec + (dec < 80 ? arcmin / 60 : -arcmin / 60), &x1, &y1);
+    return hypot(x1 - x0, y1 - y0);
+}
+
+static void draw_notes(cairo_t *cr, const MapRecipe *r, const Proj *p, const Palette *pal, double mm) {
+    Col ink = note_ink(pal), paper = pal->bg;
+    PangoLayout *ly = pango_cairo_create_layout(cr);
+    PangoFontDescription *fd = pango_font_description_new();
+    pango_font_description_set_family(fd, "Sans");
+    pango_font_description_set_weight(fd, PANGO_WEIGHT_BOLD);
+    pango_font_description_set_absolute_size(fd, 2.9 * mm * PANGO_SCALE);
+    pango_layout_set_font_description(ly, fd);
+    for (int i = 0; i < r->notes->n; i++) {
+        const Note *n = &r->notes->items[i];
+        double x, y;
+        cairo_set_source_rgb(cr, ink.r, ink.g, ink.b);
+        cairo_new_path(cr);
+        switch (n->type) {
+        case NOTE_TEXT: {
+            if (proj_xy(p, n->ra, n->dec, &x, &y) < 0) break;
+            int tw, th; pango_layout_set_text(ly, n->text, -1); pango_layout_get_pixel_size(ly, &tw, &th);
+            note_text(cr, ly, n->text, x - tw / 2.0, y - th / 2.0, ink, paper, mm);
+            break;
+        }
+        case NOTE_MARK: {
+            if (proj_xy(p, n->ra, n->dec, &x, &y) < 0) break;
+            double rr = 1.8 * mm;
+            cairo_set_line_width(cr, 0.35 * mm);
+            cairo_arc(cr, x, y, rr, 0, 2 * M_PI); cairo_stroke(cr);
+            for (int k = 0; k < 4; k++) {
+                double a = k * M_PI / 2;
+                cairo_move_to(cr, x + rr * 1.3 * cos(a), y + rr * 1.3 * sin(a));
+                cairo_line_to(cr, x + rr * 2.1 * cos(a), y + rr * 2.1 * sin(a));
+            }
+            cairo_stroke(cr);
+            if (n->text[0]) {
+                int tw, th; pango_layout_set_text(ly, n->text, -1); pango_layout_get_pixel_size(ly, &tw, &th);
+                note_text(cr, ly, n->text, x + rr * 2.4, y - th / 2.0, ink, paper, mm);
+            }
+            break;
+        }
+        case NOTE_CIRCLE: {
+            if (proj_xy(p, n->ra, n->dec, &x, &y) < 0) break;
+            double rr = circle_px(p, n->ra, n->dec, n->radius);
+            cairo_set_line_width(cr, 0.35 * mm);
+            cairo_arc(cr, x, y, rr, 0, 2 * M_PI); cairo_stroke(cr);
+            cairo_set_line_width(cr, 0.25 * mm);
+            cairo_move_to(cr, x - 1 * mm, y); cairo_line_to(cr, x + 1 * mm, y);
+            cairo_move_to(cr, x, y - 1 * mm); cairo_line_to(cr, x, y + 1 * mm); cairo_stroke(cr);
+            if (n->text[0]) {
+                int tw, th; pango_layout_set_text(ly, n->text, -1); pango_layout_get_pixel_size(ly, &tw, &th);
+                note_text(cr, ly, n->text, x + rr * 0.72 + 0.8 * mm, y - rr * 0.72 - th, ink, paper, mm);
+            }
+            break;
+        }
+        case NOTE_LINE: {
+            cairo_set_line_width(cr, 0.4 * mm);
+            cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND); cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
+            for (int k = 0; k < n->npts; k++) {
+                proj_xy(p, n->pts[2 * k], n->pts[2 * k + 1], &x, &y);
+                if (k == 0) cairo_move_to(cr, x, y); else cairo_line_to(cr, x, y);
+            }
+            cairo_stroke(cr);
+            /* an arrow head at the end: lines are usually star-hopping paths */
+            if (n->npts >= 2) {
+                double x0, y0, x1, y1;
+                proj_xy(p, n->pts[2 * n->npts - 4], n->pts[2 * n->npts - 3], &x0, &y0);
+                proj_xy(p, n->pts[2 * n->npts - 2], n->pts[2 * n->npts - 1], &x1, &y1);
+                double a = atan2(y1 - y0, x1 - x0), L = 2.2 * mm;
+                cairo_move_to(cr, x1, y1); cairo_line_to(cr, x1 - L * cos(a - 0.4), y1 - L * sin(a - 0.4));
+                cairo_move_to(cr, x1, y1); cairo_line_to(cr, x1 - L * cos(a + 0.4), y1 - L * sin(a + 0.4));
+                cairo_stroke(cr);
+                if (n->text[0]) {
+                    proj_xy(p, n->pts[0], n->pts[1], &x, &y);
+                    int tw, th; pango_layout_set_text(ly, n->text, -1); pango_layout_get_pixel_size(ly, &tw, &th);
+                    note_text(cr, ly, n->text, x + 1.2 * mm, y + 1.2 * mm, ink, paper, mm);
+                }
+            }
+            cairo_set_line_cap(cr, CAIRO_LINE_CAP_BUTT);
+            break;
+        }
+        }
+    }
+    pango_font_description_free(fd); g_object_unref(ly);
+}
+
+static double seg_dist(double px, double py, double ax, double ay, double bx, double by) {
+    double dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
+    double t = l > 0 ? fmin(fmax(((px - ax) * dx + (py - ay) * dy) / l, 0), 1) : 0;
+    return hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
+int note_at(const MapRecipe *r, const Proj *p, double x, double y, double tol) {
+    if (!r->notes) return -1;
+    int best = -1; double bd = tol;
+    for (int i = 0; i < r->notes->n; i++) {
+        const Note *n = &r->notes->items[i];
+        double d = 1e9, nx, ny;
+        if (n->type == NOTE_LINE) {
+            for (int k = 0; k + 1 < n->npts; k++) {
+                double ax, ay, bx, by;
+                proj_xy(p, n->pts[2 * k], n->pts[2 * k + 1], &ax, &ay);
+                proj_xy(p, n->pts[2 * k + 2], n->pts[2 * k + 3], &bx, &by);
+                d = fmin(d, seg_dist(x, y, ax, ay, bx, by));
+            }
+        } else {
+            proj_xy(p, n->ra, n->dec, &nx, &ny);
+            d = hypot(x - nx, y - ny);
+            if (n->type == NOTE_CIRCLE) d = fmin(d, fabs(d - circle_px(p, n->ra, n->dec, n->radius)));
+        }
+        if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+}
+
 /* ---------- the sheet ---------- */
 
 static void submap_mark(cairo_t *cr, const MapRecipe *sub, const Proj *p, Col c, double mm) {
@@ -222,6 +363,7 @@ void draw_sheet(cairo_t *cr, double w, double h, const MapRecipe *r, const Proj 
         cairo_set_dash(cr, NULL, 0, 0);
     }
     for (int i = 0; i < nsubs; i++) submap_mark(cr, &subs[i], p, pal->sub.ok ? pal->sub : pal->text2, mm);
+    if (o->notes && r->notes && r->notes->n) draw_notes(cr, r, p, pal, mm);
     if (r->edge_labels && o->grid) edge_labels(cr, r, st, pal, p, mm, o->grid_dec);
     cairo_restore(cr);
     rect_path(cr, p, ow, oh);

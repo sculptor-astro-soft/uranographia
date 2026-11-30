@@ -16,6 +16,7 @@ typedef struct {
     double size_factor;
     int adaptive_size;
     double bright_soft;   /* 0 = the atlas sizes; 0.25 = bright stars a little smaller */
+    int notes;            /* draw the map's annotations (sheet only) */
 } ChartOpts;
 
 void chart_opts_default(ChartOpts *o);

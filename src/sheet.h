@@ -20,6 +20,9 @@ void draw_sheet(cairo_t *cr, double w, double h, const MapRecipe *r, const Proj 
                 const Palette *pal, const ChartOpts *o, double mm, double mlim, Col frame,
                 const MapRecipe *subs, int nsubs, DrawnList *drawn);
 
+/* The annotation nearest to (x, y) within tol pixels, or −1. */
+int note_at(const MapRecipe *r, const Proj *p, double x, double y, double tol);
+
 /* Corners of the sheet on the screen (4 points, x y pairs). */
 void sheet_corners(const MapRecipe *r, const Proj *p, double *xy);
 

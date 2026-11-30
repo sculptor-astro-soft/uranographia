@@ -22,6 +22,7 @@ typedef struct {
     const Style *style;
     int version;                 /* 0 Desk, 1 Field, 2 Color */
     int references;              /* 0: only the sheet */
+    int notes;                   /* draw the annotations */
     double page_w, page_h;       /* mm */
 } PdfJob;
 
