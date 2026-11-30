@@ -731,7 +731,7 @@ static void fill_job(PdfJob *j, const MapRecipe *r, MapRecipe *subs, int *ns, in
     }
 }
 
-static int default_page(const MapRecipe *r) { return r->aspect == ASPECT_PORTRAIT ? 1 : 0; }
+static int default_page(const MapRecipe *r) { (void)r; return 0; }
 
 static void act_pdf(GtkAction *a, gpointer d) {
     (void)a; (void)d;
@@ -747,7 +747,7 @@ static void act_pdf(GtkAction *a, gpointer d) {
     gtk_box_pack_start(GTK_BOX(hb), gtk_label_new("Página:"), FALSE, FALSE, 0);
     GtkWidget *page = gtk_combo_box_new_text();
     for (int i = 0; i < NPAGE_SIZES; i++) gtk_combo_box_append_text(GTK_COMBO_BOX(page), PAGE_SIZES[i].name);
-    gtk_combo_box_set_active(GTK_COMBO_BOX(page), default_page(r) == 1 && A.page == 0 ? 1 : A.page);
+    gtk_combo_box_set_active(GTK_COMBO_BOX(page), A.page < NPAGE_SIZES ? A.page : 0);
     gtk_box_pack_start(GTK_BOX(hb), page, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(hb), gtk_label_new("   Versión:"), FALSE, FALSE, 0);
     GtkWidget *ver = gtk_combo_box_new_text();
@@ -1522,14 +1522,14 @@ static void usage(void) {
            "  --goto TEXTO       región del mapa: constelación, objeto o coordenadas (\"Cruz del Sur\", M42, \"12h53m -60 20\")\n"
            "  --map ID|NOMBRE    un mapa guardado (ver --list-maps)\n"
            "  --fov GRADOS       ancho del mapa\n"
-           "  --aspect A         portrait, landscape o square (vertical, apaisada, cuadrada)\n"
+           "  --aspect A         sheet (lámina, por defecto), portrait, landscape o square\n"
            "  --style ID         sa2k, csa, cdsa, u2k, nsa, sp, psa, vsa (ver --list-styles)\n"
            "  --desk | --field | --color   versión del estilo\n"
            "  --mirror           espejo E-O (diagonal)\n"
            "  --mag MAG          magnitud límite (por defecto, la de la densidad del atlas)\n"
            "  --observer NOMBRE\n"
            "  --pdf ARCHIVO      exportar a PDF con referencias\n"
-           "  --page NOMBRE      a4, a4v, a3, a3v, a5, letter, letterv\n"
+           "  --page NOMBRE      a4, a3, a5, letter (lámina apaisada, referencias al costado)\n"
            "  --no-refs          PDF solo con el mapa\n"
            "  --png ARCHIVO      exportar a PNG; --size ANCHOxALTO (1600x1100)\n"
            "  --save             guardar el mapa generado entre las fichas\n"
@@ -1590,8 +1590,10 @@ static int run_cli(int argc, char **argv, int *handled) {
         snprintf(r.name, sizeof r.name, "%s", t[0].label);
         snprintf(r.kind, sizeof r.kind, "%s", t[0].kind);
         r.ra = t[0].ra; r.dec = t[0].dec;
-        r.aspect = ASPECT_PORTRAIT;
-        if (aspect) r.aspect = (aspect[0] == 'l' || aspect[0] == 'a') ? ASPECT_LANDSCAPE : (aspect[0] == 's' || aspect[0] == 'c') ? ASPECT_SQUARE : ASPECT_PORTRAIT;
+        r.aspect = ASPECT_SHEET;
+        if (aspect) r.aspect = (!strncmp(aspect, "sh", 2) || !strncmp(aspect, "lam", 3)) ? ASPECT_SHEET :
+            (!strcmp(aspect, "landscape") || aspect[0] == 'a') ? ASPECT_LANDSCAPE : (aspect[0] == 's' || aspect[0] == 'c') ? ASPECT_SQUARE :
+            (aspect[0] == 'p' || aspect[0] == 'v') ? ASPECT_PORTRAIT : ASPECT_SHEET;
         const Style *st = style ? NULL : &A.styles[0];
         if (style) for (int k = 0; k < A.nstyles; k++) if (!g_ascii_strcasecmp(A.styles[k].id, style) || !g_ascii_strcasecmp(A.styles[k].sigla, style)) st = &A.styles[k];
         if (!st) { fprintf(stderr, "uranographia: estilo desconocido: %s (ver --list-styles)\n", style); return 2; }
@@ -1601,7 +1603,7 @@ static int run_cli(int argc, char **argv, int *handled) {
             double a, d, f; const char *id = strrchr(t[0].detail, ' ');
             if (sky_constellation_frame(&A.sky, id ? id + 1 : t[0].detail, aspect_ratio(r.aspect), &a, &d, &f)) r.fov = f;
         } else if (fov <= 0) r.fov = fmin(fmax(t[0].fov, 2), 30);
-        r.density = 1; r.overlap = 0.05; r.size_factor = 1;
+        r.density = 1; r.overlap = 0.05; r.size_factor = 1; r.bright_soft = 0.25;
         r.figures = st->figures; r.milky_way = strcmp(st->milkyway, "none") != 0; r.boundaries = 1; r.grid = 1;
         r.edge_labels = 1; r.ecliptic = st->ecliptic; r.gal_eq = st->gal_eq;
         r.mlim = linked_mag(&A.sky, st, r.fov, r.ra, r.dec, 1, sky_reach(&A.sky));

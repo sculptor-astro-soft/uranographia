@@ -30,6 +30,7 @@ void sheet_opts(const MapRecipe *r, const Style *st, ChartOpts *o) {
     o->ecliptic = r->ecliptic; o->gal_eq = r->gal_eq; o->grid = r->grid;
     o->grid_dec = r->grid_dec > 0 ? r->grid_dec : auto_dec_step(st, r->fov);
     o->size_factor = r->size_factor > 0 ? r->size_factor : 1;
+    o->bright_soft = r->bright_soft;
     o->edge_labels = 0;   /* the sheet writes its own, along its edges */
 }
 
