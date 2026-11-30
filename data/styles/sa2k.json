@@ -99,10 +99,8 @@
  },
  "grid": {
   "ra_step_deg": 15,
-  "dec_step_deg": 10,
+  "dec_step_deg": 5,
   "edge_labels": "outside",
-  "label_ra_deg": 5,
-  "label_dec_deg": 5,
   "tick_ra_deg": 5,
   "tick_dec_deg": 1,
   "ra_labels": "hours",
@@ -139,10 +137,10 @@
  },
  "dso": {
   "scale_arcmin": 10,
-  "ocl": "dotted",
+  "ocl": "filled",
+  "pn": "filled",
   "gal": "filled",
   "outlines": [
-   1,
    2
   ]
  },
@@ -257,23 +255,8 @@
     0.55,
     0.2
    ],
-   "neb_fill": [
-    [
-     0.55,
-     0.8,
-     0.35
-    ],
-    [
-     0.4,
-     0.7,
-     0.25
-    ]
-   ],
-   "neb_line": [
-    0.2,
-    0.45,
-    0.15
-   ],
+   "neb_fill": [[0.45, 0.68, 0.33], [0.38, 0.62, 0.28]],
+   "neb_line": [0.2, 0.42, 0.16],
    "frame": [
     0,
     0,

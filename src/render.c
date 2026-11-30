@@ -95,11 +95,11 @@ double auto_dec_step(const Style *st, double fov) {
     return fmin(best, st->dec_step);
 }
 
-/* The RA step that goes with a Dec step: the atlas keeps its own proportion (Tirion draws 1h × 10°, 15:10), opened
-   up towards the poles where the hour circles close in. */
+/* The RA step that goes with a Dec step: cells about square, opened up towards the poles where the hour circles
+   close in. The grid follows the field, finer on small charts, rather than the printed atlas. */
 double grid_ra_step(const Style *st, double dec_step, double dec0) {
-    double ratio = st->dec_step > 0 ? st->ra_step / st->dec_step : 1;
-    double target = dec_step * ratio / fmax(cos(dec0 * D2R), 0.05);
+    (void)st;
+    double target = dec_step / fmax(cos(dec0 * D2R), 0.05);
     for (size_t i = 0; i < sizeof NICE_RA / sizeof NICE_RA[0]; i++) if (NICE_RA[i] >= target * 0.9) return NICE_RA[i];
     return 30;
 }
@@ -370,6 +370,10 @@ static double draw_dso(R *r, const Dso *o, double x, double y, double mm_per_deg
     if (st->noutline && (is_neb(o->type) || !strcmp(o->type, "Cl+N"))) {
         int lv[4]; int n = st->noutline; memcpy(lv, st->outline_levels, sizeof lv);
         for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) if (lv[j] < lv[i]) { int t = lv[i]; lv[i] = lv[j]; lv[j] = t; }
+        /* none of the style's levels for this object: its brightest outline, rather than a square symbol */
+        int any = 0;
+        for (int i = 0; i < n; i++) if (lv[i] >= 1 && lv[i] < MAX_OUTLINE_LV && o->outline[lv[i]]) any = 1;
+        if (!any) for (int l = MAX_OUTLINE_LV - 1; l >= 1; l--) if (o->outline[l]) { lv[0] = l; n = 1; break; }
         int drew = 0; double x0 = 1e30, x1 = -1e30, y0 = 1e30, y1 = -1e30;
         for (int i = 0; i < n; i++) {
             if (lv[i] < 1 || lv[i] >= MAX_OUTLINE_LV) continue;
@@ -446,7 +450,9 @@ static double draw_dso(R *r, const Dso *o, double x, double y, double mm_per_deg
     if (!strcmp(o->type, "PN")) {
         double rad = 0.8 * mm;
         rgb(cr, pal->pn);
-        cairo_new_path(cr); cairo_arc(cr, x, y, rad * 0.6, 0, 2 * M_PI); cairo_stroke(cr);
+        cairo_new_path(cr); cairo_arc(cr, x, y, rad * 0.6, 0, 2 * M_PI);
+        if (!strcmp(st->pn_mode, "filled")) { cairo_path_t *pp = cairo_copy_path(cr); fill_both(r, pal->pn, CAIRO_FILL_RULE_WINDING); cairo_append_path(cr, pp); cairo_path_destroy(pp); rgb(cr, pal->pn); }
+        cairo_stroke(cr);
         for (int k = 0; k < 4; k++) {
             double a = k * M_PI / 2;
             cairo_move_to(cr, x + rad * 0.6 * cos(a), y + rad * 0.6 * sin(a));

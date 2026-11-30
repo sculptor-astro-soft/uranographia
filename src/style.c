@@ -112,6 +112,7 @@ int style_load(Style *s, const char *path) {
     JVal *ol = json_get(d, "outlines");
     for (int i = 0; i < json_len(ol) && i < 4; i++) s->outline_levels[s->noutline++] = (int)json_num(json_at(ol, i), 1);
     cpy(s->ocl_mode, json_str(json_get(d, "ocl"), "dotted"), sizeof s->ocl_mode);
+    cpy(s->pn_mode, json_str(json_get(d, "pn"), "ring"), sizeof s->pn_mode);
     cpy(s->gal_mode, json_str(json_get(d, "gal"), "filled"), sizeof s->gal_mode);
     cpy(s->var_symbol, json_str(json_get(json_get(j, "variables"), "symbol"), ""), sizeof s->var_symbol);
     JVal *pals = json_get(j, "palettes");
