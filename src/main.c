@@ -24,7 +24,7 @@
 #define APP_NAME "Uranographia Desktop"
 #define APP_VERSION "0.2"
 #define ZOOM_MAX 40.0
-#define THUMB_W 64
+#define THUMB_W 46
 
 #ifndef DATADIR
 #define DATADIR "/usr/local/share/uranographia"
@@ -390,27 +390,23 @@ static GdkPixbuf *thumb_for(const MapRecipe *r) {
     return pb;
 }
 
+/* Three short lines: name; field, magnitude, submaps and annotations; date, constellation and observer in grey. */
 static void card_text(const MapRecipe *r, char *o, size_t n) {
     GDateTime *dt = g_date_time_new_from_unix_local(r->created / 1000);
     char *date = dt ? g_date_time_format(dt, "%d/%m/%Y") : g_strdup("");
     if (dt) g_date_time_unref(dt);
     GString *l2 = g_string_new(NULL), *l3 = g_string_new(NULL);
-    g_string_append(l2, date);
-    if (r->con[0]) {
-        const char *es = con_name_es(r->con);
-        g_string_append_printf(l2, " · %s", sky_con_name(&A.sky, r->con));
-        if (es && strcmp(es, sky_con_name(&A.sky, r->con))) g_string_append_printf(l2, " · %s", es);
-    }
-    g_string_append_printf(l3, "%.0f°×%.0f° · mag %.1f", r->fov, map_fov_h(r), r->mlim);
-    if (r->overlap > 0) g_string_append_printf(l3, " · +%.0f %%", r->overlap * 100);
-    if (r->locked) g_string_append(l3, " · bloqueado");
+    g_string_append_printf(l2, "%.0f°×%.0f° · mag %.1f", r->fov, map_fov_h(r), r->mlim);
     int ns = maps_count_subs(&A.maps, r->id);
-    if (ns) g_string_append_printf(l3, " · ❐ %d", ns);
-    if (r->notes && r->notes->n) g_string_append_printf(l3, " · ✎ %d", r->notes->n);
+    if (ns) g_string_append_printf(l2, " · ❐ %d", ns);
+    if (r->notes && r->notes->n) g_string_append_printf(l2, " · ✎ %d", r->notes->n);
+    if (r->locked) g_string_append(l2, " · 🔒");
+    g_string_append(l3, date);
+    if (r->con[0]) g_string_append_printf(l3, " · %s", sky_con_name(&A.sky, r->con));
+    if (r->observer[0]) g_string_append_printf(l3, " · %s", r->observer);
     char *name = g_markup_escape_text(r->name, -1), *a = g_markup_escape_text(l2->str, -1), *b = g_markup_escape_text(l3->str, -1);
-    char *ob = g_markup_escape_text(r->observer[0] ? r->observer : "sin observador", -1);
-    snprintf(o, n, "<b>%s</b>\n<small>%s</small>\n<small>%s</small>\n<small><span foreground=\"#777777\">%s</span></small>", name, a, b, ob);
-    g_free(name); g_free(a); g_free(b); g_free(ob); g_free(date);
+    snprintf(o, n, "<b>%s</b>\n<small>%s</small>\n<small><span foreground=\"#777777\">%s</span></small>", name, a, b);
+    g_free(name); g_free(a); g_free(b); g_free(date);
     g_string_free(l2, TRUE); g_string_free(l3, TRUE);
 }
 
@@ -577,13 +573,13 @@ static void fill_objects(void) {
     for (int i = 0; i < n; i++) {
         Target t; const char *type = "";
         double mag = o[i].mag;
-        if (o[i].kind == 0) { star_target(&A.sky, &A.sky.stars[o[i].index], &t); type = "Estrella"; }
-        else if (o[i].kind == 1) { dso_target(&A.sky.dso[o[i].index], &t); type = dso_type_name(A.sky.dso[o[i].index].type); }
+        if (o[i].kind == 0) { star_target(&A.sky, &A.sky.stars[o[i].index], &t); type = "Estr."; }
+        else if (o[i].kind == 1) { dso_target(&A.sky.dso[o[i].index], &t); type = dso_type_short(A.sky.dso[o[i].index].type); }
         else {
             const Variable *v = &A.sky.vars[o[i].index];
             memset(&t, 0, sizeof t);
             snprintf(t.label, sizeof t.label, "%s %s", v->name, sky_constellation_at(&A.sky, v->ra, v->dec));
-            t.ra = v->ra; t.dec = v->dec; type = "Variable";
+            t.ra = v->ra; t.dec = v->dec; type = "Var.";
         }
         GtkTreeIter it;
         gtk_list_store_append(A.objects, &it);
@@ -592,14 +588,20 @@ static void fill_objects(void) {
     free(o);
 }
 
-static void info_set(const char *text) {
-    gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(A.info_view)), text, -1);
+static void info_set(const char *markup) { gtk_label_set_markup(GTK_LABEL(A.info_view), markup); }
+
+/* "Key value" pairs side by side on one line of the information panel. */
+static void kv(GString *g, const char *k, const char *v) {
+    char *ke = g_markup_escape_text(k, -1), *ve = g_markup_escape_text(v, -1);
+    g_string_append_printf(g, "%s<span foreground=\"#777777\">%s</span> %s", g->len ? "     " : "", ke, ve);
+    g_free(ke); g_free(ve);
 }
 
-static size_t kv(char *o, size_t n, size_t l, const char *k, const char *v) {
-    if (l >= n) return l;
-    return l + (size_t)snprintf(o + l, n - l, "%-11s %s\n", k, v);
-}
+static const char *INFO_HELP =
+    "<span foreground=\"#777777\">Clic en una estrella o un objeto para ver su información.     "
+    "Arrastrar mueve · rueda acerca · Mayús+arrastrar rota · doble clic abre un submapa · botón derecho: submapas y anotaciones\n"
+    "M espejo · F Field · L candado · V noche · P pantalla completa · t/T tamaño · e/E densidad · r/R rotar · "
+    "A X O W anotar · F1 todas las teclas</span>";
 
 typedef struct { double ra, dec, tol, best, m, bra, bdec; } FaintHit;
 static void faint_hit(double ra, double dec, double m, void *ud) {
@@ -616,39 +618,41 @@ static void show_info_point(double ra_click, double dec_click, double x, double 
         double lim = fmax(tol, d->kind == 1 ? d->r : d->r + 1.5 * A.mm);
         if (dd < lim && dd / lim < bd) { bd = dd / lim; bi = i; }
     }
-    char buf[2048]; size_t l = 0; char a[64], b[64], c[160];
+    GString *head = g_string_new(NULL), *data = g_string_new(NULL), *where = g_string_new(NULL);
+    char a[64], b[64], c[160], title[160] = "", sub[200] = "";
     if (bi >= 0) {
         Drawn *d = &A.drawn.items[bi];
         if (d->kind == 0) {
             const Star *s = &A.sky.stars[d->index];
             Target t; star_target(&A.sky, s, &t);
-            l += (size_t)snprintf(buf + l, sizeof buf - l, "%s\n\n", t.label);
+            snprintf(title, sizeof title, "%s", t.label);
+            if (strcmp(t.label, "Estrella")) snprintf(sub, sizeof sub, "Estrella");
             char g[16];
-            if (s->bayer[0] && bayer_greek(s->bayer, g, sizeof g)) { snprintf(c, sizeof c, "%s %s", g, s->con); l = kv(buf, sizeof buf, l, "Bayer", c); }
-            if (s->flam[0]) { snprintf(c, sizeof c, "%s %s", s->flam, s->con); l = kv(buf, sizeof buf, l, "Flamsteed", c); }
-            snprintf(c, sizeof c, "%.2f", s->mag); l = kv(buf, sizeof buf, l, "Mag. V", c);
+            if (s->bayer[0] && bayer_greek(s->bayer, g, sizeof g)) { snprintf(c, sizeof c, "%s %s", g, s->con); kv(data, "Bayer", c); }
+            if (s->flam[0]) { snprintf(c, sizeof c, "%s %s", s->flam, s->con); kv(data, "Flamsteed", c); }
+            snprintf(c, sizeof c, "%.2f", s->mag); kv(data, "Mag. V", c);
             A.sel_ra = s->ra; A.sel_dec = s->dec;
         } else if (d->kind == 1) {
             const Dso *o = &A.sky.dso[d->index];
             Target t; dso_target(o, &t);
-            l += (size_t)snprintf(buf + l, sizeof buf - l, "%s\n\n", t.label);
-            l = kv(buf, sizeof buf, l, "Tipo", dso_type_name(o->type));
-            snprintf(c, sizeof c, "%s %s", o->cat, o->num); l = kv(buf, sizeof buf, l, "Catálogo", c);
-            if (o->messier[0]) { snprintf(c, sizeof c, "M %d", atoi(o->messier)); l = kv(buf, sizeof buf, l, "Messier", c); }
-            if (o->caldwell[0]) { snprintf(c, sizeof c, "C %d", atoi(o->caldwell)); l = kv(buf, sizeof buf, l, "Caldwell", c); }
-            if (o->common[0]) l = kv(buf, sizeof buf, l, "Nombre", o->common);
-            if (!isnan(o->mag)) { snprintf(c, sizeof c, "%.1f", o->mag); l = kv(buf, sizeof buf, l, "Magnitud", c); }
+            snprintf(title, sizeof title, "%s", t.label);
+            snprintf(sub, sizeof sub, "%s%s%s", dso_type_name(o->type), o->common[0] && strcmp(o->common, t.label) ? " · " : "",
+                     o->common[0] && strcmp(o->common, t.label) ? o->common : "");
+            snprintf(c, sizeof c, "%s %s", o->cat, o->num); kv(data, "Catálogo", c);
+            if (o->messier[0]) { snprintf(c, sizeof c, "M %d", atoi(o->messier)); kv(data, "Messier", c); }
+            if (o->caldwell[0]) { snprintf(c, sizeof c, "C %d", atoi(o->caldwell)); kv(data, "Caldwell", c); }
+            if (!isnan(o->mag)) { snprintf(c, sizeof c, "%.1f", o->mag); kv(data, "Mag.", c); }
             if (!isnan(o->maj)) {
                 if (!isnan(o->min)) snprintf(c, sizeof c, "%.1f′ × %.1f′", o->maj, o->min); else snprintf(c, sizeof c, "%.1f′", o->maj);
-                l = kv(buf, sizeof buf, l, "Tamaño", c);
+                kv(data, "Tamaño", c);
             }
-            if (!isnan(o->pa)) { snprintf(c, sizeof c, "%.0f°", o->pa); l = kv(buf, sizeof buf, l, "Áng. pos.", c); }
+            if (!isnan(o->pa)) { snprintf(c, sizeof c, "%.0f°", o->pa); kv(data, "Áng. pos.", c); }
             A.sel_ra = o->ra; A.sel_dec = o->dec;
         } else {
             const Variable *v = &A.sky.vars[d->index];
-            l += (size_t)snprintf(buf + l, sizeof buf - l, "%s %s\n\n", v->name, sky_constellation_at(&A.sky, v->ra, v->dec));
-            l = kv(buf, sizeof buf, l, "Tipo", "Estrella variable");
-            snprintf(c, sizeof c, "%.2f – %.2f", v->vmax, v->vmin); l = kv(buf, sizeof buf, l, "Rango V", c);
+            snprintf(title, sizeof title, "%s %s", v->name, sky_constellation_at(&A.sky, v->ra, v->dec));
+            snprintf(sub, sizeof sub, "Estrella variable");
+            snprintf(c, sizeof c, "%.2f – %.2f", v->vmax, v->vmin); kv(data, "Rango V", c);
             A.sel_ra = v->ra; A.sel_dec = v->dec;
         }
     } else {
@@ -656,28 +660,34 @@ static void show_info_point(double ra_click, double dec_click, double x, double 
         if (A.sky.has_deep) starfile_each(&A.sky.deep, ra_click, dec_click, h.tol, A.mlim, faint_hit, &h);
         for (int i = 0; i < A.sky.npacks; i++) starfile_each(&A.sky.packs[i], ra_click, dec_click, h.tol, A.mlim, faint_hit, &h);
         if (h.best < 1e8) {
-            l += (size_t)snprintf(buf + l, sizeof buf - l, "Estrella de magnitud %.1f\n\n", h.m);
-            snprintf(c, sizeof c, "%.2f", h.m); l = kv(buf, sizeof buf, l, "Mag. V", c);
-            l = kv(buf, sizeof buf, l, "Fuente", h.m <= 11.0 ? "AT-HYG v3.2" : "Gaia DR3 (paquete)");
+            snprintf(title, sizeof title, "Estrella de magnitud %.1f", h.m);
+            snprintf(sub, sizeof sub, "%s", h.m <= 11.0 ? "AT-HYG v3.2" : "Gaia DR3 (paquete)");
+            snprintf(c, sizeof c, "%.2f", h.m); kv(data, "Mag. V", c);
             A.sel_ra = h.bra; A.sel_dec = h.bdec;
         } else {
-            l += (size_t)snprintf(buf + l, sizeof buf - l, "Punto del cielo\n\n");
+            snprintf(title, sizeof title, "Punto del cielo");
             A.sel_ra = ra_click; A.sel_dec = dec_click;
         }
     }
     fmt_ra(A.sel_ra, a, sizeof a); fmt_dec(A.sel_dec, b, sizeof b);
-    l = kv(buf, sizeof buf, l, "AR J2000", a);
-    l = kv(buf, sizeof buf, l, "Dec J2000", b);
+    kv(where, "AR", a);
+    kv(where, "Dec", b);
     const char *con = sky_constellation_at(&A.sky, A.sel_ra, A.sel_dec);
     if (con[0]) {
         const char *es = con_name_es(con);
         snprintf(c, sizeof c, "%s%s%s", sky_con_name(&A.sky, con), es ? " · " : "", es ? es : "");
-        l = kv(buf, sizeof buf, l, "Constelación", c);
+        kv(where, "Constelación", c);
     }
     MapRecipe *r = cur_map();
-    if (r) { snprintf(c, sizeof c, "%.2f°", ang_sep(A.sel_ra, A.sel_dec, r->ra, r->dec)); kv(buf, sizeof buf, l, "Al centro", c); }
+    if (r) { snprintf(c, sizeof c, "%.2f°", ang_sep(A.sel_ra, A.sel_dec, r->ra, r->dec)); kv(where, "Al centro", c); }
+    char *te = g_markup_escape_text(title, -1), *se = g_markup_escape_text(sub, -1);
+    g_string_append_printf(head, "<big><b>%s</b></big>%s<span foreground=\"#777777\">%s</span>", te, sub[0] ? "   " : "", se);
+    if (data->len) g_string_append_printf(head, "\n%s", data->str);
+    g_string_append_printf(head, "\n%s", where->str);
+    g_free(te); g_free(se);
     A.has_sel = 1;
-    info_set(buf);
+    info_set(head->str);
+    g_string_free(head, TRUE); g_string_free(data, TRUE); g_string_free(where, TRUE);
     queue_render();
 }
 
@@ -701,12 +711,7 @@ static void open_map(long long id) {
     A.has_sel = 0;
     MapRecipe *r = cur_map();
     if (r && recipe_version(r) != 1) A.last_desk = recipe_version(r);
-    info_set(r ? "Hacé clic en una estrella o un objeto para ver su información.\n\n"
-                 "Ratón:\n  arrastrar  mover la hoja\n  rueda      acercar / alejar\n  Mayús+arrastrar  rotar\n"
-                 "  doble clic  abrir submapa u hoja completa\n  botón derecho  submapas y anotaciones\n\n"
-                 "Teclas (? o F1: todas):\n  M espejo  F Field  D/C Desk/Color\n  L candado  V noche  P pantalla\n"
-                 "  t/T tamaño  e/E densidad\n  r/R [ ] rotar  N/S norte/sur\n  H hoja completa  + − zoom\n"
-                 "  A texto  X marca  O círculo\n  W línea  U submapa  I propiedades" : "");
+    info_set(r ? INFO_HELP : "");
     fill_objects();
     sync_actions();
     update_depth_bar();
@@ -1976,7 +1981,7 @@ static GtkWidget *scrolled(GtkWidget *child) {
 static GtkWidget *framed(const char *title, GtkWidget *child) {
     GtkWidget *f = gtk_frame_new(title);
     gtk_frame_set_shadow_type(GTK_FRAME(f), GTK_SHADOW_ETCHED_IN);
-    gtk_container_set_border_width(GTK_CONTAINER(child), 2);
+    if (GTK_IS_CONTAINER(child)) gtk_container_set_border_width(GTK_CONTAINER(child), 2);
     gtk_container_add(GTK_CONTAINER(f), child);
     return f;
 }
@@ -2106,11 +2111,11 @@ static void build_window(void) {
     gtk_tree_view_set_level_indentation(GTK_TREE_VIEW(A.cards_view), 4);
     GtkTreeViewColumn *col = gtk_tree_view_column_new();
     GtkCellRenderer *pr = gtk_cell_renderer_pixbuf_new();
-    g_object_set(pr, "xpad", 3, "ypad", 3, "yalign", 0.0, NULL);
+    g_object_set(pr, "xpad", 2, "ypad", 2, "yalign", 0.5, NULL);
     gtk_tree_view_column_pack_start(col, pr, FALSE);
     gtk_tree_view_column_add_attribute(col, pr, "pixbuf", CC_THUMB);
     GtkCellRenderer *tr = gtk_cell_renderer_text_new();
-    g_object_set(tr, "yalign", 0.0, "ypad", 3, "ellipsize", PANGO_ELLIPSIZE_END, NULL);
+    g_object_set(tr, "yalign", 0.5, "ypad", 2, "ellipsize", PANGO_ELLIPSIZE_END, NULL);
     gtk_tree_view_column_pack_start(col, tr, TRUE);
     gtk_tree_view_column_add_attribute(col, tr, "markup", CC_TEXT);
     gtk_tree_view_append_column(GTK_TREE_VIEW(A.cards_view), col);
@@ -2126,6 +2131,7 @@ static void build_window(void) {
     gtk_widget_set_tooltip_text(A.entry, "Escribí una constelación, estrella u objeto y Enter para generar un mapa nuevo: "
                                          "Cruz del Sur, alfa Cen, M42, NGC 3372, 12h53m -60°20′");
     g_signal_connect(A.entry, "activate", G_CALLBACK(on_entry), NULL);
+    gtk_entry_set_width_chars(GTK_ENTRY(A.entry), 8);
     A.group_combo = gtk_combo_box_new_text();
     const char *groups[] = { "Fecha", "Estilo", "Versión (Desk, Field, Color)", "Magnitud límite", "Campo", "Constelación" };
     for (int i = 0; i < 6; i++) gtk_combo_box_append_text(GTK_COMBO_BOX(A.group_combo), groups[i]);
@@ -2140,7 +2146,7 @@ static void build_window(void) {
     gtk_box_pack_start(GTK_BOX(left), tl, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(left), scrolled(A.cards_view), TRUE, TRUE, 0);
     A.cards_frame = framed(" Mapas ", left);
-    gtk_widget_set_size_request(A.cards_frame, 290, -1);
+    gtk_widget_set_size_request(A.cards_frame, 236, -1);
     gtk_paned_pack1(GTK_PANED(outer), A.cards_frame, FALSE, TRUE);
 
     GtkWidget *inner = gtk_hpaned_new();
@@ -2181,6 +2187,7 @@ static void build_window(void) {
     for (int i = 0; i < 3; i++) {
         GtkCellRenderer *r = gtk_cell_renderer_text_new();
         g_object_set(r, "ypad", 0, NULL);
+        if (i == 0) g_object_set(r, "ellipsize", PANGO_ELLIPSIZE_END, NULL);
         GtkTreeViewColumn *c = gtk_tree_view_column_new_with_attributes(ot[i], r, "text", oc[i], NULL);
         if (i == 2) gtk_tree_view_column_set_cell_data_func(c, r, mag_cell, NULL, NULL);
         gtk_tree_view_column_set_resizable(c, TRUE);
@@ -2191,23 +2198,24 @@ static void build_window(void) {
     gtk_tree_sortable_set_sort_column_id(GTK_TREE_SORTABLE(A.objects), OC_MAG, GTK_SORT_ASCENDING);
     g_signal_connect(A.objects_view, "row-activated", G_CALLBACK(on_object_activated), NULL);
     GtkWidget *objs = scrolled(A.objects_view);
-    gtk_widget_set_size_request(objs, -1, 110);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(objs), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_widget_set_tooltip_text(A.objects_view, "Doble clic: marcar el objeto en el mapa y ver su información");
     gtk_tree_view_set_enable_search(GTK_TREE_VIEW(A.objects_view), FALSE);
     A.objects_frame = framed(" Objetos en el mapa ", objs);
-    gtk_paned_pack2(GTK_PANED(center), A.objects_frame, FALSE, TRUE);
-    gtk_paned_set_position(GTK_PANED(center), 540);
-    gtk_paned_pack1(GTK_PANED(inner), center, TRUE, TRUE);
+    gtk_widget_set_size_request(A.objects_frame, 250, -1);
 
-    A.info_view = gtk_text_view_new();
-    gtk_text_view_set_editable(GTK_TEXT_VIEW(A.info_view), FALSE);
-    gtk_text_view_set_cursor_visible(GTK_TEXT_VIEW(A.info_view), FALSE);
-    gtk_text_view_set_left_margin(GTK_TEXT_VIEW(A.info_view), 6);
-    gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(A.info_view), GTK_WRAP_WORD);
-    PangoFontDescription *fd = pango_font_description_from_string("Monospace 9");
-    gtk_widget_modify_font(A.info_view, fd); pango_font_description_free(fd);
-    A.info_frame = framed(" Objeto ", scrolled(A.info_view));
-    gtk_widget_set_size_request(A.info_frame, 230, -1);
-    gtk_paned_pack2(GTK_PANED(inner), A.info_frame, FALSE, TRUE);
+    /* the information of the chosen object, in a few lines under the chart */
+    A.info_view = gtk_label_new(NULL);
+    gtk_label_set_line_wrap(GTK_LABEL(A.info_view), FALSE);
+    gtk_label_set_ellipsize(GTK_LABEL(A.info_view), PANGO_ELLIPSIZE_END);   /* each line, never wider than the panel */
+    gtk_label_set_selectable(GTK_LABEL(A.info_view), TRUE);
+    gtk_misc_set_alignment(GTK_MISC(A.info_view), 0, 0);
+    gtk_misc_set_padding(GTK_MISC(A.info_view), 6, 3);
+    A.info_frame = framed(" Objeto ", A.info_view);
+    gtk_widget_set_size_request(A.info_frame, -1, 86);
+    gtk_paned_pack2(GTK_PANED(center), A.info_frame, FALSE, FALSE);
+    gtk_paned_pack1(GTK_PANED(inner), center, TRUE, TRUE);
+    gtk_paned_pack2(GTK_PANED(inner), A.objects_frame, FALSE, TRUE);
 
     A.status = gtk_statusbar_new();
     gtk_box_pack_start(GTK_BOX(vbox), A.status, FALSE, FALSE, 0);
