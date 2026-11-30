@@ -443,6 +443,20 @@ static double draw_dso(R *r, const Dso *o, double x, double y, double mm_per_deg
 }
 
 typedef struct { double x, y; int i; int rank; double mag; } Cand;
+
+/* How far an object reaches from its centre, degrees: half its size or its farthest outline point. */
+static double dso_extent(const Dso *o) {
+    double e = isnan(o->maj) ? 0 : o->maj / 120.0;
+    for (int lv = 1; lv < MAX_OUTLINE_LV; lv++) {
+        const RingSet *rs = o->outline[lv];
+        if (!rs) continue;
+        for (int k = 0; k < rs->nrings; k++) for (int q = 0; q < rs->rings[k].n; q++) {
+            double d = ang_sep(o->ra, o->dec, rs->rings[k].xy[2 * q], rs->rings[k].xy[2 * q + 1]);
+            if (d > e) e = d;
+        }
+    }
+    return e;
+}
 static int cmp_cand(const void *a, const void *b) {
     const Cand *x = a, *y = b;
     if (x->rank != y->rank) return x->rank - y->rank;
@@ -612,9 +626,13 @@ void render_chart(cairo_t *cr, double w, double h, const Proj *p, const Sky *sky
         if (!isnan(o->mag) && o->mag > dso_lim && !famous) continue;
         if (!isnan(opt->dso_max_mag) && !famous && m > opt->dso_max_mag) continue;
         if (!isnan(opt->dso_max_mag) && opt->dso_max_mag < 6 && !o->messier[0] && m > opt->dso_max_mag + 1) continue;
-        if (ang_sep(o->ra, o->dec, cra, cdec) > radius) continue;
+        /* an object counts while any part of it is on the screen, not only its centre: big nebulae and their
+           outlines stay when the view is close to them */
+        double ext = dso_extent(o);
+        if (ang_sep(o->ra, o->dec, cra, cdec) > radius + ext) continue;
         proj_xy(p, o->ra, o->dec, &x, &y);
-        if (x < -50 || y < -50 || x > w + 50 || y > h + 50) continue;
+        double ep = ext * D2R * p->scale + 50;
+        if (x < -ep || y < -ep || x > w + ep || y > h + ep) continue;
         Cand *c = &cands[nc++];
         c->x = x; c->y = y; c->i = i; c->rank = o->messier[0] ? 0 : (o->caldwell[0] ? 1 : 2); c->mag = isnan(o->mag) ? 13 : o->mag;
     }
