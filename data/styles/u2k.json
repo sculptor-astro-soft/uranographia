@@ -1,0 +1,304 @@
+{
+ "id": "u2k",
+ "sigla": "U2K",
+ "name": "Uranometria (Tirion, Rappaport, Lovi)",
+ "ref": "Uranometria 2000.0 (1987)",
+ "mlim": 9.75,
+ "mag_step": 1.0,
+ "star": {
+  "d_faint": 0.3,
+  "ratio": 1.3,
+  "d_max": 5.2,
+  "halo": 0.25,
+  "table": [
+   [
+    -1,
+    5.2
+   ],
+   [
+    0,
+    4.7
+   ],
+   [
+    1,
+    4.3
+   ],
+   [
+    2,
+    3.8
+   ],
+   [
+    3,
+    3.1
+   ],
+   [
+    4,
+    2.86
+   ],
+   [
+    5,
+    2.28
+   ],
+   [
+    6,
+    1.95
+   ],
+   [
+    7,
+    1.58
+   ],
+   [
+    8,
+    1.07
+   ],
+   [
+    9,
+    0.67
+   ],
+   [
+    9.5,
+    0.41
+   ]
+  ],
+  "table_source": "leyenda de Uranometria 2000.0 (Willmann-Bell 1988), foto del usuario, escala por la grilla (18,5 mm/°)"
+ },
+ "milkyway": {
+  "mode": "none",
+  "outline": false
+ },
+ "grid": {
+  "ra_step_deg": 1,
+  "dec_step_deg": 1,
+  "tick_ra_deg": null,
+  "tick_dec_deg": null,
+  "ra_labels": "hours",
+  "frame": "thin",
+  "ra_adaptive": true,
+  "line_width": 0.2
+ },
+ "lines": {
+  "ecliptic": false,
+  "gal_eq": false,
+  "gal_ticks": false,
+  "label_lines": false
+ },
+ "constellations": {
+  "placement": "boundary",
+  "font": "PR",
+  "size": 7.0,
+  "spacing": 0.1
+ },
+ "star_labels": {
+  "format": "flam_dash_bayer",
+  "font": "FI",
+  "size": 6.2,
+  "proper": true,
+  "proper_font": "PR",
+  "proper_size": 6.0,
+  "proper_mag": 2.6
+ },
+ "dso_labels": {
+  "font": "PLI",
+  "size": 5.6,
+  "ic": "I.",
+  "messier": true,
+  "common": false
+ },
+ "dso": {
+  "scale_arcmin": 5,
+  "ocl": "dotted",
+  "gal": "open",
+  "outlines": [
+   2
+  ]
+ },
+ "palettes": {
+  "desk": {
+   "name": "Desk",
+   "bg": [
+    1,
+    1,
+    1
+   ],
+   "star": [
+    0,
+    0,
+    0
+   ],
+   "halo": [
+    1,
+    1,
+    1
+   ],
+   "halo_local": false,
+   "mw": null,
+   "grid": [
+    0.6,
+    0.6,
+    0.63
+   ],
+   "bound": [
+    0.25,
+    0.25,
+    0.28
+   ],
+   "lines": [
+    0.4,
+    0.4,
+    0.45
+   ],
+   "con_name": [
+    0.2,
+    0.2,
+    0.22
+   ],
+   "greek": [
+    0.08,
+    0.08,
+    0.1
+   ],
+   "label": [
+    0.2,
+    0.2,
+    0.22
+   ],
+   "dso_line": [
+    0.1,
+    0.1,
+    0.12
+   ],
+   "gal_fill": null,
+   "pn": [
+    0.1,
+    0.1,
+    0.12
+   ],
+   "neb_fill": null,
+   "neb_line": [
+    0.15,
+    0.15,
+    0.18
+   ],
+   "frame": [
+    0,
+    0,
+    0
+   ],
+   "text": [
+    0,
+    0,
+    0
+   ],
+   "text2": [
+    0.3,
+    0.3,
+    0.33
+   ],
+   "sub": [
+    0.25,
+    0.3,
+    0.55
+   ],
+   "faint_boost": 0.0,
+   "d_min": 0.3
+  },
+  "field": {
+   "name": "Field",
+   "bg": [
+    0,
+    0,
+    0
+   ],
+   "star": [
+    1,
+    1,
+    1
+   ],
+   "halo": [
+    0,
+    0,
+    0
+   ],
+   "halo_local": false,
+   "mw": null,
+   "grid": [
+    0.32,
+    0.32,
+    0.36
+   ],
+   "bound": [
+    0.6,
+    0.6,
+    0.65
+   ],
+   "lines": [
+    0.55,
+    0.55,
+    0.6
+   ],
+   "con_name": [
+    0.7,
+    0.7,
+    0.75
+   ],
+   "greek": [
+    0.9,
+    0.9,
+    0.92
+   ],
+   "label": [
+    0.7,
+    0.7,
+    0.75
+   ],
+   "dso_line": [
+    0.85,
+    0.85,
+    0.88
+   ],
+   "gal_fill": null,
+   "pn": [
+    0.85,
+    0.85,
+    0.88
+   ],
+   "neb_fill": null,
+   "neb_line": [
+    0.75,
+    0.75,
+    0.8
+   ],
+   "frame": [
+    0.8,
+    0.8,
+    0.8
+   ],
+   "text": [
+    0.92,
+    0.92,
+    0.94
+   ],
+   "text2": [
+    0.62,
+    0.62,
+    0.66
+   ],
+   "sub": [
+    0.55,
+    0.65,
+    0.95
+   ],
+   "faint_boost": 0.1,
+   "d_min": 0.36
+  }
+ },
+ "variables": {
+  "symbol": "maxmin",
+  "font": "FLI",
+  "size": 5.2
+ },
+ "density": 1.8,
+ "density_note": "estrellas por cm² en la página impresa del atlas: magnitud límite, escala en mm/° y recuento de estrellas de todo el cielo",
+ "native_mm_per_deg": 18.5,
+ "dso_ratio": 10
+}

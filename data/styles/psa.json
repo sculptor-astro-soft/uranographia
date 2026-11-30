@@ -1,0 +1,344 @@
+{
+ "id": "psa",
+ "sigla": "PSA",
+ "name": "Roger W. Sinnott",
+ "ref": "Sky & Telescope's Pocket Sky Atlas (2006)",
+ "mlim": 7.6,
+ "mag_step": 1.0,
+ "star": {
+  "d_faint": 0.34,
+  "ratio": 1.3,
+  "d_max": 8.0,
+  "halo": 0.22,
+  "table": [
+   [
+    -1,
+    8.0
+   ],
+   [
+    0,
+    7.1
+   ],
+   [
+    1,
+    5.0
+   ],
+   [
+    2,
+    3.55
+   ],
+   [
+    3,
+    2.5
+   ],
+   [
+    4,
+    1.75
+   ],
+   [
+    5,
+    1.23
+   ],
+   [
+    6,
+    0.81
+   ],
+   [
+    7,
+    0.57
+   ]
+  ],
+  "table_source": "leyenda del Pocket Sky Atlas, foto del usuario, escala por un naipe (5,1 mm/° en la grilla)"
+ },
+ "milkyway": {
+  "mode": "levels",
+  "outline": false
+ },
+ "figures": true,
+ "grid": {
+  "ra_step_deg": 15,
+  "dec_step_deg": 10,
+  "tick_ra_deg": 2.5,
+  "tick_dec_deg": 1,
+  "ra_labels": "hours",
+  "frame": "ticks"
+ },
+ "lines": {
+  "ecliptic": true,
+  "gal_eq": false,
+  "gal_ticks": false,
+  "label_lines": false
+ },
+ "constellations": {
+  "placement": "center",
+  "font": "FL",
+  "size": 9.0,
+  "spacing": 0.3
+ },
+ "star_labels": {
+  "format": "bayer_or_flam",
+  "font": "FR",
+  "size": 6.6,
+  "proper": true,
+  "proper_font": "FR",
+  "proper_size": 6.2,
+  "proper_mag": 2.6
+ },
+ "dso_labels": {
+  "font": "FLI",
+  "size": 5.8,
+  "ic": "IC ",
+  "messier": true,
+  "common": true,
+  "common_font": "FLI",
+  "common_sep": " = "
+ },
+ "dso": {
+  "scale_arcmin": 20,
+  "ocl": "filled",
+  "gal": "filled",
+  "outlines": [
+   2
+  ]
+ },
+ "palettes": {
+  "color": {
+   "name": "Color",
+   "bg": [
+    1,
+    1,
+    1
+   ],
+   "star": [
+    0.08,
+    0.08,
+    0.1
+   ],
+   "halo": [
+    1,
+    1,
+    1
+   ],
+   "halo_local": true,
+   "mw": [
+    [
+     0.9,
+     0.95,
+     0.99
+    ],
+    [
+     0.85,
+     0.92,
+     0.98
+    ]
+   ],
+   "fig": [
+    0.62,
+    0.78,
+    0.45
+   ],
+   "grid": [
+    0.35,
+    0.35,
+    0.38
+   ],
+   "bound": [
+    0.45,
+    0.45,
+    0.48
+   ],
+   "lines": [
+    0.35,
+    0.35,
+    0.4
+   ],
+   "con_name": [
+    0.35,
+    0.35,
+    0.38
+   ],
+   "greek": [
+    0.1,
+    0.1,
+    0.12
+   ],
+   "label": [
+    0.1,
+    0.1,
+    0.12
+   ],
+   "dso_line": [
+    0.15,
+    0.15,
+    0.2
+   ],
+   "gal_fill": [
+    0.86,
+    0.2,
+    0.22
+   ],
+   "gal_line": [
+    0.6,
+    0.08,
+    0.1
+   ],
+   "ocl_fill": [
+    0.97,
+    0.86,
+    0.25
+   ],
+   "ocl_line": [
+    0.45,
+    0.38,
+    0.05
+   ],
+   "gcl_fill": [
+    0.97,
+    0.86,
+    0.25
+   ],
+   "pn": [
+    0.35,
+    0.62,
+    0.15
+   ],
+   "neb_fill": [
+    [
+     0.5,
+     0.78,
+     0.25
+    ]
+   ],
+   "neb_line": [
+    0.3,
+    0.55,
+    0.12
+   ],
+   "frame": [
+    0,
+    0,
+    0
+   ],
+   "text": [
+    0,
+    0,
+    0
+   ],
+   "text2": [
+    0.3,
+    0.3,
+    0.33
+   ],
+   "sub": [
+    0.15,
+    0.35,
+    0.7
+   ],
+   "faint_boost": 0.0,
+   "d_min": 0.32
+  },
+  "field": {
+   "name": "Field",
+   "bg": [
+    0,
+    0,
+    0
+   ],
+   "star": [
+    1,
+    1,
+    1
+   ],
+   "halo": [
+    0,
+    0,
+    0
+   ],
+   "halo_local": false,
+   "mw": null,
+   "fig": [
+    0.3,
+    0.42,
+    0.22
+   ],
+   "grid": [
+    0.4,
+    0.4,
+    0.45
+   ],
+   "bound": [
+    0.55,
+    0.55,
+    0.6
+   ],
+   "lines": [
+    0.55,
+    0.55,
+    0.6
+   ],
+   "con_name": [
+    0.6,
+    0.6,
+    0.65
+   ],
+   "greek": [
+    0.9,
+    0.9,
+    0.92
+   ],
+   "label": [
+    0.75,
+    0.75,
+    0.8
+   ],
+   "dso_line": [
+    0.85,
+    0.85,
+    0.88
+   ],
+   "gal_fill": null,
+   "pn": [
+    0.85,
+    0.85,
+    0.88
+   ],
+   "neb_fill": null,
+   "neb_line": [
+    0.75,
+    0.75,
+    0.8
+   ],
+   "frame": [
+    0.85,
+    0.85,
+    0.85
+   ],
+   "text": [
+    0.92,
+    0.92,
+    0.94
+   ],
+   "text2": [
+    0.62,
+    0.62,
+    0.66
+   ],
+   "sub": [
+    0.55,
+    0.65,
+    0.95
+   ],
+   "faint_boost": 0.1,
+   "d_min": 0.4
+  }
+ },
+ "variables": {
+  "symbol": "maxmin",
+  "font": "FLI",
+  "size": 5.2
+ },
+ "density": 2.8,
+ "density_note": "estrellas por cm² en la página impresa del atlas: magnitud límite, escala en mm/° y recuento de estrellas de todo el cielo",
+ "native_mm_per_deg": 5.1,
+ "dso_ratio": 10
+}

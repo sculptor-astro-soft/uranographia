@@ -1,0 +1,5 @@
+*.o
+/uranographia
+/tests/render_png
+/pkg/
+*.txz

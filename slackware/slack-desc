@@ -1,0 +1,16 @@
+# HOW TO EDIT THIS FILE:
+# The "handy ruler" below makes it easier to edit a package description.
+# Line up the first '|' above the ':' following the base package name, and
+# the '|' on the right side marks the last column you can put a character in.
+
+            |-----handy-ruler------------------------------------------------------|
+uranographia: uranographia (classic star charts)
+uranographia:
+uranographia: Uranographia Desktop draws star charts in the tradition of the
+uranographia: printed atlases (Sky Atlas 2000.0, Uranometria, Norton, Becvar,
+uranographia: Pocket Sky Atlas, AAVSO) in Desk, Field and Color versions, with
+uranographia: night vision, mirror view for star diagonals, saved maps and PDF
+uranographia: export. GTK2 + Cairo. Sculptor Astro Soft.
+uranographia:
+uranographia: https://github.com/sculptor-astro-soft/uranographia-desktop
+uranographia:

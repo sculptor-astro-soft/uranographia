@@ -1,0 +1,383 @@
+{
+ "id": "cdsa",
+ "sigla": "CDSA",
+ "name": "James Mullaney y Wil Tirion",
+ "ref": "Cambridge Double Star Atlas",
+ "mlim": 7.5,
+ "mag_step": 0.5,
+ "star": {
+  "d_faint": 0.3,
+  "ratio": 1.28,
+  "d_max": 5.04,
+  "halo": 0.22,
+  "table": [
+   [
+    -0.25,
+    5.04
+   ],
+   [
+    0.25,
+    4.69
+   ],
+   [
+    0.75,
+    4.41
+   ],
+   [
+    1.25,
+    4.12
+   ],
+   [
+    1.75,
+    3.82
+   ],
+   [
+    2.25,
+    3.55
+   ],
+   [
+    2.75,
+    3.31
+   ],
+   [
+    3.25,
+    3.02
+   ],
+   [
+    3.75,
+    2.73
+   ],
+   [
+    4.25,
+    2.41
+   ],
+   [
+    4.75,
+    2.1
+   ],
+   [
+    5.25,
+    1.83
+   ],
+   [
+    5.75,
+    1.56
+   ],
+   [
+    6.25,
+    1.18
+   ],
+   [
+    6.75,
+    0.89
+   ],
+   [
+    7.25,
+    0.69
+   ],
+   [
+    7.75,
+    0.57
+   ]
+  ],
+  "table_source": "leyenda del Cambridge Double Star Atlas, foto del usuario, escala por un naipe de 63,5 mm"
+ },
+ "milkyway": {
+  "mode": "levels",
+  "outline": false
+ },
+ "grid": {
+  "ra_step_deg": 5,
+  "dec_step_deg": 5,
+  "tick_ra_deg": 2.5,
+  "tick_dec_deg": 1,
+  "ra_labels": "hours",
+  "frame": "ticks"
+ },
+ "lines": {
+  "ecliptic": true,
+  "gal_eq": true,
+  "gal_ticks": true,
+  "label_lines": true
+ },
+ "constellations": {
+  "placement": "boundary",
+  "font": "FR",
+  "size": 7.5,
+  "spacing": 0.05
+ },
+ "star_labels": {
+  "format": "bayer_or_flam",
+  "font": "FI",
+  "size": 6.2,
+  "proper": true,
+  "proper_font": "FR",
+  "proper_size": 5.8,
+  "proper_mag": 2.6
+ },
+ "dso_labels": {
+  "font": "FLI",
+  "size": 5.4,
+  "ic": "I.",
+  "messier": true,
+  "common": true,
+  "common_font": "FLI",
+  "common_sep": " "
+ },
+ "dso": {
+  "scale_arcmin": 10,
+  "ocl": "filled",
+  "gal": "filled",
+  "outlines": [
+   1,
+   2
+  ]
+ },
+ "palettes": {
+  "field": {
+   "name": "Field",
+   "bg": [
+    0,
+    0,
+    0
+   ],
+   "star": [
+    1,
+    1,
+    1
+   ],
+   "halo": [
+    0,
+    0,
+    0
+   ],
+   "halo_local": false,
+   "mw": null,
+   "grid": [
+    0.4,
+    0.4,
+    0.45
+   ],
+   "bound": [
+    0.55,
+    0.55,
+    0.6
+   ],
+   "lines": [
+    0.55,
+    0.55,
+    0.6
+   ],
+   "con_name": [
+    0.45,
+    0.45,
+    0.5
+   ],
+   "greek": [
+    0.88,
+    0.88,
+    0.9
+   ],
+   "label": [
+    0.62,
+    0.62,
+    0.66
+   ],
+   "dso_line": [
+    0.85,
+    0.85,
+    0.88
+   ],
+   "gal_fill": null,
+   "pn": [
+    0.85,
+    0.85,
+    0.88
+   ],
+   "neb_fill": null,
+   "neb_line": [
+    0.7,
+    0.7,
+    0.75
+   ],
+   "frame": [
+    0.8,
+    0.8,
+    0.8
+   ],
+   "text": [
+    0.92,
+    0.92,
+    0.94
+   ],
+   "text2": [
+    0.62,
+    0.62,
+    0.66
+   ],
+   "sub": [
+    0.55,
+    0.65,
+    0.95
+   ],
+   "faint_boost": 0.1,
+   "d_min": 0.36,
+   "fig": [
+    0.28,
+    0.32,
+    0.42
+   ]
+  },
+  "color": {
+   "name": "Color",
+   "bg": [
+    1,
+    1,
+    1
+   ],
+   "star": [
+    0,
+    0,
+    0
+   ],
+   "halo": [
+    1,
+    1,
+    1
+   ],
+   "halo_local": true,
+   "mw": [
+    [
+     0.88,
+     0.93,
+     0.98
+    ]
+   ],
+   "grid": [
+    0.45,
+    0.55,
+    0.65
+   ],
+   "bound": [
+    0.35,
+    0.45,
+    0.55
+   ],
+   "lines": [
+    0.35,
+    0.5,
+    0.7
+   ],
+   "con_name": [
+    0.15,
+    0.15,
+    0.18
+   ],
+   "greek": [
+    0.1,
+    0.1,
+    0.15
+   ],
+   "label": [
+    0.25,
+    0.25,
+    0.3
+   ],
+   "dso_line": [
+    0.15,
+    0.15,
+    0.2
+   ],
+   "gal_fill": [
+    0.86,
+    0.18,
+    0.18
+   ],
+   "gal_line": [
+    0.55,
+    0.05,
+    0.05
+   ],
+   "ocl_fill": [
+    0.97,
+    0.86,
+    0.25
+   ],
+   "ocl_line": [
+    0.45,
+    0.35,
+    0.0
+   ],
+   "gcl_fill": [
+    0.99,
+    0.86,
+    0.25
+   ],
+   "pn": [
+    0.15,
+    0.55,
+    0.2
+   ],
+   "neb_fill": [
+    [
+     0.93,
+     0.88,
+     0.25
+    ],
+    [
+     0.88,
+     0.8,
+     0.15
+    ]
+   ],
+   "neb_line": [
+    0.55,
+    0.5,
+    0.05
+   ],
+   "frame": [
+    0,
+    0,
+    0
+   ],
+   "text": [
+    0,
+    0,
+    0
+   ],
+   "text2": [
+    0.35,
+    0.35,
+    0.4
+   ],
+   "sub": [
+    0.25,
+    0.3,
+    0.55
+   ],
+   "faint_boost": 0.0,
+   "d_min": 0.3,
+   "fig": [
+    0.62,
+    0.68,
+    0.8
+   ],
+   "dbl": [
+    0.25,
+    0.55,
+    0.15
+   ]
+  }
+ },
+ "variables": {
+  "symbol": "maxmin",
+  "font": "FLI",
+  "size": 5.2
+ },
+ "note": "Rótulos de dobles con código de descubridor (WDS): pendientes del catálogo.",
+ "figures": true,
+ "density": 1.2,
+ "density_note": "estrellas por cm² en la página impresa del atlas: magnitud límite, escala en mm/° y recuento de estrellas de todo el cielo",
+ "native_mm_per_deg": 7.4,
+ "dso_ratio": 10
+}

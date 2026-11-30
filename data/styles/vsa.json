@@ -1,0 +1,293 @@
+{
+ "id": "vsa",
+ "sigla": "VSA",
+ "name": "Charles E. Scovil (AAVSO)",
+ "ref": "AAVSO Variable Star Atlas",
+ "note": "Magnitudes de catálogo en gris; subrayadas solo con secuencia AAVSO.",
+ "mlim": 9.5,
+ "mag_step": 1.0,
+ "star": {
+  "d_faint": 0.34,
+  "ratio": 1.26,
+  "d_max": 3.4,
+  "halo": 0.22,
+  "rays_mag": 3.5,
+  "table": [
+   [
+    1,
+    2.85
+   ],
+   [
+    2,
+    2.55
+   ],
+   [
+    3,
+    2.3
+   ],
+   [
+    4,
+    1.96
+   ],
+   [
+    5,
+    1.8
+   ],
+   [
+    6,
+    1.46
+   ],
+   [
+    7,
+    0.96
+   ],
+   [
+    8,
+    0.8
+   ],
+   [
+    9,
+    0.65
+   ]
+  ],
+  "table_source": "leyenda del AAVSO Variable Star Atlas (Scovil), escaneo de una hoja de 8,5 × 11 pulgadas"
+ },
+ "milkyway": {
+  "mode": "none",
+  "outline": false
+ },
+ "grid": {
+  "ra_step_deg": 15,
+  "dec_step_deg": 4,
+  "tick_ra_deg": 1,
+  "tick_dec_deg": 1,
+  "ra_labels": "hours",
+  "frame": "ticks"
+ },
+ "lines": {
+  "ecliptic": false,
+  "gal_eq": false,
+  "gal_ticks": false,
+  "label_lines": false
+ },
+ "constellations": {
+  "placement": "boundary",
+  "font": "FR",
+  "size": 6.5,
+  "spacing": 0.05,
+  "abbrev": true
+ },
+ "star_labels": {
+  "format": "aavso",
+  "font": "FR",
+  "size": 6.0,
+  "proper": false,
+  "cmp_min": 5.0,
+  "cmp_max": 9.2,
+  "cmp_cap": 140
+ },
+ "dso_labels": {
+  "none": true,
+  "font": "FL",
+  "size": 5,
+  "ic": "I.",
+  "messier": false,
+  "common": false
+ },
+ "dso": {
+  "scale_arcmin": 1000,
+  "ocl": "dotted",
+  "gal": "open",
+  "outlines": []
+ },
+ "dso_mag_limit": 9.0,
+ "variables": {
+  "symbol": "aavso",
+  "font": "FR",
+  "size": 6.2
+ },
+ "palettes": {
+  "desk": {
+   "name": "Desk",
+   "bg": [
+    1,
+    1,
+    1
+   ],
+   "star": [
+    0,
+    0,
+    0
+   ],
+   "halo": [
+    1,
+    1,
+    1
+   ],
+   "halo_local": false,
+   "mw": null,
+   "grid": [
+    0.25,
+    0.25,
+    0.28
+   ],
+   "bound": [
+    0.35,
+    0.35,
+    0.38
+   ],
+   "lines": [
+    0.4,
+    0.4,
+    0.45
+   ],
+   "con_name": [
+    0.1,
+    0.1,
+    0.12
+   ],
+   "greek": [
+    0.05,
+    0.05,
+    0.08
+   ],
+   "label": [
+    0.1,
+    0.1,
+    0.12
+   ],
+   "dso_line": [
+    0.1,
+    0.1,
+    0.12
+   ],
+   "gal_fill": null,
+   "pn": [
+    0.1,
+    0.1,
+    0.12
+   ],
+   "neb_fill": null,
+   "neb_line": [
+    0.1,
+    0.1,
+    0.12
+   ],
+   "frame": [
+    0,
+    0,
+    0
+   ],
+   "text": [
+    0,
+    0,
+    0
+   ],
+   "text2": [
+    0.3,
+    0.3,
+    0.33
+   ],
+   "sub": [
+    0.25,
+    0.3,
+    0.55
+   ],
+   "faint_boost": 0.0,
+   "d_min": 0.34
+  },
+  "field": {
+   "name": "Field",
+   "bg": [
+    0,
+    0,
+    0
+   ],
+   "star": [
+    1,
+    1,
+    1
+   ],
+   "halo": [
+    0,
+    0,
+    0
+   ],
+   "halo_local": false,
+   "mw": null,
+   "grid": [
+    0.4,
+    0.4,
+    0.45
+   ],
+   "bound": [
+    0.55,
+    0.55,
+    0.6
+   ],
+   "lines": [
+    0.55,
+    0.55,
+    0.6
+   ],
+   "con_name": [
+    0.85,
+    0.85,
+    0.88
+   ],
+   "greek": [
+    0.92,
+    0.92,
+    0.94
+   ],
+   "label": [
+    0.85,
+    0.85,
+    0.88
+   ],
+   "dso_line": [
+    0.85,
+    0.85,
+    0.88
+   ],
+   "gal_fill": null,
+   "pn": [
+    0.85,
+    0.85,
+    0.88
+   ],
+   "neb_fill": null,
+   "neb_line": [
+    0.75,
+    0.75,
+    0.8
+   ],
+   "frame": [
+    0.85,
+    0.85,
+    0.85
+   ],
+   "text": [
+    0.92,
+    0.92,
+    0.94
+   ],
+   "text2": [
+    0.62,
+    0.62,
+    0.66
+   ],
+   "sub": [
+    0.55,
+    0.65,
+    0.95
+   ],
+   "faint_boost": 0.1,
+   "d_min": 0.4
+  }
+ },
+ "density": 4.0,
+ "density_note": "estrellas por cm² en la página impresa del atlas: magnitud límite, escala en mm/° y recuento de estrellas de todo el cielo",
+ "native_mm_per_deg": 11.0,
+ "dso_ratio": 40
+}

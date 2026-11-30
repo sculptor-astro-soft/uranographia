@@ -1,0 +1,82 @@
+# names|…;id;ra;dec;fov — names for the search: the object id from dso.csv, or ra/dec in degrees
+Large Magellanic Cloud|LMC|Gran Nube de Magallanes|Nube Mayor de Magallanes|GNM;;80.89;-69.76;16
+Small Magellanic Cloud|SMC|Pequeña Nube de Magallanes|Nube Menor de Magallanes|PNM;;13.19;-72.83;9
+Tarantula Nebula|Tarantula|Nebulosa de la Tarántula|Tarántula|30 Doradus;NGC2070;84.6765;-69.10089;3
+Eta Carinae Nebula|Carina Nebula|Nebulosa de Carina|Nebulosa de Eta Carinae;NGC3372;161.28554;-59.86669;4
+Southern Pleiades|Pléyades del Sur|theta Carinae Cluster;IC2602;160.73946;-64.39419;4
+Running Chicken Nebula|Nebulosa del Pollo que Corre|lambda Centauri Nebula;IC2944;173.94554;-63.01983;3
+Wishing Well Cluster|Cúmulo del Pozo de los Deseos;NGC3532;166.44925;-58.7705;3
+Southern Beehive|Colmena del Sur;NGC2516;119.52942;-60.75347;3
+Gem Cluster|Cúmulo de la Gema;NGC3293;158.95321;-58.22447;2
+Pearl Cluster|Cúmulo de la Perla;NGC3766;174.05996;-61.60517;2
+Jewel Box|Kappa Crucis Cluster|Joyero|Caja de Joyas|Cúmulo de Kappa Crucis;NGC4755;193.4045;-60.35631;2
+Coalsack|Saco de Carbón|Saco de Carbon;;193.0;-62.5;9
+Omega Centauri|Omega Centauri cluster;NGC5139;201.69121;-47.47686;3
+47 Tucanae|47 Tuc;NGC0104;6.02233;-72.08144;3
+Centaurus A;NGC5128;201.36508;-43.01911;2
+Southern Pinwheel|Molinete Austral;NGC5236;204.25396;-29.86542;2
+Sculptor Galaxy|Silver Coin|Galaxia del Escultor|Moneda de Plata;NGC0253;11.888;-25.28822;3
+Southern Ring Nebula|Eight-Burst Nebula|Anillo del Sur;NGC3132;151.75721;-40.43658;2
+Spirograph Nebula|Nebulosa Espirógrafo;IC0418;81.86746;-12.69728;2
+Cat's Paw Nebula|Pata de Gato;NGC6334;260.20708;-36.10272;3
+War and Peace Nebula|Guerra y Paz;NGC6357;261.18154;-34.20133;3
+Prawn Nebula|Nebulosa del Langostino;;254.3;-40.4;3
+Northern Jewel Box|NGC 6231;NGC6231;253.5455;-41.82425;3
+Butterfly Cluster|Cúmulo de la Mariposa;;265.08;-32.25;3
+Ptolemy Cluster|Ptolemy's Cluster|Cúmulo de Ptolomeo;;268.46;-34.79;4
+Sagittarius Star Cloud|Small Sagittarius Star Cloud|Nube estelar de Sagitario;;274.2;-18.5;4
+Lagoon Nebula|Nebulosa de la Laguna;NGC6523;270.92196;-24.38017;3
+Trifid Nebula|Nebulosa Trífida;NGC6514;270.67546;-22.97189;2
+Omega Nebula|Swan Nebula|Nebulosa Omega|Nebulosa del Cisne;NGC6618;275.19629;-16.17153;2
+Eagle Nebula|Pillars of Creation|Nebulosa del Águila;NGC6611;274.70071;-13.80722;2
+Wild Duck Cluster|Pato Salvaje;;282.77;-6.27;2
+Hercules Cluster|Great Globular in Hercules|Cúmulo de Hércules;NGC6205;250.42346;36.46131;2
+Ring Nebula|Nebulosa del Anillo;NGC6720;283.39587;33.02858;1.5
+Dumbbell Nebula|Nebulosa Dumbbell|Nebulosa de la Haltera;NGC6853;299.90158;22.72103;1.5
+Coathanger|Brocchi's Cluster|Percha;;291.3;20.1;3
+Veil Nebula|Cygnus Loop|Nebulosa del Velo|Encaje del Cisne;;312.75;30.67;5
+North America Nebula|Nebulosa Norteamérica;NGC7000;314.82142;44.52878;5
+Pelican Nebula|Nebulosa del Pelícano;;312.75;44.35;3
+Cocoon Nebula|Nebulosa del Capullo;;328.38;47.27;2
+Elephant's Trunk Nebula|Trompa de Elefante;;324.5;57.5;4
+Helix Nebula|Nebulosa de la Hélice;NGC7293;337.41071;-20.83733;2
+Saturn Nebula|Nebulosa de Saturno;;316.04;-11.36;1.5
+Blue Snowball|Bola de Nieve Azul;;351.47;42.54;1.5
+Bubble Nebula|Nebulosa de la Burbuja;;350.2;61.2;2
+Cat's Eye Nebula|Ojo de Gato;NGC6543;269.63912;66.63319;1.5
+Andromeda Galaxy|Galaxia de Andrómeda;NGC0224;10.68479;41.26906;5
+Triangulum Galaxy|Galaxia del Triángulo;NGC0598;23.46204;30.66022;3
+Double Cluster|h and chi Persei|Doble Cúmulo de Perseo|Cúmulo Doble;;35.0;57.13;3
+Alpha Persei Cluster|Melotte 20|Cúmulo de Alfa Persei;;51.7;49.0;7
+Heart Nebula|Nebulosa del Corazón;;38.2;61.45;3
+Soul Nebula|Nebulosa del Alma;;42.8;60.4;3
+Little Dumbbell|Pequeña Haltera;;25.58;51.58;1.5
+Pleiades|Seven Sisters|Pléyades|Siete Cabrillas|Siete Hermanas;;56.75;24.12;4
+Hyades|Híades|Hiades;;66.75;15.87;10
+California Nebula|Nebulosa California;NGC1499;60.81008;36.36747;5
+Orion Nebula|Great Orion Nebula|Nebulosa de Orión|Gran Nebulosa de Orión;NGC1976;83.81867;-5.38967;2
+Running Man Nebula|Hombre que Corre;;83.85;-4.83;2
+Horsehead Nebula|Cabeza de Caballo|Barnard 33;;85.25;-2.46;2
+Flame Nebula|Nebulosa de la Llama;;85.42;-1.85;2
+Barnard's Loop|Lazo de Barnard;;86.5;-1.5;16
+Witch Head Nebula|Cabeza de Bruja;;76.9;-7.1;5
+Crab Nebula|Nebulosa del Cangrejo;NGC1952;83.63321;22.01447;1.5
+Rosette Nebula|Nebulosa Roseta;;97.98;4.95;3
+Christmas Tree Cluster|Cone Nebula|Árbol de Navidad|Nebulosa del Cono;;100.25;9.9;2
+Thor's Helmet|Casco de Thor;;109.15;-13.2;1.5
+Eskimo Nebula|Clown Face Nebula|Nebulosa Esquimal;NGC2392;112.29483;20.91183;1.5
+Beehive Cluster|Praesepe|Pesebre|Colmena;NGC2632;130.0925;19.67206;3
+Owl Nebula|Nebulosa del Búho;;168.7;55.02;1.5
+Ghost of Jupiter|Fantasma de Júpiter;NGC3242;156.192;-18.64222;1.5
+Bode's Galaxy|Galaxia de Bode;;148.89;69.07;2
+Cigar Galaxy|Galaxia del Cigarro;;148.97;69.68;2
+Leo Triplet|Trío de Leo;;169.73;13.33;2
+Coma Star Cluster|Melotte 111|Cúmulo de Coma;;186.0;26.0;8
+Black Eye Galaxy|Ojo Negro;;194.18;21.68;1.5
+Sunflower Galaxy|Galaxia del Girasol;;198.96;42.03;1.5
+Whirlpool Galaxy|Galaxia del Remolino;NGC5194;202.46962;47.19517;1.5
+Pinwheel Galaxy|Galaxia del Molinete;;210.8;54.35;2
+Sombrero Galaxy|Galaxia del Sombrero;NGC4594;189.99762;-11.62306;1.5
+Needle Galaxy|Galaxia de la Aguja;NGC4565;189.08658;25.98767;1.5
+Antennae Galaxies|Galaxias Antena;NGC4038;180.47088;-18.86761;1.5
+Virgo Cluster|Markarian's Chain|Cúmulo de Virgo|Cadena de Markarian;;187.0;12.9;6

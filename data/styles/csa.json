@@ -1,0 +1,358 @@
+{
+ "id": "csa",
+ "sigla": "CSA",
+ "name": "Wil Tirion",
+ "ref": "Cambridge Star Atlas",
+ "mlim": 6.5,
+ "mag_step": 0.5,
+ "star": {
+  "d_faint": 0.4,
+  "ratio": 1.3,
+  "d_max": 4.85,
+  "halo": 0.25,
+  "table": [
+   [
+    0,
+    4.85
+   ],
+   [
+    0.3,
+    4.29
+   ],
+   [
+    0.8,
+    3.75
+   ],
+   [
+    1.3,
+    3.35
+   ],
+   [
+    1.8,
+    2.91
+   ],
+   [
+    2.3,
+    2.59
+   ],
+   [
+    2.8,
+    2.21
+   ],
+   [
+    3.3,
+    1.96
+   ],
+   [
+    3.8,
+    1.65
+   ],
+   [
+    4.3,
+    1.4
+   ],
+   [
+    4.8,
+    1.19
+   ],
+   [
+    5.3,
+    1.0
+   ],
+   [
+    5.8,
+    0.81
+   ],
+   [
+    6.3,
+    0.58
+   ]
+  ],
+  "table_source": "leyenda del Cambridge Star Atlas, foto del usuario, escala por un naipe de 63,5 mm"
+ },
+ "milkyway": {
+  "mode": "levels",
+  "outline": false
+ },
+ "grid": {
+  "ra_step_deg": 15,
+  "dec_step_deg": 10,
+  "tick_ra_deg": 5,
+  "tick_dec_deg": 1,
+  "ra_labels": "hours",
+  "frame": "ticks"
+ },
+ "lines": {
+  "ecliptic": true,
+  "gal_eq": true,
+  "gal_ticks": true,
+  "label_lines": true
+ },
+ "constellations": {
+  "placement": "center",
+  "font": "FR",
+  "size": 8.5,
+  "spacing": 0.15
+ },
+ "star_labels": {
+  "format": "bayer_or_flam",
+  "font": "FR",
+  "size": 6.4,
+  "proper": true,
+  "proper_font": "FR",
+  "proper_size": 6.0,
+  "proper_mag": 2.6
+ },
+ "dso_labels": {
+  "font": "FL",
+  "size": 5.4,
+  "ic": "I.",
+  "messier": true,
+  "common": true,
+  "common_font": "FL",
+  "common_sep": " "
+ },
+ "dso": {
+  "scale_arcmin": 30,
+  "ocl": "filled",
+  "gal": "filled",
+  "outlines": [
+   2
+  ]
+ },
+ "palettes": {
+  "field": {
+   "name": "Field",
+   "bg": [
+    0,
+    0,
+    0
+   ],
+   "star": [
+    1,
+    1,
+    1
+   ],
+   "halo": [
+    0,
+    0,
+    0
+   ],
+   "halo_local": false,
+   "mw": null,
+   "grid": [
+    0.4,
+    0.4,
+    0.45
+   ],
+   "bound": [
+    0.55,
+    0.55,
+    0.6
+   ],
+   "lines": [
+    0.55,
+    0.55,
+    0.6
+   ],
+   "con_name": [
+    0.45,
+    0.45,
+    0.5
+   ],
+   "greek": [
+    0.88,
+    0.88,
+    0.9
+   ],
+   "label": [
+    0.62,
+    0.62,
+    0.66
+   ],
+   "dso_line": [
+    0.85,
+    0.85,
+    0.88
+   ],
+   "gal_fill": null,
+   "pn": [
+    0.85,
+    0.85,
+    0.88
+   ],
+   "neb_fill": null,
+   "neb_line": [
+    0.7,
+    0.7,
+    0.75
+   ],
+   "frame": [
+    0.8,
+    0.8,
+    0.8
+   ],
+   "text": [
+    0.92,
+    0.92,
+    0.94
+   ],
+   "text2": [
+    0.62,
+    0.62,
+    0.66
+   ],
+   "sub": [
+    0.55,
+    0.65,
+    0.95
+   ],
+   "faint_boost": 0.1,
+   "d_min": 0.36
+  },
+  "color": {
+   "name": "Color",
+   "bg": [
+    1,
+    1,
+    1
+   ],
+   "star": [
+    0,
+    0,
+    0
+   ],
+   "halo": [
+    1,
+    1,
+    1
+   ],
+   "halo_local": true,
+   "mw": [
+    [
+     0.82,
+     0.9,
+     0.97
+    ],
+    [
+     0.74,
+     0.85,
+     0.95
+    ]
+   ],
+   "grid": [
+    0.45,
+    0.55,
+    0.65
+   ],
+   "bound": [
+    0.35,
+    0.45,
+    0.55
+   ],
+   "lines": [
+    0.35,
+    0.5,
+    0.7
+   ],
+   "con_name": [
+    0.35,
+    0.45,
+    0.55
+   ],
+   "greek": [
+    0.1,
+    0.1,
+    0.15
+   ],
+   "label": [
+    0.25,
+    0.25,
+    0.3
+   ],
+   "dso_line": [
+    0.15,
+    0.15,
+    0.2
+   ],
+   "gal_fill": [
+    0.86,
+    0.18,
+    0.18
+   ],
+   "gal_line": [
+    0.55,
+    0.05,
+    0.05
+   ],
+   "ocl_fill": [
+    0.99,
+    0.86,
+    0.25
+   ],
+   "ocl_line": [
+    0.45,
+    0.35,
+    0.0
+   ],
+   "gcl_fill": [
+    0.99,
+    0.86,
+    0.25
+   ],
+   "pn": [
+    0.15,
+    0.55,
+    0.2
+   ],
+   "neb_fill": [
+    [
+     0.55,
+     0.8,
+     0.35
+    ],
+    [
+     0.4,
+     0.7,
+     0.25
+    ]
+   ],
+   "neb_line": [
+    0.2,
+    0.45,
+    0.15
+   ],
+   "frame": [
+    0,
+    0,
+    0
+   ],
+   "text": [
+    0,
+    0,
+    0
+   ],
+   "text2": [
+    0.35,
+    0.35,
+    0.4
+   ],
+   "sub": [
+    0.25,
+    0.3,
+    0.55
+   ],
+   "faint_boost": 0.0,
+   "d_min": 0.3
+  }
+ },
+ "variables": {
+  "symbol": "maxmin",
+  "font": "FLI",
+  "size": 5.2
+ },
+ "density": 0.95,
+ "density_note": "estrellas por cm² en la página impresa del atlas: magnitud límite, escala en mm/° y recuento de estrellas de todo el cielo",
+ "native_mm_per_deg": 3.4,
+ "dso_ratio": 10
+}
