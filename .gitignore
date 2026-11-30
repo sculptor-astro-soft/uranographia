@@ -3,3 +3,4 @@
 /tests/render_png
 /pkg/
 *.txz
+/tests/pdf_test
