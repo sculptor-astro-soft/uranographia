@@ -44,7 +44,7 @@ typedef struct {
     GtkWidget *win, *area, *status, *entry, *cards_view, *objects_view, *info_view, *toolbar, *menubar;
     GtkWidget *size_scale, *size_lab, *density_scale, *density_lab, *mag_scale, *mag_lab, *dial, *dial_lab, *group_combo;
     int orient;                 /* the orientation button: 0 north up, 1 south up */
-    GtkWidget *sliders;
+    GtkWidget *sliders, *sliders_frame, *right;
     GtkWidget *cards_frame, *info_frame, *objects_frame;
     int full;                   /* full screen: only the chart, with floating controls */
     int group;                  /* how the map list is grouped: 0 date, 1 style, 2 version, 3 magnitude, 4 field, 5 constellation */
@@ -1229,7 +1229,7 @@ static gboolean on_win_key(GtkWidget *w, GdkEventKey *ev, gpointer d) {
 static void set_full(int on) {
     if (A.full == on) return;
     A.full = on;
-    GtkWidget *hide[] = { A.menubar, A.toolbar, A.sliders, A.cards_frame, A.info_frame, A.objects_frame, A.status };
+    GtkWidget *hide[] = { A.menubar, A.toolbar, A.right, A.cards_frame, A.info_frame, A.status };
     for (size_t i = 0; i < G_N_ELEMENTS(hide); i++) { if (on) gtk_widget_hide(hide[i]); else gtk_widget_show(hide[i]); }
     if (on) gtk_window_fullscreen(GTK_WINDOW(A.win)); else gtk_window_unfullscreen(GTK_WINDOW(A.win));
     update_depth_bar();
@@ -2222,8 +2222,10 @@ static void build_window(void) {
 
     /* star size, density and magnitude: a thin row of sliders under the toolbar */
     {
-        A.sliders = gtk_hbox_new(FALSE, 6);
-        gtk_container_set_border_width(GTK_CONTAINER(A.sliders), 2);
+        /* a table: the name and value on one line, the slider under it */
+        A.sliders = gtk_table_new(6, 2, FALSE);
+        gtk_table_set_col_spacings(GTK_TABLE(A.sliders), 4);
+        gtk_container_set_border_width(GTK_CONTAINER(A.sliders), 3);
         A.size_scale = gtk_hscale_new_with_range(0.6, 1.8, 0.05);
         A.density_scale = gtk_hscale_new_with_range(0, 1, 0.01);
         A.mag_scale = gtk_hscale_new_with_range(3, 16, 0.1);
@@ -2236,23 +2238,22 @@ static void build_window(void) {
         GtkWidget *vl[3] = { A.size_lab, A.density_lab, A.mag_lab };
         int vw[3] = { 44, 110, 120 };
         for (int i = 0; i < 3; i++) {
-            if (i) gtk_box_pack_start(GTK_BOX(A.sliders), gtk_vseparator_new(), FALSE, FALSE, 4);
             GtkWidget *l = gtk_label_new(lab[i]);
             gtk_scale_set_draw_value(GTK_SCALE(sc[i]), FALSE);
-            gtk_widget_set_size_request(sc[i], 150, -1);
+            gtk_widget_set_size_request(sc[i], 120, -1);
             gtk_widget_set_tooltip_text(sc[i], tip[i]);
             gtk_widget_set_can_focus(sc[i], FALSE);
             g_signal_connect(sc[i], "button-release-event", G_CALLBACK(on_slider_release), NULL);
-            gtk_misc_set_alignment(GTK_MISC(vl[i]), 0, 0.5);
-            gtk_widget_set_size_request(vl[i], vw[i], -1);
-            gtk_box_pack_start(GTK_BOX(A.sliders), l, FALSE, FALSE, 0);
-            gtk_box_pack_start(GTK_BOX(A.sliders), sc[i], FALSE, FALSE, 0);
-            gtk_box_pack_start(GTK_BOX(A.sliders), vl[i], FALSE, FALSE, 0);
+            (void)vw;
+            gtk_misc_set_alignment(GTK_MISC(l), 0, 1);
+            gtk_misc_set_alignment(GTK_MISC(vl[i]), 1, 1);
+            gtk_table_attach(GTK_TABLE(A.sliders), l, 0, 1, 2 * i, 2 * i + 1, GTK_FILL, 0, 0, 0);
+            gtk_table_attach(GTK_TABLE(A.sliders), vl[i], 1, 2, 2 * i, 2 * i + 1, GTK_FILL | GTK_EXPAND, 0, 0, 0);
+            gtk_table_attach(GTK_TABLE(A.sliders), sc[i], 0, 2, 2 * i + 1, 2 * i + 2, GTK_FILL | GTK_EXPAND, 0, 0, 0);
         }
         g_signal_connect(A.size_scale, "value-changed", G_CALLBACK(on_size), NULL);
         g_signal_connect(A.density_scale, "value-changed", G_CALLBACK(on_density), NULL);
         g_signal_connect(A.mag_scale, "value-changed", G_CALLBACK(on_mag), NULL);
-        gtk_box_pack_start(GTK_BOX(vbox), A.sliders, FALSE, FALSE, 0);
     }
 
     /* three panes: cards | chart and its objects | object information */
@@ -2370,7 +2371,13 @@ static void build_window(void) {
     gtk_widget_set_size_request(A.info_frame, -1, 86);
     gtk_paned_pack2(GTK_PANED(center), A.info_frame, FALSE, FALSE);
     gtk_paned_pack1(GTK_PANED(inner), center, TRUE, TRUE);
-    gtk_paned_pack2(GTK_PANED(inner), A.objects_frame, FALSE, TRUE);
+    /* right pane: the sliders on top, then the objects */
+    GtkWidget *right = gtk_vbox_new(FALSE, 4);
+    A.sliders_frame = framed(" Estrellas ", A.sliders);
+    gtk_box_pack_start(GTK_BOX(right), A.sliders_frame, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(right), A.objects_frame, TRUE, TRUE, 0);
+    A.right = right;
+    gtk_paned_pack2(GTK_PANED(inner), right, FALSE, TRUE);
 
     A.status = gtk_statusbar_new();
     gtk_box_pack_start(GTK_BOX(vbox), A.status, FALSE, FALSE, 0);
