@@ -42,7 +42,9 @@ typedef struct {
     double zoom, offx, offy;
 
     GtkWidget *win, *area, *status, *entry, *cards_view, *objects_view, *info_view, *toolbar, *menubar;
-    GtkWidget *size_scale, *size_lab, *density_scale, *density_lab, *dial, *dial_lab, *group_combo;
+    GtkWidget *size_scale, *size_lab, *density_scale, *density_lab, *mag_scale, *mag_lab, *dial, *dial_lab, *group_combo;
+    int orient;                 /* the orientation button: 0 north up, 1 south up */
+    GtkWidget *sliders;
     GtkWidget *cards_frame, *info_frame, *objects_frame;
     int full;                   /* full screen: only the chart, with floating controls */
     int group;                  /* how the map list is grouped: 0 date, 1 style, 2 version, 3 magnitude, 4 field, 5 constellation */
@@ -153,6 +155,7 @@ static void load_settings(void) {
     if (g_key_file_load_from_file(k, path, 0, NULL)) {
         GError *e = NULL;
         int v = g_key_file_get_integer(k, "app", "theme", &e); if (!e) A.theme = v; else g_clear_error(&e);
+        v = g_key_file_get_integer(k, "app", "orient", &e); if (!e) A.orient = v != 0; else g_clear_error(&e);
         v = g_key_file_get_integer(k, "app", "group", &e); if (!e && v >= 0 && v < 6) A.group = v; else g_clear_error(&e);
         v = g_key_file_get_integer(k, "app", "page", &e); if (!e && v >= 0 && v < NPAGE_SIZES) A.page = v; else g_clear_error(&e);
         char *s = g_key_file_get_string(k, "app", "last_map", NULL);
@@ -169,6 +172,7 @@ static void save_settings(void) {
     g_key_file_set_integer(k, "app", "theme", A.theme);
     g_key_file_set_integer(k, "app", "page", A.page);
     g_key_file_set_integer(k, "app", "group", A.group);
+    g_key_file_set_integer(k, "app", "orient", A.orient);
     char id[32]; snprintf(id, sizeof id, "%lld", A.cur);
     g_key_file_set_string(k, "app", "last_map", id);
     g_key_file_set_string(k, "app", "observer", A.observer);
@@ -268,25 +272,34 @@ static void render_now(void) {
             cairo_stroke(cr);
         }
     }
-    /* orientation rose on the table, lower right */
+    /* orientation rose, lower right: N and E where the view is centred, inked like the sheet with a halo, so it reads
+       over the table and over the sheet in every version */
     {
-        double cx = w - 10 * A.mm, cy = h - 10 * A.mm, L = 6 * A.mm;
-        double na = proj_north_angle(&A.proj, r->ra, r->dec);
-        double ea = na - proj_east_sign(&A.proj, r->ra, r->dec) * M_PI / 2;
-        if (A.night) cairo_set_source_rgb(cr, 0.7, 0, 0); else cairo_set_source_rgb(cr, 0.95, 0.95, 0.95);
-        cairo_set_line_width(cr, 1.3);
-        cairo_new_path(cr);
+        double cx = w - 10 * A.mm, cy = h - 10 * A.mm, L = 6 * A.mm, vra, vdec;
+        proj_inv(&A.proj, w / 2.0, h / 2.0, &vra, &vdec);
+        double na = proj_north_angle(&A.proj, vra, vdec);
+        double ea = na - proj_east_sign(&A.proj, vra, vdec) * M_PI / 2;
+        Col ink = pal->text, halo = pal->bg;
         PangoLayout *ly = pango_cairo_create_layout(cr);
         PangoFontDescription *fd = pango_font_description_from_string("Sans Bold 8");
         pango_layout_set_font_description(ly, fd);
         const char *lt[2] = { "N", "E" }; double an[2] = { na, ea }; double ln[2] = { L, L * 0.7 };
-        for (int k = 0; k < 2; k++) {
-            cairo_move_to(cr, cx, cy); cairo_line_to(cr, cx + ln[k] * cos(an[k]), cy + ln[k] * sin(an[k])); cairo_stroke(cr);
-            pango_layout_set_text(ly, lt[k], -1);
-            int tw, th; pango_layout_get_pixel_size(ly, &tw, &th);
-            cairo_move_to(cr, cx + (ln[k] + 2 * A.mm) * cos(an[k]) - tw / 2.0, cy + (ln[k] + 2 * A.mm) * sin(an[k]) - th / 2.0);
-            pango_cairo_show_layout(cr, ly);
+        for (int pass = 0; pass < 2; pass++) {
+            Col c = pass == 0 ? halo : ink;
+            cairo_set_source_rgb(cr, c.r, c.g, c.b);
+            cairo_set_line_width(cr, pass == 0 ? 4.0 : 1.4);
+            cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND); cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
+            for (int k = 0; k < 2; k++) {
+                cairo_new_path(cr);
+                cairo_move_to(cr, cx, cy); cairo_line_to(cr, cx + ln[k] * cos(an[k]), cy + ln[k] * sin(an[k])); cairo_stroke(cr);
+                pango_layout_set_text(ly, lt[k], -1);
+                int tw, th; pango_layout_get_pixel_size(ly, &tw, &th);
+                cairo_move_to(cr, cx + (ln[k] + 2 * A.mm) * cos(an[k]) - tw / 2.0, cy + (ln[k] + 2 * A.mm) * sin(an[k]) - th / 2.0);
+                pango_cairo_layout_path(cr, ly);
+                if (pass == 0) { cairo_set_line_width(cr, 3.0); cairo_stroke(cr); } else cairo_fill(cr);
+            }
         }
+        cairo_set_line_cap(cr, CAIRO_LINE_CAP_BUTT);
         pango_font_description_free(fd); g_object_unref(ly);
     }
     if (A.full) draw_floating(cr, w);
@@ -611,12 +624,22 @@ static void faint_hit(double ra, double dec, double m, void *ud) {
 }
 
 static void show_info_point(double ra_click, double dec_click, double x, double y) {
-    double tol = 2.5 * A.mm; int bi = -1; double bd = 1e9;
+    /* the nearest thing to the click, measured to the edge of each disc or symbol: a faint star right under the
+       pointer wins over a bright one whose disc is merely close */
+    double tol = 2.0 * A.mm; int bi = -1; double be = 1e9;
     for (int i = 0; i < A.drawn.n; i++) {
         Drawn *d = &A.drawn.items[i];
-        double dd = hypot(d->x - x, d->y - y);
-        double lim = fmax(tol, d->kind == 1 ? d->r : d->r + 1.5 * A.mm);
-        if (dd < lim && dd / lim < bd) { bd = dd / lim; bi = i; }
+        double dd = hypot(d->x - x, d->y - y), edge;
+        if (d->kind == 1) edge = dd <= d->r ? 0.6 * tol * dd / fmax(d->r, 1) : dd - d->r;   /* inside a symbol: still close */
+        else edge = fmax(dd - d->r, 0);
+        if (edge < tol && edge < be) { be = edge; bi = i; }
+    }
+    FaintHit h = { ra_click, dec_click, (tol + 1.0 * A.mm) / A.proj.scale / D2R, 1e9, 0, 0, 0 };
+    if (A.sky.has_deep) starfile_each(&A.sky.deep, ra_click, dec_click, h.tol, A.mlim, faint_hit, &h);
+    for (int i = 0; i < A.sky.npacks; i++) starfile_each(&A.sky.packs[i], ra_click, dec_click, h.tol, A.mlim, faint_hit, &h);
+    if (h.best < 1e8) {
+        double edge = fmax(h.best * D2R * A.proj.scale - 0.4 * A.mm, 0);
+        if (edge < be) bi = -1;   /* the faint star is nearer */
     }
     GString *head = g_string_new(NULL), *data = g_string_new(NULL), *where = g_string_new(NULL);
     char a[64], b[64], c[160], title[160] = "", sub[200] = "";
@@ -656,9 +679,6 @@ static void show_info_point(double ra_click, double dec_click, double x, double 
             A.sel_ra = v->ra; A.sel_dec = v->dec;
         }
     } else {
-        FaintHit h = { ra_click, dec_click, tol / A.proj.scale / D2R, 1e9, 0, 0, 0 };
-        if (A.sky.has_deep) starfile_each(&A.sky.deep, ra_click, dec_click, h.tol, A.mlim, faint_hit, &h);
-        for (int i = 0; i < A.sky.npacks; i++) starfile_each(&A.sky.packs[i], ra_click, dec_click, h.tol, A.mlim, faint_hit, &h);
         if (h.best < 1e8) {
             snprintf(title, sizeof title, "Estrella de magnitud %.1f", h.m);
             snprintf(sub, sizeof sub, "%s", h.m <= 11.0 ? "AT-HYG v3.2" : "Gaia DR3 (paquete)");
@@ -1049,8 +1069,18 @@ static int is_locked(void) {
 static void set_rot(double deg, int save) {
     MapRecipe *r = cur_map();
     if (!r || r->locked) return;
+    /* turn about the middle of the view: the sky there stays there */
+    double vra = r->ra, vdec = r->dec;
+    int have = A.img_w > 0;
+    if (have) { Proj p; make_proj(r, &p, A.img_w, A.img_h); proj_inv(&p, A.img_w / 2.0, A.img_h / 2.0, &vra, &vdec); }
     r->rot = fmod(fmod(deg, 360) + 360, 360);
     if (fabs(r->rot - 360) < 1e-9) r->rot = 0;
+    if (have) {
+        Proj p; make_proj(r, &p, A.img_w, A.img_h);
+        double x, y; proj_xy(&p, vra, vdec, &x, &y);
+        A.offx -= x - A.img_w / 2.0; A.offy -= y - A.img_h / 2.0;
+        A.proj = p;
+    }
     if (save) save_maps();
     if (A.dial) gtk_widget_queue_draw(A.dial);
     if (A.dial_lab) { char t[16]; snprintf(t, sizeof t, "%.0f°", r->rot); gtk_label_set_text(GTK_LABEL(A.dial_lab), t); }
@@ -1110,7 +1140,7 @@ static gboolean on_motion(GtkWidget *w, GdkEventMotion *ev, gpointer d) {
         clamp_view();
         queue_render();
     } else if (A.rotating) {
-        double cx = A.img_w / 2.0 + A.offx, cy = A.img_h / 2.0 + A.offy;
+        double cx = A.img_w / 2.0, cy = A.img_h / 2.0;
         double a0 = atan2(A.py0 - cy, A.px0 - cx), a1 = atan2(ev->y - cy, ev->x - cx);
         set_rot(A.rot0 + (a1 - a0) / D2R, 0);
     }
@@ -1133,6 +1163,7 @@ static void activate(const char *name) {
 
 static void step_size(double dv);
 static void step_density(double dt);
+static void step_mag(double dm);
 static void set_full(int on);
 
 /*
@@ -1175,6 +1206,9 @@ static gboolean on_win_key(GtkWidget *w, GdkEventKey *ev, gpointer d) {
     case GDK_KEY_R: if (!is_locked()) set_rot(cur_rot() - 5, 1); return TRUE;
     case GDK_KEY_t: step_size(-0.05); return TRUE;
     case GDK_KEY_T: step_size(0.05); return TRUE;
+    case GDK_KEY_g: step_mag(-0.1); return TRUE;
+    case GDK_KEY_G: step_mag(0.1); return TRUE;
+    case GDK_KEY_Home: activate("Orient"); return TRUE;
     case GDK_KEY_e: step_density(-0.05); return TRUE;
     case GDK_KEY_E: step_density(0.05); return TRUE;
     case GDK_KEY_l: case GDK_KEY_L: activate("Lock"); return TRUE;
@@ -1195,7 +1229,7 @@ static gboolean on_win_key(GtkWidget *w, GdkEventKey *ev, gpointer d) {
 static void set_full(int on) {
     if (A.full == on) return;
     A.full = on;
-    GtkWidget *hide[] = { A.menubar, A.toolbar, A.cards_frame, A.info_frame, A.objects_frame, A.status };
+    GtkWidget *hide[] = { A.menubar, A.toolbar, A.sliders, A.cards_frame, A.info_frame, A.objects_frame, A.status };
     for (size_t i = 0; i < G_N_ELEMENTS(hide); i++) { if (on) gtk_widget_hide(hide[i]); else gtk_widget_show(hide[i]); }
     if (on) gtk_window_fullscreen(GTK_WINDOW(A.win)); else gtk_window_unfullscreen(GTK_WINDOW(A.win));
     update_depth_bar();
@@ -1478,6 +1512,46 @@ static void act_rot_r(GtkAction *a, gpointer d) { (void)a; (void)d; if (!is_lock
 static void act_north(GtkAction *a, gpointer d) { (void)a; (void)d; if (!is_locked()) set_rot(0, 1); }
 static void act_south(GtkAction *a, gpointer d) { (void)a; (void)d; if (!is_locked()) set_rot(180, 1); }
 
+static void orient_label(void) {
+    GtkAction *a = gtk_action_group_get_action(A.actions, "Orient");
+    gtk_action_set_short_label(a, A.orient ? "Sur" : "Norte");
+    gtk_action_set_tooltip(a, A.orient ? "Sur arriba (Inicio); se cambia en Preferencias" : "Norte arriba (Inicio); se cambia en Preferencias");
+}
+static void act_orient(GtkAction *a, gpointer d) { (void)a; (void)d; if (!is_locked()) set_rot(A.orient ? 180 : 0, 1); }
+
+static void act_prefs(GtkAction *a, gpointer d) {
+    (void)a; (void)d;
+    GtkWidget *dlg = gtk_dialog_new_with_buttons("Preferencias", GTK_WINDOW(A.win), GTK_DIALOG_MODAL,
+        "Cancelar", GTK_RESPONSE_CANCEL, "_Aceptar", GTK_RESPONSE_OK, NULL);
+    gtk_dialog_set_default_response(GTK_DIALOG(dlg), GTK_RESPONSE_OK);
+    GtkWidget *t = gtk_table_new(3, 2, FALSE);
+    gtk_container_set_border_width(GTK_CONTAINER(t), 10);
+    gtk_table_set_row_spacings(GTK_TABLE(t), 6); gtk_table_set_col_spacings(GTK_TABLE(t), 8);
+    GtkWidget *n = gtk_radio_button_new_with_mnemonic(NULL, "_Norte arriba");
+    GtkWidget *sth = gtk_radio_button_new_with_mnemonic_from_widget(GTK_RADIO_BUTTON(n), "_Sur arriba (hemisferio sur)");
+    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(A.orient ? sth : n), TRUE);
+    GtkWidget *hb = gtk_hbox_new(FALSE, 10);
+    gtk_box_pack_start(GTK_BOX(hb), n, FALSE, FALSE, 0); gtk_box_pack_start(GTK_BOX(hb), sth, FALSE, FALSE, 0);
+    GtkWidget *obs = gtk_entry_new();
+    gtk_entry_set_text(GTK_ENTRY(obs), A.observer);
+    gtk_entry_set_activates_default(GTK_ENTRY(obs), TRUE);
+    GtkWidget *l1 = gtk_label_new("Botón de orientación:"), *l2 = gtk_label_new("Observador por defecto:");
+    gtk_misc_set_alignment(GTK_MISC(l1), 1, 0.5); gtk_misc_set_alignment(GTK_MISC(l2), 1, 0.5);
+    gtk_table_attach(GTK_TABLE(t), l1, 0, 1, 0, 1, GTK_FILL, 0, 0, 0);
+    gtk_table_attach(GTK_TABLE(t), hb, 1, 2, 0, 1, GTK_FILL, 0, 0, 0);
+    gtk_table_attach(GTK_TABLE(t), l2, 0, 1, 1, 2, GTK_FILL, 0, 0, 0);
+    gtk_table_attach(GTK_TABLE(t), obs, 1, 2, 1, 2, GTK_FILL | GTK_EXPAND, 0, 0, 0);
+    gtk_box_pack_start(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(dlg))), t, FALSE, FALSE, 0);
+    gtk_widget_show_all(dlg);
+    if (gtk_dialog_run(GTK_DIALOG(dlg)) == GTK_RESPONSE_OK) {
+        A.orient = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(sth));
+        snprintf(A.observer, sizeof A.observer, "%s", gtk_entry_get_text(GTK_ENTRY(obs)));
+        orient_label();
+        save_settings();
+    }
+    gtk_widget_destroy(dlg);
+}
+
 static void act_about(GtkAction *a, gpointer d) {
     (void)a; (void)d;
     const char *authors[] = { "Sculptor Astro Soft", NULL };
@@ -1653,6 +1727,55 @@ static double density_pos(const MapRecipe *r) {
     return fmin(fmax((log(d) - DLO) / (DHI - DLO), 0), 1);
 }
 
+/* The three sliders hang together: the density says how deep the printed plate goes, and the magnitude limit of
+   the map is that depth; moving the magnitude moves the density to match (and the other way round). */
+static double atlas_mag(const MapRecipe *r) {
+    return linked_mag(&A.sky, style_by_id(r->style), r->fov, r->ra, r->dec, 1.0, 30);
+}
+static double mag_top(const MapRecipe *r) { return fmax(sky_reach(&A.sky), r->mlim); }
+static double density_for_mag(const MapRecipe *r, double m) {
+    const Style *st = style_by_id(r->style);
+    double lo = log(0.5 / st->density), hi = log(6.0 / st->density);
+    for (int i = 0; i < 40; i++) {
+        double mid = (lo + hi) / 2;
+        if (linked_mag(&A.sky, st, r->fov, r->ra, r->dec, exp(mid), 30) < m) lo = mid; else hi = mid;
+    }
+    return exp(hi);
+}
+static void mag_text(const MapRecipe *r) {
+    char t[64]; snprintf(t, sizeof t, "%.1f (atlas %.1f)", r->mlim, atlas_mag(r));
+    gtk_label_set_text(GTK_LABEL(A.mag_lab), t);
+}
+static void set_mag_range(const MapRecipe *r) {
+    A.updating++;
+    gtk_range_set_range(GTK_RANGE(A.mag_scale), 3, mag_top(r));
+    gtk_scale_clear_marks(GTK_SCALE(A.mag_scale));
+    gtk_scale_add_mark(GTK_SCALE(A.mag_scale), fmin(atlas_mag(r), mag_top(r)), GTK_POS_BOTTOM, NULL);
+    gtk_range_set_value(GTK_RANGE(A.mag_scale), r->mlim);
+    mag_text(r);
+    A.updating--;
+}
+
+static void on_mag(GtkRange *s, gpointer d) {
+    (void)d;
+    if (A.updating) return;
+    MapRecipe *r = cur_map();
+    if (!r) return;
+    if (r->locked) { is_locked(); sync_actions(); return; }
+    double m = round(gtk_range_get_value(s) * 10) / 10;
+    /* snaps to the atlas's own depth */
+    if (fabs(m - atlas_mag(r)) < 0.15) m = atlas_mag(r);
+    r->mlim = m;
+    r->density = density_for_mag(r, m);
+    if (fabs(r->density - 1) < 0.03) r->density = 1;
+    A.updating++;
+    gtk_range_set_value(GTK_RANGE(A.density_scale), density_pos(r));
+    A.updating--;
+    density_text(r); mag_text(r);
+    update_depth_bar();
+    queue_render();
+}
+
 static void on_density(GtkRange *s, gpointer d) {
     (void)d;
     if (A.updating) return;
@@ -1663,7 +1786,13 @@ static void on_density(GtkRange *s, gpointer d) {
     double v = round(exp(DLO + gtk_range_get_value(s) * (DHI - DLO)) * 10) / 10;
     if (fabs(v - st->density) < 0.15) v = st->density;
     r->density = v / st->density;
+    r->mlim = linked_mag(&A.sky, st, r->fov, r->ra, r->dec, r->density, mag_top(r));
     density_text(r);
+    A.updating++;
+    gtk_range_set_value(GTK_RANGE(A.mag_scale), r->mlim);
+    A.updating--;
+    mag_text(r);
+    update_depth_bar();
     queue_render();
 }
 
@@ -1689,7 +1818,15 @@ static void step_density(double dt) {
     double v = round(exp(DLO + t * (DHI - DLO)) * 10) / 10;
     if (fabs(v - st->density) < 0.15) v = st->density;
     r->density = v / st->density;
-    save_maps(); sync_actions(); queue_render();
+    r->mlim = linked_mag(&A.sky, st, r->fov, r->ra, r->dec, r->density, mag_top(r));
+    save_maps(); sync_actions(); fill_cards(); queue_render();
+}
+static void step_mag(double dm) {
+    MapRecipe *r = cur_map();
+    if (!r || is_locked()) return;
+    r->mlim = fmin(fmax(round((r->mlim + dm) * 10) / 10, 3), mag_top(r));
+    r->density = density_for_mag(r, r->mlim);
+    save_maps(); sync_actions(); fill_cards(); update_depth_bar(); queue_render();
 }
 
 /* ---------- the rotation dial ---------- */
@@ -1768,13 +1905,14 @@ static void sync_actions(void) {
     }
     int lk = r && r->locked;
     /* frozen: no rotation, sliders, mirror, style, version or layers; moving and zooming stay */
-    const char *frozen[] = { "RotL", "RotR", "North", "South", "Desk", "Field", "Color", "FieldTog", "StyleMenu", "LayersMenu", "Mirror", "Props" };
+    const char *frozen[] = { "RotL", "RotR", "North", "South", "Orient", "Desk", "Field", "Color", "FieldTog", "StyleMenu", "LayersMenu", "Mirror", "Props" };
     for (size_t i = 0; i < G_N_ELEMENTS(frozen); i++) {
         GtkAction *a = gtk_action_group_get_action(A.actions, frozen[i]);
         if (a && r) gtk_action_set_sensitive(a, !lk);
     }
     gtk_widget_set_sensitive(A.size_scale, r && !lk);
     gtk_widget_set_sensitive(A.density_scale, r && !lk);
+    gtk_widget_set_sensitive(A.mag_scale, r && !lk);
     gtk_widget_set_sensitive(A.dial, r && !lk);
     gtk_toggle_action_set_active(GTK_TOGGLE_ACTION(gtk_action_group_get_action(A.actions, "Lock")), lk);
     if (r) {
@@ -1791,6 +1929,7 @@ static void sync_actions(void) {
         double sf = r->size_factor > 0 ? r->size_factor : 1;
         gtk_range_set_value(GTK_RANGE(A.size_scale), sf); size_text(sf);
         gtk_range_set_value(GTK_RANGE(A.density_scale), density_pos(r)); density_text(r);
+        set_mag_range(r);
         char t[16]; snprintf(t, sizeof t, "%.0f°", r->rot); gtk_label_set_text(GTK_LABEL(A.dial_lab), t);
         if (lk) gtk_action_set_sensitive(gtk_action_group_get_action(A.actions, "Color"), FALSE);
     }
@@ -1822,10 +1961,12 @@ static const GtkActionEntry ENTRIES[] = {
     { "ZoomIn", GTK_STOCK_ZOOM_IN, "_Acercar", "<control>plus", "Acercar (+)", G_CALLBACK(act_zoom_in) },
     { "ZoomOut", GTK_STOCK_ZOOM_OUT, "A_lejar", "<control>minus", "Alejar (−)", G_CALLBACK(act_zoom_out) },
     { "Fit", GTK_STOCK_ZOOM_FIT, "_Hoja completa", "<control>0", "Ver la hoja entera (H)", G_CALLBACK(act_fit) },
-    { "RotL", "ura-rot-l", "Rotar a la _izquierda", "<control>bracketleft", "Rotar 15°", G_CALLBACK(act_rot_l) },
-    { "RotR", "ura-rot-r", "Rotar a la _derecha", "<control>bracketright", "Rotar 15°", G_CALLBACK(act_rot_r) },
+    { "RotL", "ura-rot-l", "Rotar en sentido _antihorario", "<control>bracketleft", "Rotar 15° en sentido antihorario ([)", G_CALLBACK(act_rot_l) },
+    { "RotR", "ura-rot-r", "Rotar en sentido _horario", "<control>bracketright", "Rotar 15° en sentido horario (])", G_CALLBACK(act_rot_r) },
     { "North", GTK_STOCK_GOTO_TOP, "_Norte arriba", NULL, "Norte arriba", G_CALLBACK(act_north) },
     { "South", GTK_STOCK_GOTO_BOTTOM, "_Sur arriba", NULL, "Sur arriba", G_CALLBACK(act_south) },
+    { "Orient", "ura-orient", "_Orientar (norte o sur arriba)", "Home", "Norte o sur arriba, según Preferencias (Inicio)", G_CALLBACK(act_orient) },
+    { "Prefs", GTK_STOCK_PREFERENCES, "Pre_ferencias…", NULL, "Orientación, observador", G_CALLBACK(act_prefs) },
     { "CatMenu", NULL, "_Catálogos", NULL, NULL, NULL },
     { "Packs", GTK_STOCK_HARDDISK, "_Repositorio de estrellas…", "<control>R", "Bajar o borrar paquetes de estrellas débiles (Gaia DR3)", G_CALLBACK(act_packs) },
     { "HelpMenu", NULL, "Ay_uda", NULL, NULL, NULL },
@@ -1871,15 +2012,16 @@ static const char *UI =
     "    <menuitem action='Grid'/><menuitem action='Edge'/><menuitem action='Ecliptic'/><menuitem action='GalEq'/></menu>"
     "   <menuitem action='Mirror'/><menuitem action='Lock'/><menuitem action='Full'/><separator/>"
     "   <menuitem action='ZoomIn'/><menuitem action='ZoomOut'/><menuitem action='Fit'/><separator/>"
-    "   <menuitem action='RotL'/><menuitem action='RotR'/><menuitem action='North'/><menuitem action='South'/><separator/>"
-    "   <menu action='ThemeMenu'><menuitem action='ThemeSystem'/><menuitem action='ThemeClassic'/></menu></menu>"
+    "   <menuitem action='RotL'/><menuitem action='RotR'/><menuitem action='Orient'/><menuitem action='North'/><menuitem action='South'/><separator/>"
+    "   <menu action='ThemeMenu'><menuitem action='ThemeSystem'/><menuitem action='ThemeClassic'/></menu><separator/>"
+    "   <menuitem action='Prefs'/></menu>"
     "  <menu action='CatMenu'><menuitem action='Packs'/></menu>"
     "  <menu action='HelpMenu'><menuitem action='Keys'/><menuitem action='About'/></menu>"
     " </menubar>"
     " <toolbar name='Tools'>"
     "  <toolitem action='New'/><toolitem action='NewSub'/><toolitem action='ExportPdf'/><separator/>"
     "  <toolitem action='ZoomIn'/><toolitem action='ZoomOut'/><toolitem action='Fit'/><separator/>"
-    "  <placeholder name='Dial'/>"
+    "  <toolitem action='RotL'/><toolitem action='RotR'/><toolitem action='Orient'/><separator/>"
     "  <toolitem action='Mirror'/><toolitem action='FieldTog'/><toolitem action='Lock'/><toolitem action='Night'/><toolitem action='Full'/>"
     " </toolbar>"
     " <popup name='CardMenu'><menuitem action='Props'/><menuitem action='Rename'/><menuitem action='NewSub'/><separator/>"
@@ -1942,9 +2084,20 @@ static void icon_lock(cairo_t *cr) {
     cairo_rectangle(cr, 11.3, 15.5, 1.4, 3.5); cairo_fill(cr);
 }
 
+/* A compass needle: red half up. */
+static void icon_orient(cairo_t *cr) {
+    cairo_set_source_rgb(cr, 0.3, 0.3, 0.35);
+    cairo_set_line_width(cr, 1.2);
+    cairo_arc(cr, 12, 12, 9.5, 0, 2 * M_PI); cairo_stroke(cr);
+    cairo_set_source_rgb(cr, 0.8, 0.12, 0.1);
+    cairo_move_to(cr, 12, 3.5); cairo_line_to(cr, 15, 12); cairo_line_to(cr, 9, 12); cairo_close_path(cr); cairo_fill(cr);
+    cairo_set_source_rgb(cr, 0.35, 0.35, 0.4);
+    cairo_move_to(cr, 12, 20.5); cairo_line_to(cr, 15, 12); cairo_line_to(cr, 9, 12); cairo_close_path(cr); cairo_fill(cr);
+}
+
 static void register_icons(void) {
     GtkIconFactory *f = gtk_icon_factory_new();
-    struct { const char *id; void (*draw)(cairo_t *); } I[] = { { "ura-mirror", icon_mirror }, { "ura-field", icon_field }, { "ura-night", icon_night }, { "ura-lock", icon_lock }, { "ura-rot-l", icon_rot_l }, { "ura-rot-r", icon_rot_r } };
+    struct { const char *id; void (*draw)(cairo_t *); } I[] = { { "ura-mirror", icon_mirror }, { "ura-field", icon_field }, { "ura-night", icon_night }, { "ura-lock", icon_lock }, { "ura-rot-l", icon_rot_l }, { "ura-rot-r", icon_rot_r }, { "ura-orient", icon_orient } };
     for (size_t i = 0; i < G_N_ELEMENTS(I); i++) {
         GtkIconSet *set = gtk_icon_set_new();
         int sizes[] = { 16, 24 };
@@ -2018,8 +2171,8 @@ static void build_window(void) {
     }
     gtk_action_group_add_radio_actions(A.actions, styles, A.nstyles, 0, G_CALLBACK(on_style_radio), NULL);
     struct { const char *a, *s; } shorts[] = {
-        { "New", "Nuevo" }, { "NewSub", "Submapa" }, { "ExportPdf", "PDF" }, { "Fit", "Hoja" }, { "RotL", "Rotar" },
-        { "RotR", "Rotar" }, { "North", "Norte" }, { "Mirror", "Espejo" }, { "Night", "Noche" }, { "Full", "Pantalla" }, { "Lock", "Candado" },
+        { "New", "Nuevo" }, { "NewSub", "Submapa" }, { "ExportPdf", "PDF" }, { "Fit", "Hoja" }, { "RotL", "Antihor." },
+        { "RotR", "Horario" }, { "North", "Norte" }, { "Mirror", "Espejo" }, { "Night", "Noche" }, { "Full", "Pantalla" }, { "Lock", "Candado" },
     };
     for (size_t i = 0; i < G_N_ELEMENTS(shorts); i++) gtk_action_set_short_label(gtk_action_group_get_action(A.actions, shorts[i].a), shorts[i].s);
 
@@ -2061,44 +2214,46 @@ static void build_window(void) {
         GtkToolItem *ti = gtk_tool_item_new();
         gtk_container_set_border_width(GTK_CONTAINER(ti), 2);
         gtk_container_add(GTK_CONTAINER(ti), box);
-        int at = gtk_toolbar_get_item_index(GTK_TOOLBAR(tb), GTK_TOOL_ITEM(gtk_ui_manager_get_widget(A.ui, "/Tools/Mirror")));
+        /* between the anticlockwise and clockwise buttons */
+        int at = gtk_toolbar_get_item_index(GTK_TOOLBAR(tb), GTK_TOOL_ITEM(gtk_ui_manager_get_widget(A.ui, "/Tools/RotR")));
         gtk_toolbar_insert(GTK_TOOLBAR(tb), ti, at);
-        gtk_toolbar_insert(GTK_TOOLBAR(tb), gtk_separator_tool_item_new(), at + 1);
     }
-    /* star size and density sliders, as on Android */
+    gtk_box_pack_start(GTK_BOX(vbox), tb, FALSE, FALSE, 0);
+
+    /* star size, density and magnitude: a thin row of sliders under the toolbar */
     {
-        gtk_toolbar_insert(GTK_TOOLBAR(tb), gtk_separator_tool_item_new(), -1);
-        GtkWidget *ctl = gtk_table_new(2, 3, FALSE);
-        gtk_table_set_col_spacings(GTK_TABLE(ctl), 4);
-        gtk_container_set_border_width(GTK_CONTAINER(ctl), 2);
+        A.sliders = gtk_hbox_new(FALSE, 6);
+        gtk_container_set_border_width(GTK_CONTAINER(A.sliders), 2);
         A.size_scale = gtk_hscale_new_with_range(0.6, 1.8, 0.05);
         A.density_scale = gtk_hscale_new_with_range(0, 1, 0.01);
-        GtkWidget *sc[2] = { A.size_scale, A.density_scale };
-        const char *lab[2] = { "Tamaño:", "Densidad:" };
-        const char *tip[2] = { "Tamaño de todas las estrellas a la vez: cielo urbano o rural, gusto del observador (t / T)",
-                               "Estrellas por cm²: cuántas estrellas débiles se ven a esta escala; se engancha en la del atlas (e / E)" };
-        A.size_lab = gtk_label_new("×1.00"); A.density_lab = gtk_label_new("");
-        GtkWidget *vl[2] = { A.size_lab, A.density_lab };
-        for (int i = 0; i < 2; i++) {
+        A.mag_scale = gtk_hscale_new_with_range(3, 16, 0.1);
+        GtkWidget *sc[3] = { A.size_scale, A.density_scale, A.mag_scale };
+        const char *lab[3] = { "Tamaño", "Densidad", "Magnitud límite" };
+        const char *tip[3] = { "Tamaño de todas las estrellas a la vez: cielo urbano o rural, gusto del observador (t / T)",
+                               "Estrellas por cm² en la lámina; la magnitud límite la sigue. Se engancha en la del atlas (e / E)",
+                               "Magnitud límite del mapa; la densidad la sigue. La marca es la del atlas para este campo (g / G)" };
+        A.size_lab = gtk_label_new("×1.00"); A.density_lab = gtk_label_new(""); A.mag_lab = gtk_label_new("");
+        GtkWidget *vl[3] = { A.size_lab, A.density_lab, A.mag_lab };
+        int vw[3] = { 44, 110, 120 };
+        for (int i = 0; i < 3; i++) {
+            if (i) gtk_box_pack_start(GTK_BOX(A.sliders), gtk_vseparator_new(), FALSE, FALSE, 4);
+            GtkWidget *l = gtk_label_new(lab[i]);
             gtk_scale_set_draw_value(GTK_SCALE(sc[i]), FALSE);
-            gtk_widget_set_size_request(sc[i], 120, -1);
+            gtk_widget_set_size_request(sc[i], 150, -1);
             gtk_widget_set_tooltip_text(sc[i], tip[i]);
             gtk_widget_set_can_focus(sc[i], FALSE);
             g_signal_connect(sc[i], "button-release-event", G_CALLBACK(on_slider_release), NULL);
-            GtkWidget *l = gtk_label_new(lab[i]); gtk_misc_set_alignment(GTK_MISC(l), 1, 0.5);
             gtk_misc_set_alignment(GTK_MISC(vl[i]), 0, 0.5);
-            gtk_widget_set_size_request(vl[i], 110, -1);
-            gtk_table_attach(GTK_TABLE(ctl), l, 0, 1, i, i + 1, GTK_FILL, 0, 0, 0);
-            gtk_table_attach(GTK_TABLE(ctl), sc[i], 1, 2, i, i + 1, GTK_FILL, 0, 0, 0);
-            gtk_table_attach(GTK_TABLE(ctl), vl[i], 2, 3, i, i + 1, GTK_FILL, 0, 0, 0);
+            gtk_widget_set_size_request(vl[i], vw[i], -1);
+            gtk_box_pack_start(GTK_BOX(A.sliders), l, FALSE, FALSE, 0);
+            gtk_box_pack_start(GTK_BOX(A.sliders), sc[i], FALSE, FALSE, 0);
+            gtk_box_pack_start(GTK_BOX(A.sliders), vl[i], FALSE, FALSE, 0);
         }
         g_signal_connect(A.size_scale, "value-changed", G_CALLBACK(on_size), NULL);
         g_signal_connect(A.density_scale, "value-changed", G_CALLBACK(on_density), NULL);
-        GtkToolItem *ti = gtk_tool_item_new();
-        gtk_container_add(GTK_CONTAINER(ti), ctl);
-        gtk_toolbar_insert(GTK_TOOLBAR(tb), ti, -1);
+        g_signal_connect(A.mag_scale, "value-changed", G_CALLBACK(on_mag), NULL);
+        gtk_box_pack_start(GTK_BOX(vbox), A.sliders, FALSE, FALSE, 0);
     }
-    gtk_box_pack_start(GTK_BOX(vbox), tb, FALSE, FALSE, 0);
 
     /* three panes: cards | chart and its objects | object information */
     GtkWidget *outer = gtk_hpaned_new();
@@ -2133,7 +2288,7 @@ static void build_window(void) {
     g_signal_connect(A.entry, "activate", G_CALLBACK(on_entry), NULL);
     gtk_entry_set_width_chars(GTK_ENTRY(A.entry), 8);
     A.group_combo = gtk_combo_box_new_text();
-    const char *groups[] = { "Fecha", "Estilo", "Versión (Desk, Field, Color)", "Magnitud límite", "Campo", "Constelación" };
+    const char *groups[] = { "Fecha", "Estilo", "Versión", "Magnitud", "Campo", "Constelación" };
     for (int i = 0; i < 6; i++) gtk_combo_box_append_text(GTK_COMBO_BOX(A.group_combo), groups[i]);
     gtk_combo_box_set_active(GTK_COMBO_BOX(A.group_combo), A.group);
     g_signal_connect(A.group_combo, "changed", G_CALLBACK(on_group), NULL);
@@ -2147,7 +2302,7 @@ static void build_window(void) {
     gtk_box_pack_start(GTK_BOX(left), scrolled(A.cards_view), TRUE, TRUE, 0);
     A.cards_frame = framed(" Mapas ", left);
     gtk_widget_set_size_request(A.cards_frame, 236, -1);
-    gtk_paned_pack1(GTK_PANED(outer), A.cards_frame, FALSE, TRUE);
+    gtk_paned_pack1(GTK_PANED(outer), A.cards_frame, FALSE, FALSE);
 
     GtkWidget *inner = gtk_hpaned_new();
     gtk_paned_pack2(GTK_PANED(outer), inner, TRUE, TRUE);
@@ -2427,6 +2582,7 @@ int main(int argc, char **argv) {
     if (A.theme) apply_theme();
     register_icons();
     build_window();
+    orient_label();
     if (!maps_get(&A.maps, A.cur)) A.cur = 0;
     if (!A.cur && A.maps.n) {
         long long best = 0;
