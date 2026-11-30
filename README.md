@@ -1,4 +1,4 @@
-# Uranographia Desktop
+# Uranographia
 
 **Uranographia** (*Epoch Atlas · Classic star charts*) para el escritorio Unix: mapas estelares en la tradición de
 los atlas impresos, parte de [Sculptor Astro Soft](https://github.com/sculptor-astro-soft). Es la versión de escritorio

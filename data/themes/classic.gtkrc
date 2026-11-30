@@ -1,4 +1,4 @@
-# Uranographia Desktop: classic Unix look (Motif / NeXTSTEP / Window Maker).
+# Uranographia: classic Unix look (Motif / NeXTSTEP / Window Maker).
 # Flat grey, raised bevels, no gradients, small type.
 
 style "ura-classic" {

@@ -1,4 +1,4 @@
-# Uranographia Desktop: night vision. Dark red on black for every window and dialog.
+# Uranographia: night vision. Dark red on black for every window and dialog.
 
 style "ura-night" {
   bg[NORMAL]      = "#120000"
