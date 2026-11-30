@@ -23,6 +23,13 @@ void draw_sheet(cairo_t *cr, double w, double h, const MapRecipe *r, const Proj 
 /* Corners of the sheet on the screen (4 points, x y pairs). */
 void sheet_corners(const MapRecipe *r, const Proj *p, double *xy);
 
+/*
+ * Picture of a style and version for the map cards, as on Android: a made-up patch of sky with one of each kind of
+ * thing (Milky Way, stars of every size, clusters, a galaxy, a nebula, a planetary, a boundary), drawn by the real
+ * renderer, with the style's abbreviation on top and the version below. px × px pixels.
+ */
+cairo_surface_t *style_thumbnail(const Style *st, int version, int night, int px);
+
 /* Little picture of a map for its card, w pixels wide. */
 cairo_surface_t *map_thumbnail(const MapRecipe *r, const Sky *sky, const Style *st, int version, int w);
 

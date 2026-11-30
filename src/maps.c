@@ -81,6 +81,8 @@ static void from_json(MapRecipe *r, const JVal *o) {
     cpy(r->observer, json_str(json_get(o, "observer"), ""), sizeof r->observer);
     r->density = json_num(json_get(o, "density"), 1);
     r->bright_soft = json_num(json_get(o, "brightSoft"), 0.25);
+    r->rot = json_num(json_get(o, "rot"), 0);
+    r->locked = json_bool(json_get(o, "locked"), 0);
     cpy(r->palette, json_str(json_get(o, "palette"), ""), sizeof r->palette);
 }
 
@@ -109,7 +111,8 @@ static void to_json(FILE *f, const MapRecipe *r, const char *ind) {
     fprintf(f, ", \"mirror\": %s, \"sizeFactor\": %.3f, \"overlap\": %.3f, \"parentId\": %lld, \"gridDec\": %.4f, \"edgeLabels\": %s, \"observer\": ",
             r->mirror ? "true" : "false", r->size_factor, r->overlap, r->parent_id, r->grid_dec, r->edge_labels ? "true" : "false");
     jstr(f, r->observer);
-    fprintf(f, ", \"density\": %.3f, \"brightSoft\": %.2f", r->density, r->bright_soft);
+    fprintf(f, ", \"density\": %.3f, \"brightSoft\": %.2f, \"rot\": %.2f, \"locked\": %s", r->density, r->bright_soft,
+            r->rot, r->locked ? "true" : "false");
     if (r->palette[0]) { fprintf(f, ", \"palette\": "); jstr(f, r->palette); }
     fprintf(f, "}");
 }

@@ -248,3 +248,111 @@ cairo_surface_t *map_thumbnail(const MapRecipe *r, const Sky *sky, const Style *
     cairo_destroy(cr);
     return s;
 }
+
+/* ---------- the sample patch of the cards ---------- */
+
+static Feature *sample_band(Feature *f, double w, double tilt) {
+    double pts[5][2] = { { -20, -w }, { 20, -w }, { 20, w }, { -20, w }, { -20, -w } };
+    double c = cos(tilt * D2R), s = sin(tilt * D2R);
+    f->parts.nrings = 1;
+    f->parts.rings = calloc(1, sizeof(Ring));
+    f->parts.rings[0].n = 5;
+    f->parts.rings[0].xy = malloc(sizeof(double) * 10);
+    for (int k = 0; k < 5; k++) {
+        f->parts.rings[0].xy[2 * k] = 180 + pts[k][0] * c - pts[k][1] * s;
+        f->parts.rings[0].xy[2 * k + 1] = pts[k][0] * s + pts[k][1] * c;
+    }
+    return f;
+}
+
+static RingSet *ringset(const double *xy, int n) {
+    RingSet *rs = calloc(1, sizeof(RingSet));
+    rs->nrings = 1; rs->rings = calloc(1, sizeof(Ring));
+    rs->rings[0].n = n; rs->rings[0].xy = malloc(sizeof(double) * 2 * (size_t)n);
+    memcpy(rs->rings[0].xy, xy, sizeof(double) * 2 * (size_t)n);
+    return rs;
+}
+
+static int cmp_mag(const void *a, const void *b) {
+    double x = ((const Star *)a)->mag, y = ((const Star *)b)->mag;
+    return x < y ? -1 : x > y;
+}
+
+static const Sky *sample_sky(void) {
+    static Sky s; static int done;
+    if (done) return &s;
+    done = 1;
+    memset(&s, 0, sizeof s);
+    /* the same pseudo-random patch as the Android app */
+    unsigned long long seed = 7;
+    s.stars = calloc(145, sizeof(Star));
+    double bright[5][3] = { { 178.2, 3.1, 1.2 }, { 182.8, -1.4, 2.4 }, { 176.9, -3.6, 3.3 }, { 181.2, 3.9, 4.0 }, { 183.9, 2.6, 4.6 } };
+    for (int i = 0; i < 5; i++) { s.stars[i].ra = bright[i][0]; s.stars[i].dec = bright[i][1]; s.stars[i].mag = bright[i][2]; }
+    for (int i = 5; i < 145; i++) {
+        double r[3];
+        for (int k = 0; k < 3; k++) {
+            seed = seed * 6364136223846793005ULL + 1442695040888963407ULL;
+            r[k] = (double)((seed >> 11) & 0xFFFFF) / 0xFFFFF;
+        }
+        s.stars[i].ra = 174.0 + 12 * r[0]; s.stars[i].dec = -6.0 + 12 * r[1]; s.stars[i].mag = 5.0 + 2.0 * r[2];
+    }
+    s.nstars = 145;
+    qsort(s.stars, 145, sizeof(Star), cmp_mag);
+    s.dso = calloc(5, sizeof(Dso)); s.ndso = 5;
+    struct { const char *type; double ra, dec, mag, maj, min, pa; } d[5] = {
+        { "OCl", 177.6, 1.4, 6.0, 45, NAN, NAN }, { "GCl", 182.6, 1.9, 6.5, 18, NAN, NAN },
+        { "G", 183.0, -3.6, 9.0, 30, 12, 35 }, { "Neb", 179.3, -2.2, NAN, 50, NAN, NAN }, { "PN", 176.5, -1.0, 9.0, 1, NAN, NAN },
+    };
+    for (int i = 0; i < 5; i++) {
+        snprintf(s.dso[i].id, sizeof s.dso[i].id, "S%d", i + 1);
+        snprintf(s.dso[i].cat, sizeof s.dso[i].cat, "NGC");
+        snprintf(s.dso[i].num, sizeof s.dso[i].num, "%d", i + 1);
+        snprintf(s.dso[i].type, sizeof s.dso[i].type, "%s", d[i].type);
+        s.dso[i].ra = d[i].ra; s.dso[i].dec = d[i].dec; s.dso[i].mag = d[i].mag;
+        s.dso[i].maj = d[i].maj; s.dso[i].min = d[i].min; s.dso[i].pa = d[i].pa;
+    }
+    double o1[] = { 178.6, -2.9, 179.9, -3.1, 180.3, -2.0, 179.7, -1.2, 178.8, -1.5, 178.4, -2.2 };
+    double o2[] = { 179.0, -2.5, 179.6, -2.6, 179.8, -2.0, 179.3, -1.7, 179.0, -2.0 };
+    s.dso[3].outline[1] = ringset(o1, 6);
+    s.dso[3].outline[2] = ringset(o2, 5);
+    s.bounds = calloc(1, sizeof(Feature)); s.nbounds = 1;
+    double b[] = { 185.3, -10.0, 185.3, 10.0, 186.0, 10.0, 186.0, -10.0, 185.3, -10.0 };
+    s.bounds[0].parts = *ringset(b, 5);
+    s.mw = calloc(5, sizeof(Feature)); s.nmw = 5;
+    double w[5] = { 3.2, 2.2, 1.4, 0.8, 0.4 };
+    for (int i = 0; i < 5; i++) sample_band(&s.mw[i], w[i], 28);
+    return &s;
+}
+
+static void tag(cairo_t *cr, const char *text, double x, double y, int bottom, double px) {
+    PangoLayout *ly = pango_cairo_create_layout(cr);
+    PangoFontDescription *fd = pango_font_description_from_string("Sans Bold");
+    pango_font_description_set_absolute_size(fd, px * 0.15 * PANGO_SCALE);
+    pango_layout_set_font_description(ly, fd);
+    pango_layout_set_text(ly, text, -1);
+    int tw, th; pango_layout_get_pixel_size(ly, &tw, &th);
+    double pad = px * 0.03;
+    double bx = x, by = bottom ? y - th - 2 * pad : y;
+    cairo_set_source_rgba(cr, 0, 0, 0, 0.62);
+    cairo_rectangle(cr, bx, by, tw + 2 * pad, th + 2 * pad);
+    cairo_fill(cr);
+    cairo_set_source_rgb(cr, 1, 1, 1);
+    cairo_move_to(cr, bx + pad, by + pad);
+    pango_cairo_show_layout(cr, ly);
+    pango_font_description_free(fd); g_object_unref(ly);
+}
+
+cairo_surface_t *style_thumbnail(const Style *st, int version, int night, int px) {
+    cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, px, px);
+    cairo_t *cr = cairo_create(s);
+    Palette nb; const Palette *pal = sheet_palette(st, version, night, &nb);
+    Proj p; proj_init(&p, 180.0, 0.0, (px / 2.0) / (2 * tan(12.0 * D2R / 4)), px / 2.0, px / 2.0, 0, 0, 0);
+    ChartOpts o; chart_opts_default(&o);
+    o.milkyway = 1; o.labels = 0; o.size_factor = 1.2; o.grid = 0; o.edge_labels = 0;
+    render_chart(cr, px, px, &p, sample_sky(), st, pal, &o, px / 55.0, 7.0, NULL);
+    static const char *VER[] = { "Desk", "Field", "Color" };
+    tag(cr, st->sigla, 0, 0, 0, px);
+    tag(cr, night ? "Noche" : VER[version], 0, px, 1, px);
+    cairo_destroy(cr);
+    return s;
+}

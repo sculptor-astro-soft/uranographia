@@ -20,6 +20,8 @@ typedef struct {
     double ra, dec, fov, mlim, overlap, grid_dec, density, size_factor;
     double bright_soft;          /* 0 = star sizes of the atlas legend; 0.25 = bright stars a little smaller */
     double ratio;                /* not saved: height / width forced by the page (0 = the aspect's own) */
+    double rot;                  /* desktop: rotation of the view, degrees */
+    int locked;                  /* desktop: settings frozen (rotation, sliders, mirror, style, layers) */
     Aspect aspect;
     int field, figures, milky_way, boundaries, ecliptic, gal_eq, grid, mirror, edge_labels;
 } MapRecipe;
