@@ -19,6 +19,7 @@
 #include "render.h"
 #include "search.h"
 #include "sheet.h"
+#include "splash.h"
 #include "starlib.h"
 
 #define APP_NAME "Uranographia Desktop"
@@ -44,6 +45,7 @@ typedef struct {
     GtkWidget *win, *area, *status, *entry, *cards_view, *objects_view, *info_view, *toolbar, *menubar;
     GtkWidget *size_scale, *size_lab, *density_scale, *density_lab, *mag_scale, *mag_lab, *dial, *dial_lab, *group_combo;
     int orient;                 /* the orientation button: 0 north up, 1 south up */
+    int no_splash;              /* do not show the presentation window */
     GtkWidget *sliders;
     GtkWidget *cards_frame, *info_frame, *objects_frame;
     int full;                   /* full screen: only the chart, with floating controls */
@@ -156,6 +158,7 @@ static void load_settings(void) {
         GError *e = NULL;
         int v = g_key_file_get_integer(k, "app", "theme", &e); if (!e) A.theme = v; else g_clear_error(&e);
         v = g_key_file_get_integer(k, "app", "orient", &e); if (!e) A.orient = v != 0; else g_clear_error(&e);
+        v = g_key_file_get_integer(k, "app", "splash", &e); if (!e) A.no_splash = v == 0; else g_clear_error(&e);
         v = g_key_file_get_integer(k, "app", "group", &e); if (!e && v >= 0 && v < 6) A.group = v; else g_clear_error(&e);
         v = g_key_file_get_integer(k, "app", "page", &e); if (!e && v >= 0 && v < NPAGE_SIZES) A.page = v; else g_clear_error(&e);
         char *s = g_key_file_get_string(k, "app", "last_map", NULL);
@@ -173,6 +176,7 @@ static void save_settings(void) {
     g_key_file_set_integer(k, "app", "page", A.page);
     g_key_file_set_integer(k, "app", "group", A.group);
     g_key_file_set_integer(k, "app", "orient", A.orient);
+    g_key_file_set_integer(k, "app", "splash", !A.no_splash);
     char id[32]; snprintf(id, sizeof id, "%lld", A.cur);
     g_key_file_set_string(k, "app", "last_map", id);
     g_key_file_set_string(k, "app", "observer", A.observer);
@@ -1527,6 +1531,9 @@ static void act_prefs(GtkAction *a, gpointer d) {
     GtkWidget *t = gtk_table_new(3, 2, FALSE);
     gtk_container_set_border_width(GTK_CONTAINER(t), 10);
     gtk_table_set_row_spacings(GTK_TABLE(t), 6); gtk_table_set_col_spacings(GTK_TABLE(t), 8);
+    GtkWidget *spl = gtk_check_button_new_with_mnemonic("Mostrar la _presentación al iniciar");
+    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(spl), !A.no_splash);
+    gtk_table_attach(GTK_TABLE(t), spl, 1, 2, 2, 3, GTK_FILL, 0, 0, 0);
     GtkWidget *n = gtk_radio_button_new_with_mnemonic(NULL, "_Norte arriba");
     GtkWidget *sth = gtk_radio_button_new_with_mnemonic_from_widget(GTK_RADIO_BUTTON(n), "_Sur arriba (hemisferio sur)");
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(A.orient ? sth : n), TRUE);
@@ -1545,6 +1552,7 @@ static void act_prefs(GtkAction *a, gpointer d) {
     gtk_widget_show_all(dlg);
     if (gtk_dialog_run(GTK_DIALOG(dlg)) == GTK_RESPONSE_OK) {
         A.orient = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(sth));
+        A.no_splash = !gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(spl));
         snprintf(A.observer, sizeof A.observer, "%s", gtk_entry_get_text(GTK_ENTRY(obs)));
         orient_label();
         save_settings();
@@ -2220,10 +2228,10 @@ static void build_window(void) {
     }
     gtk_box_pack_start(GTK_BOX(vbox), tb, FALSE, FALSE, 0);
 
-    /* star size, density and magnitude: a thin row of sliders under the toolbar */
+    /* star size, density and magnitude: at the top of the right pane, so they take no height from the chart */
     {
-        A.sliders = gtk_hbox_new(FALSE, 6);
-        gtk_container_set_border_width(GTK_CONTAINER(A.sliders), 2);
+        GtkWidget *box = gtk_vbox_new(FALSE, 0);
+        gtk_container_set_border_width(GTK_CONTAINER(box), 4);
         A.size_scale = gtk_hscale_new_with_range(0.6, 1.8, 0.05);
         A.density_scale = gtk_hscale_new_with_range(0, 1, 0.01);
         A.mag_scale = gtk_hscale_new_with_range(3, 16, 0.1);
@@ -2234,25 +2242,25 @@ static void build_window(void) {
                                "Magnitud límite del mapa; la densidad la sigue. La marca es la del atlas para este campo (g / G)" };
         A.size_lab = gtk_label_new("×1.00"); A.density_lab = gtk_label_new(""); A.mag_lab = gtk_label_new("");
         GtkWidget *vl[3] = { A.size_lab, A.density_lab, A.mag_lab };
-        int vw[3] = { 44, 110, 120 };
         for (int i = 0; i < 3; i++) {
-            if (i) gtk_box_pack_start(GTK_BOX(A.sliders), gtk_vseparator_new(), FALSE, FALSE, 4);
             GtkWidget *l = gtk_label_new(lab[i]);
+            gtk_misc_set_alignment(GTK_MISC(l), 0, 0.5);
             gtk_scale_set_draw_value(GTK_SCALE(sc[i]), FALSE);
-            gtk_widget_set_size_request(sc[i], 150, -1);
             gtk_widget_set_tooltip_text(sc[i], tip[i]);
             gtk_widget_set_can_focus(sc[i], FALSE);
             g_signal_connect(sc[i], "button-release-event", G_CALLBACK(on_slider_release), NULL);
-            gtk_misc_set_alignment(GTK_MISC(vl[i]), 0, 0.5);
-            gtk_widget_set_size_request(vl[i], vw[i], -1);
-            gtk_box_pack_start(GTK_BOX(A.sliders), l, FALSE, FALSE, 0);
-            gtk_box_pack_start(GTK_BOX(A.sliders), sc[i], FALSE, FALSE, 0);
-            gtk_box_pack_start(GTK_BOX(A.sliders), vl[i], FALSE, FALSE, 0);
+            gtk_misc_set_alignment(GTK_MISC(vl[i]), 1, 0.5);
+            gtk_label_set_ellipsize(GTK_LABEL(vl[i]), PANGO_ELLIPSIZE_END);
+            GtkWidget *row = gtk_hbox_new(FALSE, 6);   /* name on the left, value on the right, the bar below */
+            gtk_box_pack_start(GTK_BOX(row), l, FALSE, FALSE, 0);
+            gtk_box_pack_start(GTK_BOX(row), vl[i], TRUE, TRUE, 0);
+            gtk_box_pack_start(GTK_BOX(box), row, FALSE, FALSE, i ? 2 : 0);
+            gtk_box_pack_start(GTK_BOX(box), sc[i], FALSE, FALSE, 0);
         }
         g_signal_connect(A.size_scale, "value-changed", G_CALLBACK(on_size), NULL);
         g_signal_connect(A.density_scale, "value-changed", G_CALLBACK(on_density), NULL);
         g_signal_connect(A.mag_scale, "value-changed", G_CALLBACK(on_mag), NULL);
-        gtk_box_pack_start(GTK_BOX(vbox), A.sliders, FALSE, FALSE, 0);
+        A.sliders = framed(" Estrellas ", box);
     }
 
     /* three panes: cards | chart and its objects | object information */
@@ -2356,7 +2364,9 @@ static void build_window(void) {
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(objs), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     gtk_widget_set_tooltip_text(A.objects_view, "Doble clic: marcar el objeto en el mapa y ver su información");
     gtk_tree_view_set_enable_search(GTK_TREE_VIEW(A.objects_view), FALSE);
-    A.objects_frame = framed(" Objetos en el mapa ", objs);
+    A.objects_frame = gtk_vbox_new(FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(A.objects_frame), A.sliders, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(A.objects_frame), framed(" Objetos en el mapa ", objs), TRUE, TRUE, 0);
     gtk_widget_set_size_request(A.objects_frame, 250, -1);
 
     /* the information of the chosen object, in a few lines under the chart */
@@ -2426,7 +2436,8 @@ static void usage(void) {
            "  --png ARCHIVO      exportar a PNG; --size ANCHOxALTO (1600x1100)\n"
            "  --save             guardar el mapa generado entre las fichas\n"
            "  --import ARCHIVO   agregar las fichas de un archivo .uranographia.json (también de Android)\n"
-           "  --list-maps | --list-styles | --version\n");
+           "  --list-maps | --list-styles | --version\n"
+           "  --no-splash        abrir la ventana sin la presentación\n");
 }
 
 static int run_cli(int argc, char **argv, int *handled) {
@@ -2549,6 +2560,14 @@ static int run_cli(int argc, char **argv, int *handled) {
 int main(int argc, char **argv) {
     int have_display = gtk_init_check(&argc, &argv);
     find_datadir();
+    const char *xdg = getenv("XDG_CONFIG_HOME");
+    if (xdg && *xdg) snprintf(A.confdir, sizeof A.confdir, "%s/uranographia", xdg);
+    else snprintf(A.confdir, sizeof A.confdir, "%s/.config/uranographia", getenv("HOME") ? getenv("HOME") : ".");
+    load_settings();
+    int splash = have_display && !A.no_splash;
+    if (argc > 1) splash = 0;   /* only plain starts show it */
+    { int j = 1; for (int i = 1; i < argc; i++) if (strcmp(argv[i], "--no-splash")) argv[j++] = argv[i]; argc = j; argv[argc] = NULL; }
+    if (splash) { splash_show(A.datadir, APP_VERSION); splash_step(0.1, "Cargando las estrellas y el cielo profundo…"); }
     if (sky_load(&A.sky, A.datadir) < 0) {
         fprintf(stderr, "uranographia: no encuentro los datos del cielo en %s (definí URANOGRAPHIA_DATA)\n", A.datadir);
         if (!have_display) return 1;
@@ -2562,13 +2581,14 @@ int main(int argc, char **argv) {
         if (style_load(&A.styles[A.nstyles], p) == 0) A.nstyles++;
     }
     if (!A.nstyles) { fprintf(stderr, "uranographia: no hay estilos en %s/styles\n", A.datadir); return 1; }
+    if (splash) {
+        char m[160]; snprintf(m, sizeof m, "%d estilos de atlas · estrellas hasta magnitud %.0f", A.nstyles, sky_reach(&A.sky));
+        splash_step(0.45, m);
+    }
 
-    const char *xdg = getenv("XDG_CONFIG_HOME");
-    if (xdg && *xdg) snprintf(A.confdir, sizeof A.confdir, "%s/uranographia", xdg);
-    else snprintf(A.confdir, sizeof A.confdir, "%s/.config/uranographia", getenv("HOME") ? getenv("HOME") : ".");
     { char *d = g_path_get_dirname(A.sky.packdir); snprintf(A.maps_path, sizeof A.maps_path, "%s/maps.json", d); g_free(d); }
     maps_load(&A.maps, A.maps_path);
-    load_settings();
+    if (splash) { char m[96]; snprintf(m, sizeof m, "Leyendo los mapas guardados (%d)…", A.maps.n); splash_step(0.6, m); }
     double dpi = have_display ? gdk_screen_get_resolution(gdk_screen_get_default()) : 96;
     A.mm = (dpi > 0 ? dpi : 96) / 25.4;
 
@@ -2580,6 +2600,7 @@ int main(int argc, char **argv) {
     A.thumbs = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_object_unref);
     A.rc_default = g_strdupv(gtk_rc_get_default_files());
     if (A.theme) apply_theme();
+    if (splash) splash_step(0.75, "Armando la ventana…");
     register_icons();
     build_window();
     orient_label();
@@ -2588,8 +2609,10 @@ int main(int argc, char **argv) {
         long long best = 0;
         for (int i = 0; i < A.maps.n; i++) if (A.maps.items[i].created > best) { best = A.maps.items[i].created; A.cur = A.maps.items[i].id; }
     }
+    if (splash) splash_step(0.9, "Dibujando las miniaturas…");
     fill_cards();
     open_map(A.cur);
+    if (splash) splash_close();
     gtk_widget_show_all(A.win);
     gtk_widget_grab_focus(A.area);
     gtk_main();

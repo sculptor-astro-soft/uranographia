@@ -62,10 +62,12 @@ pero sin salir de la hoja.
   la ventana avisa y ofrece bajar lo que falta.
 - **Mapas** agrupados por fecha, estilo, versión, magnitud, campo o constelación. Las miniaturas muestran el estilo
   como en Android. Los submapas quedan plegados bajo su mapa (❐ N).
-- Deslizadores de **tamaño** y **densidad** de estrellas, **perilla** de rotación, **candado** para congelar el
+- Deslizadores de **tamaño**, **densidad** y **magnitud límite** arriba del panel derecho (la marca de la magnitud
+  es la del atlas para ese campo), **perilla** de rotación, **candado** para congelar el
   mapa (se puede mover y acercar, pero no rotar, espejar ni cambiar), **pantalla completa** con controles flotantes,
   y una tecla para cada control (F1 las muestra todas).
 - Dos aspectos de ventana: el **tema del sistema** o un **clásico Unix** (Motif / NeXT / Window Maker).
+- Una **presentación** breve al abrir, con el avance de la carga (se apaga en Preferencias o con `--no-splash`).
 - Línea de comandos para generar mapas y PDF sin abrir la ventana.
 
 ## Compilar
