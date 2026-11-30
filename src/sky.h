@@ -62,8 +62,8 @@ double sky_reach(const Sky *s);
 const char *sky_constellation_at(const Sky *s, double ra, double dec);
 const char *sky_con_name(const Sky *s, const char *id);
 const char *con_name_es(const char *id);
-/* Centre and size (degrees across) of a constellation. */
-int sky_constellation_frame(const Sky *s, const char *id, double *ra, double *dec, double *fov);
+/* Centre of a constellation and the width (degrees) of a sheet of shape `ratio` (height / width) that holds it. */
+int sky_constellation_frame(const Sky *s, const char *id, double ratio, double *ra, double *dec, double *fov);
 /* How crowded the sky is around (ra, dec) compared with the whole sky (0.25 … 5). */
 double sky_local_density(const Sky *s, double ra, double dec, double radius);
 

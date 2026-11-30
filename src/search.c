@@ -134,7 +134,7 @@ int sky_search(const Sky *s, const char *query, Target *out, int max) {
             snprintf(t->label, sizeof t->label, "%s", c->name);
             snprintf(t->detail, sizeof t->detail, "%s%s%s", es ? es : "", es ? " · " : "", c->id);
             snprintf(t->kind, sizeof t->kind, "con");
-            if (!sky_constellation_frame(s, c->id, &t->ra, &t->dec, &t->fov)) { t->ra = c->ra; t->dec = c->dec; t->fov = 40; }
+            if (!sky_constellation_frame(s, c->id, 1.0, &t->ra, &t->dec, &t->fov)) { t->ra = c->ra; t->dec = c->dec; t->fov = 40; }
             t->mag = -5;
         });
     }

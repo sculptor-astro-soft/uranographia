@@ -41,6 +41,7 @@ static void read_palette(Palette *P, const char *id, const JVal *p) {
     P->pn = orc(col(p, "pn"), P->dso_line);
     P->nneb = cols(p, "neb_fill", P->neb_fill); P->neb_line = orc(col(p, "neb_line"), P->dso_line);
     P->text = col(p, "text"); P->text2 = col(p, "text2");
+    P->frame = orc(col(p, "frame"), P->text); P->sub = orc(col(p, "sub"), P->text2);
     P->faint_boost = json_num(json_get(p, "faint_boost"), 0); P->d_min = json_num(json_get(p, "d_min"), 0.3);
 }
 
@@ -142,5 +143,5 @@ void palette_night(const Palette *in, Palette *o) {
     o->con_name = red(in->con_name); o->greek = red(in->greek); o->label = red(in->label);
     o->dso_line = red(in->dso_line); o->gal_fill = none; o->gal_line = none; o->ocl_fill = none;
     o->ocl_line = red(in->ocl_line); o->gcl_fill = none; o->pn = red(in->pn); o->nneb = 0; o->neb_line = red(in->neb_line);
-    o->text = red(in->text); o->text2 = red(in->text2);
+    o->text = red(in->text); o->text2 = red(in->text2); o->frame = red(in->frame); o->sub = red(in->sub);
 }
