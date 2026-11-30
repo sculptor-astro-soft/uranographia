@@ -49,6 +49,7 @@ double chart_star_scale(const ChartOpts *o, const Style *st, double mm_per_deg);
 double star_diam(double m, double mlim, const Style *st, const Palette *pal, double soft);
 double mag_for_density(double density, double mm_per_deg, double local);
 double mag_limit_for(double fov_deg, double max_mag);
+double grid_ra_step(const Style *st, double dec_step, double dec0);
 double auto_dec_step(const Style *st, double fov_deg);
 
 #endif

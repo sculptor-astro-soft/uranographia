@@ -320,10 +320,11 @@ int pdf_write(const char *path, const PdfJob *job, char *err, size_t errn) {
         f.ncols = 1; f.cols[0].x = m + area.w + gap; f.cols[0].y = m; f.cols[0].w = sw; f.cols[0].h = ph - 2 * m;
     }
     /* the scale that holds the whole sheet; then the sheet grows to fill the area at that scale */
-    double scale = fmin(area.w / 2 / map_outer_w(r), area.h / 2 / map_outer_h(r));
+    double margin = sheet_margin(r, st, PT);   /* the grid numbers outside the frame */
+    double scale = fmin((area.w / 2 - margin) / map_outer_w(r), (area.h / 2 - margin) / map_outer_h(r));
     MapRecipe fill = *r;
     {
-        double ow = area.w / 2 / scale, oh = area.h / 2 / scale;
+        double ow = (area.w / 2 - margin) / scale, oh = (area.h / 2 - margin) / scale;
         double hw = ow / (1 + 2 * r->overlap), hh = oh - hw * 2 * r->overlap;
         fill.fov = 4 * atan(hw / 2) / D2R;
         fill.ratio = hh / hw;

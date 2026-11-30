@@ -74,11 +74,15 @@ int style_load(Style *s, const char *path) {
     cpy(s->milkyway, json_str(json_get(mw, "mode"), "levels"), sizeof s->milkyway);
     s->mw_outline = json_bool(json_get(mw, "outline"), 0);
     s->figures = json_bool(json_get(j, "figures"), 0);
+    s->bound_dash = json_bool(json_get(json_get(j, "bounds"), "dash"), 1);
     JVal *g = json_get(j, "grid");
     s->ra_step = json_num(json_get(g, "ra_step_deg"), 15);
     s->dec_step = json_num(json_get(g, "dec_step_deg"), 10);
     s->ra_adaptive = json_bool(json_get(g, "ra_adaptive"), 0);
     s->ra_degrees = !strcmp(json_str(json_get(g, "ra_labels"), "hours"), "degrees");
+    s->edge_outside = !strcmp(json_str(json_get(g, "edge_labels"), "inside"), "outside");
+    s->label_ra = json_num(json_get(g, "label_ra_deg"), s->ra_step);
+    s->label_dec = json_num(json_get(g, "label_dec_deg"), s->dec_step);
     JVal *l = json_get(j, "lines");
     s->ecliptic = json_bool(json_get(l, "ecliptic"), 0);
     s->gal_eq = json_bool(json_get(l, "gal_eq"), 0);
@@ -86,6 +90,7 @@ int style_load(Style *s, const char *path) {
     s->con_abbrev = json_bool(json_get(c, "abbrev"), 0);
     s->con_size = json_num(json_get(c, "size"), 8);
     s->con_spacing = json_num(json_get(c, "spacing"), 0.3);
+    s->con_boundary = !strcmp(json_str(json_get(c, "placement"), "center"), "boundary");
     JVal *sl = json_get(j, "star_labels");
     cpy(s->star_fmt, json_str(json_get(sl, "format"), "bayer_or_flam"), sizeof s->star_fmt);
     s->star_size = json_num(json_get(sl, "size"), 6);

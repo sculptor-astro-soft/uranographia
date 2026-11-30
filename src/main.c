@@ -189,7 +189,9 @@ static void save_settings(void) {
 /* ---------- the chart on the table ---------- */
 
 static double fit_scale(const MapRecipe *r, int w, int h) {
-    return fmin(w * 0.47 / map_outer_w(r), h * 0.47 / map_outer_h(r));
+    const Style *st = style_by_id(r->style);
+    double m = st ? sheet_margin(r, st, A.mm) : 0;   /* room for the numbers outside the frame */
+    return fmin(fmax(w * 0.47 - m, 10) / map_outer_w(r), fmax(h * 0.47 - m, 10) / map_outer_h(r));
 }
 
 static void make_proj(const MapRecipe *r, Proj *p, int w, int h) {

@@ -21,6 +21,10 @@ typedef struct {
     double table[32][2]; int ntable;
     char milkyway[8]; int mw_outline, figures;
     double ra_step, dec_step; int ra_adaptive, ra_degrees;
+    int con_boundary;           /* constellation names along the inside of the boundary, as Tirion places them */
+    int bound_dash;             /* constellation boundaries dashed (most atlases) or thin and continuous (SA2K) */
+    int edge_outside;           /* the grid numbers on a paper margin outside the frame, as in the printed atlas */
+    double label_ra, label_dec; /* their steps, for the style's own grid (they scale with a finer grid) */
     int ecliptic, gal_eq;
     int con_abbrev; double con_size, con_spacing;
     char star_fmt[24]; double star_size, proper_mag; int proper, star_italic;
