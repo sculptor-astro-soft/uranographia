@@ -25,6 +25,7 @@
 #include "sheet.h"
 #include "skyimg.h"
 #include "splash.h"
+#include "splash_img.h"
 #include "starlib.h"
 
 #define APP_NAME "Uranographia"
@@ -3321,7 +3322,13 @@ int main(int argc, char **argv) {
     int splash = have_display && !A.no_splash;
     if (argc > 1) splash = 0;   /* only plain starts show it */
     { int j = 1; for (int i = 1; i < argc; i++) if (strcmp(argv[i], "--no-splash")) argv[j++] = argv[i]; argc = j; argv[argc] = NULL; }
-    if (splash) { splash_show(A.datadir, APP_VERSION); splash_step(0.1, "Cargando las estrellas y el cielo profundo…"); }
+    if (splash) {
+        static const SplashText st = { "Uranographia", "Old-school star charts for observing",
+            "Mapas estelares en la tradición de los grandes atlas impresos, y el cielo como lo ve una cámara, "
+            "para preparar la observación y llevarla al telescopio.", APP_VERSION };
+        splash_show(splash_png, sizeof splash_png, &st);
+        splash_step(0.1, "Cargando las estrellas y el cielo profundo…");
+    }
     if (sky_load(&A.sky, A.datadir) < 0) {
         fprintf(stderr, "uranographia: no encuentro los datos del cielo en %s (definí URANOGRAPHIA_DATA)\n", A.datadir);
         if (!have_display) return 1;
