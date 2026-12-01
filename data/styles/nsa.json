@@ -2,6 +2,8 @@
  "id": "nsa",
  "sigla": "NSA",
  "name": "Arthur P. Norton",
+ "atlas": "Norton's Star Atlas",
+ "authors": "Arthur P. Norton",
  "ref": "Norton's Star Atlas, 18.ª ed., época 2000.0 (1989)",
  "mlim": 6.5,
  "mag_step": 1.0,

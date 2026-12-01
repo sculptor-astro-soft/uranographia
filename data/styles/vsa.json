@@ -2,6 +2,8 @@
  "id": "vsa",
  "sigla": "VSA",
  "name": "Charles E. Scovil (AAVSO)",
+ "atlas": "AAVSO Variable Star Atlas",
+ "authors": "Charles E. Scovil",
  "ref": "AAVSO Variable Star Atlas",
  "note": "Magnitudes de catálogo en gris; subrayadas solo con secuencia AAVSO.",
  "mlim": 9.5,

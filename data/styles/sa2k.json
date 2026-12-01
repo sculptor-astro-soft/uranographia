@@ -2,6 +2,8 @@
  "id": "sa2k",
  "sigla": "SA2K",
  "name": "Wil Tirion",
+ "atlas": "Sky Atlas 2000.0",
+ "authors": "Wil Tirion",
  "ref": "Sky Atlas 2000.0, 2.ª ed. (1998)",
  "mlim": 8.5,
  "mag_step": 0.5,

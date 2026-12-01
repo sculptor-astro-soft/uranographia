@@ -52,6 +52,8 @@ int style_load(Style *s, const char *path) {
     cpy(s->id, json_str(json_get(j, "id"), ""), sizeof s->id);
     cpy(s->sigla, json_str(json_get(j, "sigla"), ""), sizeof s->sigla);
     cpy(s->name, json_str(json_get(j, "name"), ""), sizeof s->name);
+    cpy(s->atlas, json_str(json_get(j, "atlas"), s->sigla), sizeof s->atlas);
+    cpy(s->authors, json_str(json_get(j, "authors"), s->name), sizeof s->authors);
     cpy(s->ref, json_str(json_get(j, "ref"), ""), sizeof s->ref);
     s->mlim = json_num(json_get(j, "mlim"), 8.5);
     s->mag_step = json_num(json_get(j, "mag_step"), 0.5);
@@ -125,6 +127,11 @@ const Palette *style_palette(const Style *s, const char *id) {
     for (int i = 0; i < s->npal; i++) if (!strcmp(s->pal[i].id, id)) return &s->pal[i];
     return &s->pal[0];
 }
+void style_label(const Style *s, char *out, size_t n) {
+    if (s->authors[0]) snprintf(out, n, "Estilo %s (%s)", s->atlas, s->authors);
+    else snprintf(out, n, "Estilo %s", s->atlas);
+}
+
 const Palette *style_desk(const Style *s) {
     for (int i = 0; i < s->npal; i++) if (strcmp(s->pal[i].id, "field")) return &s->pal[i];
     return &s->pal[0];
