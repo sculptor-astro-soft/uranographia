@@ -11,6 +11,7 @@
  * limit, brightest first.
  */
 #include "vizier.h"
+#include "i18n.h"
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <math.h>
@@ -22,26 +23,26 @@
 
 static const CatDef DEFS[] = {
     /* stars */
-    { "gaia",  "Gaia DR3",            "Estrellas", "I/355/gaiadr3", "Gmag",  "Source",    NULL, 0, 1.0, 20000, CAT_STAR, 0.98, 0.78, 0.25 },
-    { "ucac4", "UCAC4",               "Estrellas", "I/322A/out",    "f.mag", "UCAC4",     NULL, 0, 3.0, 20000, CAT_STAR, 0.40, 0.80, 1.00 },
-    { "apass", "APASS DR9",           "Estrellas", "II/336/apass9", "Vmag",  NULL,        NULL, 0, 3.0, 20000, CAT_STAR, 0.55, 1.00, 0.55 },
-    { "tmass", "2MASS infrarrojo",  "Estrellas", "II/246/out",    "Jmag",  "2MASS",     NULL, 0, 1.5, 20000, CAT_STAR, 1.00, 0.45, 0.45 },
-    { "tyc2",  "Tycho-2",             "Estrellas", "I/259/tyc2",    "VTmag", NULL,        NULL, 0, 20,  20000, CAT_STAR, 0.95, 0.95, 0.55 },
-    { "usnob", "USNO-B1.0",           "Estrellas", "I/284/out",     "R1mag", "USNO-B1.0", NULL, 0, 1.0, 20000, CAT_STAR, 0.80, 0.60, 1.00 },
+    { "gaia",  "Gaia DR3",            N_("Estrellas"), "I/355/gaiadr3", "Gmag",  "Source",    NULL, 0, 1.0, 20000, CAT_STAR, 0.98, 0.78, 0.25 },
+    { "ucac4", "UCAC4",               N_("Estrellas"), "I/322A/out",    "f.mag", "UCAC4",     NULL, 0, 3.0, 20000, CAT_STAR, 0.40, 0.80, 1.00 },
+    { "apass", "APASS DR9",           N_("Estrellas"), "II/336/apass9", "Vmag",  NULL,        NULL, 0, 3.0, 20000, CAT_STAR, 0.55, 1.00, 0.55 },
+    { "tmass", N_("2MASS infrarrojo"),  N_("Estrellas"), "II/246/out",    "Jmag",  "2MASS",     NULL, 0, 1.5, 20000, CAT_STAR, 1.00, 0.45, 0.45 },
+    { "tyc2",  "Tycho-2",             N_("Estrellas"), "I/259/tyc2",    "VTmag", NULL,        NULL, 0, 20,  20000, CAT_STAR, 0.95, 0.95, 0.55 },
+    { "usnob", "USNO-B1.0",           N_("Estrellas"), "I/284/out",     "R1mag", "USNO-B1.0", NULL, 0, 1.0, 20000, CAT_STAR, 0.80, 0.60, 1.00 },
     /* doubles and variables */
-    { "wds",   "WDS dobles",        "Dobles y variables", "B/wds/wds", "mag1", "Disc",  NULL, 0, 20, 10000, CAT_DOUBLE, 0.35, 0.95, 0.95 },
-    { "vsx",   "VSX variables",     "Dobles y variables", "B/vsx/vsx", "max",  "Name",  NULL, 0, 10, 10000, CAT_VARIABLE, 1.00, 0.55, 0.90 },
+    { "wds",   N_("WDS dobles"),        N_("Dobles y variables"), "B/wds/wds", "mag1", "Disc",  NULL, 0, 20, 10000, CAT_DOUBLE, 0.35, 0.95, 0.95 },
+    { "vsx",   N_("VSX variables"),     N_("Dobles y variables"), "B/vsx/vsx", "max",  "Name",  NULL, 0, 10, 10000, CAT_VARIABLE, 1.00, 0.55, 0.90 },
     /* galaxies */
-    { "pgc",   "PGC HyperLEDA",     "Galaxias", "VII/237/pgc",     NULL, "PGC", "logD25", 1, 10, 10000, CAT_GALAXY, 1.00, 0.55, 0.40 },
-    { "ugc",   "UGC",                 "Galaxias", "VII/26D/catalog", NULL, "UGC", "MajAxis", 0, 30, 5000, CAT_GALAXY, 1.00, 0.70, 0.50 },
+    { "pgc",   "PGC HyperLEDA",     N_("Galaxias"), "VII/237/pgc",     NULL, "PGC", "logD25", 1, 10, 10000, CAT_GALAXY, 1.00, 0.55, 0.40 },
+    { "ugc",   "UGC",                 N_("Galaxias"), "VII/26D/catalog", NULL, "UGC", "MajAxis", 0, 30, 5000, CAT_GALAXY, 1.00, 0.70, 0.50 },
     /* nebulae and clusters */
-    { "sh2",   "Sharpless HII",    "Nebulosas y cúmulos", "VII/20/catalog",   NULL, "Sh2",  "Diam",  0, 60, 2000, CAT_NEBULA, 0.45, 1.00, 0.55 },
-    { "lbn",   "LBN brillantes",  "Nebulosas y cúmulos", "VII/9/catalog",    NULL, NULL,   "Diam1", 0, 60, 2000, CAT_NEBULA, 0.60, 0.95, 0.70 },
-    { "vdb",   "vdB reflexión",   "Nebulosas y cúmulos", "VII/21/catalog",   NULL, "VdB",  NULL,    0, 60, 2000, CAT_NEBULA, 0.55, 0.75, 1.00 },
-    { "ldn",   "LDN oscuras",     "Nebulosas y cúmulos", "VII/7A/ldn",       NULL, "LDN",  "Area",  2, 60, 2000, CAT_DARK, 0.65, 0.65, 0.75 },
-    { "barn",  "Barnard oscuras",           "Nebulosas y cúmulos", "VII/220A/barnard", NULL, "Barn", "Diam",  0, 60, 2000, CAT_DARK, 0.75, 0.70, 0.60 },
-    { "pn",    "Planetarias (Strasbourg-ESO)",       "Nebulosas y cúmulos", "V/84/main",        NULL, "Name", NULL,    0, 60, 2000, CAT_PN, 0.40, 1.00, 0.85 },
-    { "ocl",   "Cúmulos abiertos (Dias)",     "Nebulosas y cúmulos", "B/ocl/clusters",   NULL, "Cluster", "Diam", 0, 60, 2000, CAT_CLUSTER, 1.00, 0.90, 0.35 },
+    { "sh2",   N_("Sharpless HII"),    N_("Nebulosas y cúmulos"), "VII/20/catalog",   NULL, "Sh2",  "Diam",  0, 60, 2000, CAT_NEBULA, 0.45, 1.00, 0.55 },
+    { "lbn",   N_("LBN brillantes"),  N_("Nebulosas y cúmulos"), "VII/9/catalog",    NULL, NULL,   "Diam1", 0, 60, 2000, CAT_NEBULA, 0.60, 0.95, 0.70 },
+    { "vdb",   N_("vdB reflexión"),   N_("Nebulosas y cúmulos"), "VII/21/catalog",   NULL, "VdB",  NULL,    0, 60, 2000, CAT_NEBULA, 0.55, 0.75, 1.00 },
+    { "ldn",   N_("LDN oscuras"),     N_("Nebulosas y cúmulos"), "VII/7A/ldn",       NULL, "LDN",  "Area",  2, 60, 2000, CAT_DARK, 0.65, 0.65, 0.75 },
+    { "barn",  N_("Barnard oscuras"),           N_("Nebulosas y cúmulos"), "VII/220A/barnard", NULL, "Barn", "Diam",  0, 60, 2000, CAT_DARK, 0.75, 0.70, 0.60 },
+    { "pn",    N_("Planetarias (Strasbourg-ESO)"),       N_("Nebulosas y cúmulos"), "V/84/main",        NULL, "Name", NULL,    0, 60, 2000, CAT_PN, 0.40, 1.00, 0.85 },
+    { "ocl",   N_("Cúmulos abiertos (Dias)"),     N_("Nebulosas y cúmulos"), "B/ocl/clusters",   NULL, "Cluster", "Diam", 0, 60, 2000, CAT_CLUSTER, 1.00, 0.90, 0.35 },
 };
 #define NDEFS ((int)(sizeof DEFS / sizeof DEFS[0]))
 

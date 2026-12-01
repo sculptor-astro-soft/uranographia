@@ -1,5 +1,6 @@
 #include "starlib.h"
 #include "json.h"
+#include "i18n.h"
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -91,19 +92,19 @@ static void fill(Lib *L) {
         PackInfo *p = &L->packs[i];
         char band[48], stars[32], size[32], state[48];
         snprintf(band, sizeof band, "V %.1f – %.1f", p->lo, p->hi);
-        snprintf(stars, sizeof stars, "%.1f millones", p->stars / 1e6);
+        snprintf(stars, sizeof stars, _("%.1f millones"), p->stars / 1e6);
         snprintf(size, sizeof size, "%.0f MB", p->bytes / 1e6);
         int queued = 0;
         for (int k = 0; k < L->nqueue; k++) if (L->queue[k] == i) queued = 1;
-        snprintf(state, sizeof state, "%s", installed(L, p) ? "instalado" : (L->busy && L->current == i ? "bajando…" : (queued ? "en espera" : "—")));
+        snprintf(state, sizeof state, "%s", installed(L, p) ? "instalado" : (L->busy && L->current == i ? _("bajando…") : (queued ? _("en espera") : "—")));
         GtkTreeIter r;
         gtk_list_store_append(L->store, &r);
         gtk_list_store_set(L->store, &r, LC_BAND, band, LC_STARS, stars, LC_SIZE, size, LC_STATE, state, LC_INDEX, i, -1);
         if (i == keep) gtk_tree_selection_select_iter(sel, &r);
     }
     char msg[512];
-    snprintf(msg, sizeof msg, "Estrellas instaladas hasta magnitud %.1f.  Carpeta: %s", sky_reach(L->sky), L->sky->packdir);
-    if (!L->npacks) snprintf(msg, sizeof msg, "No pude leer la lista de paquetes (sin conexión, o falta curl/wget). Carpeta: %s", L->sky->packdir);
+    snprintf(msg, sizeof msg, _("Estrellas instaladas hasta magnitud %.1f.  Carpeta: %s"), sky_reach(L->sky), L->sky->packdir);
+    if (!L->npacks) snprintf(msg, sizeof msg, _("No pude leer la lista de paquetes (sin conexión, o falta curl/wget). Carpeta: %s"), L->sky->packdir);
     if (!L->busy) gtk_label_set_text(GTK_LABEL(L->msg), msg);
     gtk_widget_set_sensitive(L->cancel, L->busy);
 }
@@ -124,7 +125,7 @@ static gboolean sum_done(gpointer d) {
         if (L->changed) L->changed();
     } else {
         unlink(L->part);
-        char m[256]; snprintf(m, sizeof m, "%s llegó dañado (no coincide la suma SHA-256); se descartó.", p->file);
+        char m[256]; snprintf(m, sizeof m, _("%s llegó dañado (no coincide la suma SHA-256); se descartó."), p->file);
         gtk_label_set_text(GTK_LABEL(L->msg), m);
         L->nqueue = 0;
     }
@@ -158,7 +159,7 @@ static gboolean on_tick(gpointer d) {
     PackInfo *p = &L->packs[L->current];
     double f = p->bytes > 0 ? (double)got / p->bytes : 0;
     gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(L->bar), f > 1 ? 1 : f);
-    char t[160]; snprintf(t, sizeof t, "%s: %.0f de %.0f MB", p->file, got / 1e6, p->bytes / 1e6);
+    char t[160]; snprintf(t, sizeof t, _("%s: %.0f de %.0f MB"), p->file, got / 1e6, p->bytes / 1e6);
     gtk_progress_bar_set_text(GTK_PROGRESS_BAR(L->bar), t);
     return TRUE;
 }
@@ -171,7 +172,7 @@ static void on_fetch_exit(GPid pid, gint status, gpointer d) {
     if (!L->busy) return;   /* cancelled */
     if (status != 0) {
         unlink(L->part);
-        char m[256]; snprintf(m, sizeof m, "No pude bajar %s (¿sin conexión?).", L->packs[L->current].file);
+        char m[256]; snprintf(m, sizeof m, _("No pude bajar %s (¿sin conexión?)."), L->packs[L->current].file);
         gtk_label_set_text(GTK_LABEL(L->msg), m);
         L->busy = 0; L->nqueue = 0;
         gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(L->bar), 0);
@@ -179,7 +180,7 @@ static void on_fetch_exit(GPid pid, gint status, gpointer d) {
         fill(L);
         return;
     }
-    gtk_progress_bar_set_text(GTK_PROGRESS_BAR(L->bar), "Verificando la suma SHA-256…");
+    gtk_progress_bar_set_text(GTK_PROGRESS_BAR(L->bar), _("Verificando la suma SHA-256…"));
     Sum *s = g_new0(Sum, 1);
     s->L = L;
     snprintf(s->path, sizeof s->path, "%s", L->part);
@@ -205,11 +206,11 @@ static void next_download(Lib *L) {
     snprintf(L->part, sizeof L->part, "%s/%s.part", L->sky->packdir, p->file);
     char url[512]; snprintf(url, sizeof url, "%s%s", STARLIB_RELEASE, p->file);
     char **argv = fetch_argv(url, L->part);
-    if (!argv) { gtk_label_set_text(GTK_LABEL(L->msg), "Hace falta curl o wget para bajar los paquetes."); L->nqueue = 0; return; }
+    if (!argv) { gtk_label_set_text(GTK_LABEL(L->msg), _("Hace falta curl o wget para bajar los paquetes.")); L->nqueue = 0; return; }
     GError *e = NULL;
     if (!g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD | G_SPAWN_STDOUT_TO_DEV_NULL |
                        G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, &L->pid, &e)) {
-        gtk_label_set_text(GTK_LABEL(L->msg), e ? e->message : "No pude empezar la descarga.");
+        gtk_label_set_text(GTK_LABEL(L->msg), e ? e->message : _("No pude empezar la descarga."));
         if (e) g_error_free(e);
         g_strfreev(argv);
         L->nqueue = 0;
@@ -219,7 +220,7 @@ static void next_download(Lib *L) {
     L->busy = 1;
     L->watch = g_child_watch_add(L->pid, on_fetch_exit, L);
     L->timer = g_timeout_add(300, on_tick, L);
-    char m[256]; snprintf(m, sizeof m, "Bajando %s (%.0f MB)…", p->file, p->bytes / 1e6);
+    char m[256]; snprintf(m, sizeof m, _("Bajando %s (%.0f MB)…"), p->file, p->bytes / 1e6);
     gtk_label_set_text(GTK_LABEL(L->msg), m);
     fill(L);
 }
@@ -266,7 +267,7 @@ static void on_cancel(GtkButton *b, Lib *L) {
     L->busy = 0; L->nqueue = 0;
     if (L->pid) kill(L->pid, SIGTERM);
     unlink(L->part);
-    gtk_label_set_text(GTK_LABEL(L->msg), "Descarga cancelada.");
+    gtk_label_set_text(GTK_LABEL(L->msg), _("Descarga cancelada."));
     gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(L->bar), 0);
     gtk_progress_bar_set_text(GTK_PROGRESS_BAR(L->bar), "");
     fill(L);
@@ -275,15 +276,15 @@ static void on_cancel(GtkButton *b, Lib *L) {
 void starlib_dialog(GtkWindow *win, Sky *sky, void (*changed)(void)) {
     Lib *L = g_new0(Lib, 1);
     L->sky = sky; L->changed = changed;
-    L->dlg = gtk_dialog_new_with_buttons("Repositorio de estrellas", win, GTK_DIALOG_MODAL, "_Cerrar", GTK_RESPONSE_CLOSE, NULL);
+    L->dlg = gtk_dialog_new_with_buttons(_("Repositorio de estrellas"), win, GTK_DIALOG_MODAL, _("_Cerrar"), GTK_RESPONSE_CLOSE, NULL);
     gtk_window_set_default_size(GTK_WINDOW(L->dlg), 560, 380);
     GtkWidget *box = gtk_dialog_get_content_area(GTK_DIALOG(L->dlg));
     GtkWidget *v = gtk_vbox_new(FALSE, 6);
     gtk_container_set_border_width(GTK_CONTAINER(v), 8);
     gtk_box_pack_start(GTK_BOX(box), v, TRUE, TRUE, 0);
-    GtkWidget *intro = gtk_label_new("Estrellas más débiles, de Gaia DR3, en paquetes por banda de magnitud (los mismos de "
+    GtkWidget *intro = gtk_label_new(_("Estrellas más débiles, de Gaia DR3, en paquetes por banda de magnitud (los mismos de "
                                      "Uranographia para Android). Las incluidas llegan a magnitud 11. Bajar una banda baja también "
-                                     "las más brillantes que falten; borrar una borra también las más débiles.");
+                                     "las más brillantes que falten; borrar una borra también las más débiles."));
     gtk_label_set_line_wrap(GTK_LABEL(intro), TRUE);
     gtk_misc_set_alignment(GTK_MISC(intro), 0, 0);
     gtk_widget_set_size_request(intro, 520, -1);
@@ -291,7 +292,7 @@ void starlib_dialog(GtkWindow *win, Sky *sky, void (*changed)(void)) {
     L->store = gtk_list_store_new(LC_N, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_INT);
     L->view = gtk_tree_view_new_with_model(GTK_TREE_MODEL(L->store));
     gtk_tree_view_set_rules_hint(GTK_TREE_VIEW(L->view), TRUE);
-    const char *t[] = { "Banda", "Estrellas", "Tamaño", "Estado" };
+    const char *t[] = { _("Banda"), _("Estrellas"), _("Tamaño"), _("Estado") };
     for (int i = 0; i < 4; i++) {
         GtkTreeViewColumn *c = gtk_tree_view_column_new_with_attributes(t[i], gtk_cell_renderer_text_new(), "text", i, NULL);
         gtk_tree_view_column_set_expand(c, i == 0);
@@ -303,9 +304,9 @@ void starlib_dialog(GtkWindow *win, Sky *sky, void (*changed)(void)) {
     gtk_container_add(GTK_CONTAINER(sw), L->view);
     gtk_box_pack_start(GTK_BOX(v), sw, TRUE, TRUE, 0);
     GtkWidget *hb = gtk_hbox_new(FALSE, 6);
-    L->get = gtk_button_new_with_mnemonic("_Bajar hasta esta banda");
-    L->del = gtk_button_new_with_mnemonic("_Borrar desde esta banda");
-    L->cancel = gtk_button_new_with_mnemonic("Cancelar _descarga");
+    L->get = gtk_button_new_with_mnemonic(_("_Bajar hasta esta banda"));
+    L->del = gtk_button_new_with_mnemonic(_("_Borrar desde esta banda"));
+    L->cancel = gtk_button_new_with_mnemonic(_("Cancelar _descarga"));
     gtk_box_pack_start(GTK_BOX(hb), L->get, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(hb), L->del, FALSE, FALSE, 0);
     gtk_box_pack_end(GTK_BOX(hb), L->cancel, FALSE, FALSE, 0);
@@ -315,7 +316,7 @@ void starlib_dialog(GtkWindow *win, Sky *sky, void (*changed)(void)) {
     gtk_box_pack_start(GTK_BOX(v), hb, FALSE, FALSE, 0);
     L->bar = gtk_progress_bar_new();
     gtk_box_pack_start(GTK_BOX(v), L->bar, FALSE, FALSE, 0);
-    L->msg = gtk_label_new("Consultando la lista de paquetes…");
+    L->msg = gtk_label_new(_("Consultando la lista de paquetes…"));
     gtk_label_set_line_wrap(GTK_LABEL(L->msg), TRUE);
     gtk_misc_set_alignment(GTK_MISC(L->msg), 0, 0.5);
     gtk_box_pack_start(GTK_BOX(v), L->msg, FALSE, FALSE, 0);
@@ -332,8 +333,8 @@ void starlib_dialog(GtkWindow *win, Sky *sky, void (*changed)(void)) {
         gtk_dialog_run(GTK_DIALOG(L->dlg));
         if (!L->busy) break;
         GtkWidget *q = gtk_message_dialog_new(GTK_WINDOW(L->dlg), GTK_DIALOG_MODAL, GTK_MESSAGE_QUESTION, GTK_BUTTONS_NONE,
-                                              "Hay una descarga en curso. ¿Cancelarla y cerrar?");
-        gtk_dialog_add_buttons(GTK_DIALOG(q), "_Seguir bajando", GTK_RESPONSE_CANCEL, "Cancelar y _cerrar", GTK_RESPONSE_OK, NULL);
+                                              _("Hay una descarga en curso. ¿Cancelarla y cerrar?"));
+        gtk_dialog_add_buttons(GTK_DIALOG(q), _("_Seguir bajando"), GTK_RESPONSE_CANCEL, _("Cancelar y _cerrar"), GTK_RESPONSE_OK, NULL);
         int r = gtk_dialog_run(GTK_DIALOG(q));
         gtk_widget_destroy(q);
         if (r == GTK_RESPONSE_OK) { on_cancel(NULL, L); break; }

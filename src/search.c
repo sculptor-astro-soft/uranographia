@@ -1,4 +1,5 @@
 #include "search.h"
+#include "i18n.h"
 #include <ctype.h>
 #include <math.h>
 #include <stdio.h>
@@ -57,16 +58,16 @@ static void best(int *b, const char *key, const char *q) {
 }
 
 const char *dso_type_name(const char *t) {
-    if (!strcmp(t, "G")) return "Galaxia";
-    if (!strcmp(t, "OCl")) return "Cúmulo abierto";
-    if (!strcmp(t, "GCl")) return "Cúmulo globular";
-    if (!strcmp(t, "PN")) return "Nebulosa planetaria";
-    if (!strcmp(t, "Cl+N")) return "Cúmulo con nebulosa";
-    if (!strcmp(t, "HII")) return "Región HII";
-    if (!strcmp(t, "EmN")) return "Nebulosa de emisión";
-    if (!strcmp(t, "RfN")) return "Nebulosa de reflexión";
-    if (!strcmp(t, "SNR")) return "Resto de supernova";
-    if (!strcmp(t, "Neb")) return "Nebulosa";
+    if (!strcmp(t, "G")) return _("Galaxia");
+    if (!strcmp(t, "OCl")) return _("Cúmulo abierto");
+    if (!strcmp(t, "GCl")) return _("Cúmulo globular");
+    if (!strcmp(t, "PN")) return _("Nebulosa planetaria");
+    if (!strcmp(t, "Cl+N")) return _("Cúmulo con nebulosa");
+    if (!strcmp(t, "HII")) return _("Región HII");
+    if (!strcmp(t, "EmN")) return _("Nebulosa de emisión");
+    if (!strcmp(t, "RfN")) return _("Nebulosa de reflexión");
+    if (!strcmp(t, "SNR")) return _("Resto de supernova");
+    if (!strcmp(t, "Neb")) return _("Nebulosa");
     return t;
 }
 
@@ -77,7 +78,7 @@ void star_target(const Sky *s, const Star *st, Target *t) {
     else if (st->flam[0]) snprintf(code, sizeof code, "%s %s", st->flam, st->con);
     (void)s;
     if (st->proper[0]) { snprintf(t->label, sizeof t->label, "%s", st->proper); snprintf(t->detail, sizeof t->detail, "%s%smag %.1f", code, code[0] ? " · " : "", st->mag); }
-    else { snprintf(t->label, sizeof t->label, "%s", code[0] ? code : "Estrella"); snprintf(t->detail, sizeof t->detail, "mag %.1f", st->mag); }
+    else { snprintf(t->label, sizeof t->label, "%s", code[0] ? code : _("Estrella")); snprintf(t->detail, sizeof t->detail, "mag %.1f", st->mag); }
     snprintf(t->kind, sizeof t->kind, "star");
     t->ra = st->ra; t->dec = st->dec; t->mag = st->mag; t->fov = 20;
 }
