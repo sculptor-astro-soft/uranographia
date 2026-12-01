@@ -17,6 +17,26 @@ static double frac;
 static char msg[128];
 static gint64 shown_at;
 
+/* The type of the window: lists of families, so each system finds the one it has (TeX Gyre or URW base 35 or DejaVu). */
+#ifndef SPLASH_TITLE_FONT
+#define SPLASH_TITLE_FONT "Serif Bold 27"
+#endif
+#ifndef SPLASH_TAG_FONT
+#define SPLASH_TAG_FONT "Sans 10.5"
+#endif
+#ifndef SPLASH_BODY_FONT
+#define SPLASH_BODY_FONT "Sans 9.5"
+#endif
+#ifndef SPLASH_BRAND_FONT
+#define SPLASH_BRAND_FONT "Sans Bold 10.5"
+#endif
+#ifndef SPLASH_SMALL_FONT
+#define SPLASH_SMALL_FONT "Sans 8.5"
+#endif
+#ifndef SPLASH_TITLE_CAPS
+#define SPLASH_TITLE_CAPS 0   /* the title in spaced capitals, as on the title page of an atlas */
+#endif
+
 static void gold(cairo_t *cr) { cairo_set_source_rgb(cr, 0.85, 0.69, 0.33); }
 
 static void text(cairo_t *cr, const char *font, const char *s, double x, double y, double w) {
@@ -62,18 +82,23 @@ static gboolean expose(GtkWidget *w, GdkEventExpose *ev, gpointer d) {
     double x = 222, tw = W - x - 26;
     char *e;
     cairo_set_source_rgb(cr, 0.95, 0.95, 0.95);
-    e = g_markup_escape_text(tx.title, -1); text(cr, "Serif Bold 27", e, x, 30, 0); g_free(e);
+    if (SPLASH_TITLE_CAPS) {
+        char *up = g_utf8_strup(tx.title, -1);
+        e = g_markup_printf_escaped("<span letter_spacing=\"2600\">%s</span>", up);
+        text(cr, SPLASH_TITLE_FONT, e, x, 34, 0); g_free(up);
+    } else { e = g_markup_escape_text(tx.title, -1); text(cr, SPLASH_TITLE_FONT, e, x, 30, 0); }
+    g_free(e);
     gold(cr);
-    e = g_markup_printf_escaped("<i>%s</i>", tx.tagline); text(cr, "Sans 10.5", e, x, 76, 0); g_free(e);
+    e = g_markup_printf_escaped("<i>%s</i>", tx.tagline); text(cr, SPLASH_TAG_FONT, e, x, 76, 0); g_free(e);
     cairo_set_source_rgb(cr, 0.78, 0.80, 0.84);
-    e = g_markup_escape_text(tx.about, -1); text(cr, "Sans 9.5", e, x, 104, tw); g_free(e);
+    e = g_markup_escape_text(tx.about, -1); text(cr, SPLASH_BODY_FONT, e, x, 104, tw); g_free(e);
     gold(cr);
-    text(cr, "Sans Bold 10.5", "Sculptor Astro Soft", x, 164, 0);
+    text(cr, SPLASH_BRAND_FONT, "Sculptor Astro Soft", x, 164, 0);
     cairo_set_source_rgb(cr, 0.55, 0.58, 0.64);
-    e = g_markup_printf_escaped("versión %s · software libre, GPL v3", tx.version); text(cr, "Sans 8.5", e, x, 184, 0); g_free(e);
+    e = g_markup_printf_escaped("versión %s · software libre, GPL v3", tx.version); text(cr, SPLASH_SMALL_FONT, e, x, 184, 0); g_free(e);
     /* loading */
     cairo_set_source_rgb(cr, 0.55, 0.58, 0.64);
-    e = g_markup_escape_text(msg, -1); text(cr, "Sans 8", e, 28, H - 34, 0); g_free(e);
+    e = g_markup_escape_text(msg, -1); text(cr, SPLASH_SMALL_FONT, e, 28, H - 34, 0); g_free(e);
     cairo_set_source_rgba(cr, 1, 1, 1, 0.12);
     cairo_rectangle(cr, 28, H - 14, W - 56, 3); cairo_fill(cr);
     gold(cr);

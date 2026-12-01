@@ -375,6 +375,151 @@ def lit_path(rm):
             f'A{k * rm:.1f},{rm} 0 0 1 {C:.1f},{C - rm:.1f} Z')
 
 
+
+# ---------------------------------------------------------------- photometria, other designs
+
+def photometria_b():
+    """The radial profile of a star: pixel values by radius, the fitted curve, aperture and sky ring."""
+    rnd = random.Random(21)
+    defs = f'''<radialGradient id="psf"><stop offset="0" stop-color="{CREAM}" stop-opacity="0.95"/>
+      <stop offset="0.35" stop-color="{CREAM}" stop-opacity="0.45"/><stop offset="1" stop-color="{CREAM}" stop-opacity="0"/></radialGradient>'''
+    out = []
+    gx0, gy0, gw, gh = C - 92, C - 60, 190, 146
+    ra, s1, s2 = 0.30, 0.48, 0.70   # aperture and sky ring, as fractions of the axis
+    out.append(f'<rect x="{gx0 + s1 * gw:.1f}" y="{gy0}" width="{(s2 - s1) * gw:.1f}" height="{gh}" fill="{GOLD}" fill-opacity="0.10"/>')
+    for f, dash in ((ra, None), (s1, '3 2'), (s2, '3 2')):
+        x = gx0 + f * gw
+        out.append(f'<line x1="{x:.1f}" y1="{gy0 - 4}" x2="{x:.1f}" y2="{gy0 + gh}" stroke="{GOLD}" stroke-width="{1.2 if dash is None else 0.8}"'
+                   + (f' stroke-dasharray="{dash}"' if dash else '') + '/>')
+    out.append(f'<text x="{gx0 + ra * gw + 3:.1f}" y="{gy0 + 6}" fill="{GOLD}" font-family="serif" font-style="italic" font-size="11">r</text>')
+    out.append(f'<text x="{gx0 + (s1 + s2) / 2 * gw:.1f}" y="{gy0 + 6}" fill="{GOLD}" font-family="serif" font-style="italic" font-size="10" text-anchor="middle">cielo</text>')
+    # the pixels: thin bars, a Gaussian over a noisy sky
+    sky = 0.10
+    for i in range(96):
+        t = i / 95
+        v = sky + 0.86 * math.exp(-(t / 0.13) ** 2 / 2) + rnd.gauss(0, 0.018 + 0.03 * math.exp(-(t / 0.13) ** 2 / 2))
+        x = gx0 + t * gw
+        h = max(0.0, v) * (gh - 8)
+        out.append(f'<rect x="{x - 0.7:.1f}" y="{gy0 + gh - h:.1f}" width="1.4" height="{h:.1f}" fill="{CREAM}" fill-opacity="0.8"/>')
+    curve = [(gx0 + t / 119 * gw, gy0 + gh - (sky + 0.86 * math.exp(-((t / 119) / 0.13) ** 2 / 2)) * (gh - 8)) for t in range(120)]
+    out.append(polyline(curve, GOLD, 1.6))
+    out.append(f'<line x1="{gx0}" y1="{gy0 + gh}" x2="{gx0 + gw}" y2="{gy0 + gh}" stroke="{GOLD}" stroke-width="1"/>')
+    out.append(f'<line x1="{gx0}" y1="{gy0 - 8}" x2="{gx0}" y2="{gy0 + gh}" stroke="{GOLD}" stroke-width="1"/>')
+    for i in range(1, 10):
+        x = gx0 + i * gw / 10
+        out.append(f'<line x1="{x:.1f}" y1="{gy0 + gh}" x2="{x:.1f}" y2="{gy0 + gh + 3}" stroke="{GOLD}" stroke-width="0.8"/>')
+    # the star itself, with its rings, up in the corner
+    sx, sy = C + 66, C - 44
+    out.append(f'<circle cx="{sx}" cy="{sy}" r="30" fill="#05080f" stroke="{GOLD}" stroke-width="0.8"/>')
+    out.append(f'<circle cx="{sx}" cy="{sy}" r="11" fill="url(#psf)"/><circle cx="{sx}" cy="{sy}" r="2.4" fill="{CREAM}"/>')
+    for r, d in ((8, None), (14, '2 2'), (21, '2 2')):
+        out.append(f'<circle cx="{sx}" cy="{sy}" r="{r}" fill="none" stroke="{GOLD}" stroke-width="{1.0 if d is None else 0.6}"' + (f' stroke-dasharray="{d}"' if d else '') + '/>')
+    save('photometria-b', '\n'.join(out), defs)
+
+
+def photometria_c():
+    """The calibration: dark, flat and light, one over the other, and the star measured on the last."""
+    rnd = random.Random(31)
+    defs = f'''<radialGradient id="psf"><stop offset="0" stop-color="{CREAM}" stop-opacity="0.95"/>
+      <stop offset="0.35" stop-color="{CREAM}" stop-opacity="0.45"/><stop offset="1" stop-color="{CREAM}" stop-opacity="0"/></radialGradient>
+      <radialGradient id="flat" cx="45%" cy="45%" r="70%"><stop offset="0" stop-color="#6b6250"/><stop offset="1" stop-color="#1c1a16"/></radialGradient>'''
+    out = []
+    w, h = 132, 96
+    frames = (('dark', C - 88, C - 84), ('flat', C - 66, C - 52), ('light', C - 44, C - 20))
+    for name, x, y in frames:
+        g = [f'<g transform="rotate(-6 {x + w / 2} {y + h / 2})">']
+        if name == 'dark':
+            g.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="#05070c" stroke="{GOLD}" stroke-width="1.1"/>')
+            for _ in range(22):
+                g.append(f'<rect x="{x + rnd.uniform(3, w - 4):.1f}" y="{y + rnd.uniform(3, h - 4):.1f}" width="1.2" height="1.2" fill="{CREAM}" fill-opacity="{rnd.uniform(0.3, 0.9):.2f}"/>')
+        elif name == 'flat':
+            g.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="url(#flat)" stroke="{GOLD}" stroke-width="1.1"/>')
+            for _ in range(3):   # dust donuts
+                cx, cy, r = x + rnd.uniform(20, w - 20), y + rnd.uniform(15, h - 15), rnd.uniform(5, 9)
+                g.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}" fill="none" stroke="#2a251c" stroke-width="2.2" stroke-opacity="0.8"/>')
+        else:
+            g.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="#05080f" stroke="{GOLD}" stroke-width="1.3"/>')
+            for _ in range(30):
+                sx, sy, r = x + rnd.uniform(5, w - 5), y + rnd.uniform(5, h - 5), rnd.choice([0.8, 1.0, 1.3, 1.8, 2.4])
+                g.append(f'<circle cx="{sx:.1f}" cy="{sy:.1f}" r="{r * 2.2:.1f}" fill="url(#psf)"/><circle cx="{sx:.1f}" cy="{sy:.1f}" r="{r * 0.55:.1f}" fill="{CREAM}"/>')
+            sx, sy = x + w * 0.62, y + h * 0.45
+            g.append(f'<circle cx="{sx:.1f}" cy="{sy:.1f}" r="7" fill="url(#psf)"/><circle cx="{sx:.1f}" cy="{sy:.1f}" r="1.8" fill="{CREAM}"/>')
+            for r, d in ((6, None), (10, '2 2'), (14, '2 2')):
+                g.append(f'<circle cx="{sx:.1f}" cy="{sy:.1f}" r="{r}" fill="none" stroke="{GOLD}" stroke-width="{1.0 if d is None else 0.6}"' + (f' stroke-dasharray="{d}"' if d else '') + '/>')
+        g.append(f'<text x="{x + 5}" y="{y + 12}" fill="{GOLD}" font-family="serif" font-style="italic" font-size="10">{name}</text>')
+        g.append('</g>')
+        out += g
+    save('photometria-c', '\n'.join(out), defs)
+
+
+# ---------------------------------------------------------------- astrographia, other designs
+
+def astrographia_b():
+    """A plate of the Carte du Ciel: the réseau ruled on it, and the stars as three exposures, as the astrographs took them."""
+    rnd = random.Random(41)
+    out = []
+    pw = 176
+    x0, y0 = C - pw / 2, C - pw / 2 + 2
+    out.append(f'<rect x="{x0}" y="{y0}" width="{pw}" height="{pw}" fill="#0a0e17" stroke="{GOLD}" stroke-width="1.4"/>')
+    n = 13
+    for i in range(1, n):
+        t = i * pw / n
+        out.append(f'<line x1="{x0 + t:.1f}" y1="{y0}" x2="{x0 + t:.1f}" y2="{y0 + pw}" stroke="{GOLD2}" stroke-width="0.45" stroke-opacity="0.7"/>')
+        out.append(f'<line x1="{x0}" y1="{y0 + t:.1f}" x2="{x0 + pw}" y2="{y0 + t:.1f}" stroke="{GOLD2}" stroke-width="0.45" stroke-opacity="0.7"/>')
+    for i in range(0, n + 1, 2):   # numbers of the réseau along the edges
+        t = i * pw / n
+        out.append(f'<text x="{x0 + t:.1f}" y="{y0 - 3}" fill="{GOLD}" font-family="serif" font-size="6.5" text-anchor="middle">{i}</text>')
+    for _ in range(70):
+        x, y = x0 + rnd.uniform(6, pw - 6), y0 + rnd.uniform(6, pw - 6)
+        r = rnd.choice([0.7, 0.8, 1.0, 1.2, 1.6, 2.1])
+        for dx, dy in ((0, 0), (2.6, 0), (1.3, 2.25)):   # the triple exposure, a little triangle
+            out.append(f'<circle cx="{x + dx:.1f}" cy="{y + dy:.1f}" r="{r * 0.7:.2f}" fill="{CREAM}"/>')
+    # one star under the measuring cross
+    mx, my = x0 + pw * 0.62, y0 + pw * 0.38
+    out.append(f'<circle cx="{mx:.1f}" cy="{my:.1f}" r="9" fill="none" stroke="{GOLD}" stroke-width="1.1"/>')
+    out.append(f'<line x1="{mx - 16:.1f}" y1="{my:.1f}" x2="{mx + 16:.1f}" y2="{my:.1f}" stroke="{GOLD}" stroke-width="0.8"/>')
+    out.append(f'<line x1="{mx:.1f}" y1="{my - 16:.1f}" x2="{mx:.1f}" y2="{my + 16:.1f}" stroke="{GOLD}" stroke-width="0.8"/>')
+    out.append(f'<text x="{C}" y="{y0 + pw + 15}" fill="{GOLD}" font-family="serif" font-size="10" letter-spacing="2" text-anchor="middle">ZONE −17°</text>')
+    save('astrographia-b', '\n'.join(out))
+
+
+def astrographia_c():
+    """Gauss's method: the Earth at three dates, the lines of sight, and the orbit they give."""
+    out = []
+    sx, sy = C, C + 18
+    re = 54
+    for k in range(12):   # the Sun
+        aa = k * 30 * D
+        out.append(f'<line x1="{sx + 6 * math.cos(aa):.1f}" y1="{sy + 6 * math.sin(aa):.1f}" x2="{sx + 10 * math.cos(aa):.1f}" y2="{sy + 10 * math.sin(aa):.1f}" stroke="{GOLD}" stroke-width="0.9"/>')
+    out.append(f'<circle cx="{sx}" cy="{sy}" r="4.5" fill="{GOLD}"/>')
+    out.append(f'<circle cx="{sx}" cy="{sy}" r="{re}" fill="none" stroke="{GOLD}" stroke-width="1"/>')
+    # the object's ellipse
+    a, e, w = 96, 0.30, 0
+    c = a * e; b = a * math.sqrt(1 - e * e)
+    ex, ey = sx - c * math.cos(w * D), sy - c * math.sin(w * D)
+    out.append(f'<ellipse cx="{ex:.1f}" cy="{ey:.1f}" rx="{a}" ry="{b:.1f}" transform="rotate({w} {ex:.1f} {ey:.1f})" fill="none" stroke="{GOLD}" stroke-width="1.2" stroke-dasharray="5 3"/>')
+
+    def on_ellipse(E):
+        x, y = a * math.cos(E), b * math.sin(E)
+        return ex + x * math.cos(w * D) - y * math.sin(w * D), ey + x * math.sin(w * D) + y * math.cos(w * D)
+    earth = [235, 265, 295]
+    obj = [245, 268, 291]
+    for i in range(3):
+        px, py = sx + re * math.cos(earth[i] * D), sy + re * math.sin(earth[i] * D)
+        qx, qy = on_ellipse(obj[i] * D)
+        dx, dy = qx - px, qy - py
+        out.append(f'<line x1="{px:.1f}" y1="{py:.1f}" x2="{px + dx * 1.18:.1f}" y2="{py + dy * 1.18:.1f}" stroke="{CREAM}" stroke-width="0.8" stroke-opacity="0.8"/>')
+        out.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="3" fill="{NIGHT}" stroke="{CREAM}" stroke-width="1"/>')
+        out.append(f'<circle cx="{qx:.1f}" cy="{qy:.1f}" r="2.4" fill="{CREAM}"/>')
+        out.append(f'<text x="{px + 5:.1f}" y="{py + 12:.1f}" fill="{GOLD}" font-family="serif" font-style="italic" font-size="9">t{i + 1}</text>')
+    # a few stars of the background
+    rnd = random.Random(51)
+    for _ in range(45):
+        aa, rr = rnd.uniform(0, 2 * math.pi), rnd.uniform(20, RI - 4)
+        out.append(f'<circle cx="{C + rr * math.cos(aa):.1f}" cy="{C + rr * math.sin(aa):.1f}" r="{rnd.choice([0.5, 0.7, 0.9]):.1f}" fill="{CREAM}" fill-opacity="0.7"/>')
+    save('astrographia-c', '\n'.join(out))
+
 if __name__ == '__main__':
     uranographia(); photometria(); astrographia(); heliographia(); selenographia()
+    photometria_b(); photometria_c(); astrographia_b(); astrographia_c()
     print('medallions in', OUT)
