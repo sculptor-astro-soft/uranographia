@@ -17,6 +17,7 @@ typedef struct {
     int adaptive_size;
     double bright_soft;   /* 0 = the atlas sizes; 0.25 = bright stars a little smaller */
     int notes;            /* draw the map's annotations (sheet only) */
+    int stars, dso;       /* the stars (with the variables) and the deep-sky objects of the built-in catalogues */
     /* SkyView: drawn over the Milky Way and under the grid, lines and stars (the DSS images) */
     void (*backdrop)(cairo_t *cr, const Proj *p, double w, double h, void *ud);
     void *backdrop_ud;

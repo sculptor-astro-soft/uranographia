@@ -61,6 +61,13 @@ pero sin salir de la hoja.
     misma proyección, así que quedan justo debajo de las estrellas. Varias hacen un **mosaico**. Las estrellas del
     catálogo siempre van delante; en visión nocturna la imagen se ve roja y tenue. Se bajan con `curl` o `wget` y
     se guardan en `~/.local/share/uranographia/images/`; en memoria quedan solo las que se ven.
+  - **Panel derecho propio**: casillas para mostrar u ocultar estrellas, objetos, etiquetas, anotaciones, imágenes de
+    fondo, grilla, límites y Vía Láctea; y **catálogos en línea** de [VizieR](https://vizier.cds.unistra.fr)
+    agrupados por tema: estrellas (Gaia DR3, UCAC4, APASS, 2MASS, Tycho-2, USNO-B1), dobles y variables (WDS, VSX),
+    galaxias (PGC/HyperLEDA, UGC), nebulosas y cúmulos (Sharpless, LBN, van den Bergh, LDN, Barnard, planetarias,
+    cúmulos abiertos). Se piden para el campo que se ve cuando se acerca lo bastante (Gaia, menos de 1°), cada uno
+    con su símbolo y color; un clic en un objeto muestra sus datos. Las respuestas quedan en
+    `~/.local/share/uranographia/catalogs/`.
   - **Campos de trabajo**: lo que se ve (centro, campo, giro, estilo, anotaciones e imágenes) se guarda con un
     nombre, para volver a él con la cámara.
   - **Exportar para imprimir** (Ctrl+P o PNG): fondo blanco, estrellas negras y la imagen en negativo gris claro,
