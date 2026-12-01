@@ -9,6 +9,7 @@
  *   and texts, and DSS images behind the stars.
  */
 #include <gtk/gtk.h>
+#include <cairo-pdf.h>
 #include <gdk/gdkkeysyms.h>
 #include <math.h>
 #include <stddef.h>
@@ -22,6 +23,7 @@
 #include "render.h"
 #include "search.h"
 #include "sheet.h"
+#include "skyimg.h"
 #include "splash.h"
 #include "starlib.h"
 
@@ -61,6 +63,8 @@ typedef struct {
     GtkListStore *fields_store;
     Proj drag_proj;             /* SkyView: the view when the drag started */
     guint sv_timer;             /* SkyView: object list and saving, a moment after the view stops moving */
+    int survey;                 /* SkyView: the survey of the next picture (index in skyimg) */
+    int img_variant;            /* how the pictures are drawn now (normal, night, print) */
     struct { double x, y, w, h; const char *action; } fb[12]; int nfb;   /* floating buttons */
     int drawing; double line[2 * 64]; int nline;   /* a line annotation being drawn, point by point */
     NoteType draw_type;                            /* NOTE_LINE (a path) or NOTE_SEGMENT (two points) */
@@ -123,6 +127,7 @@ static void sv_menu_items(GtkWidget *m, double ra, double dec);
 static void sv_new_field(void);
 static void save_field(int as_new);
 static void fov_text(double fov, char *o, size_t n);
+static void sv_export(int pdf);
 
 static const Style *style_by_id(const char *id) {
     for (int i = 0; i < A.nstyles; i++) if (!strcmp(A.styles[i].id, id)) return &A.styles[i];
@@ -158,7 +163,7 @@ static void save_sv(void) {
     MapList one = { &A.sv, 1, 1 };
     maps_save(&one, A.sv_path);
     MapRecipe *f = A.cur_field ? maps_get(&A.fields, A.cur_field) : NULL;
-    if (f) { f->notes = A.sv.notes; maps_save(&A.fields, A.fields_path); }
+    if (f) { f->notes = A.sv.notes; f->images = A.sv.images; maps_save(&A.fields, A.fields_path); }
 }
 
 static void save_maps(void) {
@@ -206,6 +211,7 @@ static void load_settings(void) {
         v = g_key_file_get_integer(k, "app", "group", &e); if (!e && v >= 0 && v < 6) A.group = v; else g_clear_error(&e);
         v = g_key_file_get_integer(k, "app", "page", &e); if (!e && v >= 0 && v < NPAGE_SIZES) A.page = v; else g_clear_error(&e);
         v = g_key_file_get_integer(k, "app", "mode", &e); if (!e) A.mode = v == 1; else g_clear_error(&e);
+        v = g_key_file_get_integer(k, "skyview", "survey", &e); if (!e && v >= 0 && v < SKYIMG_NSURVEYS) A.survey = v; else g_clear_error(&e);
         double *cv[] = { &A.ccd_w, &A.ccd_h, &A.ccd_pa, &A.ccd_px_w, &A.ccd_px_h, &A.ccd_um, &A.ccd_focal };
         const char *cn[] = { "width", "height", "pa", "px_w", "px_h", "pixel_um", "focal_mm" };
         for (int i = 0; i < 7; i++) { double x = g_key_file_get_double(k, "ccd", cn[i], &e); if (!e) *cv[i] = x; else g_clear_error(&e); }
@@ -230,6 +236,7 @@ static void save_settings(void) {
     char id[32]; snprintf(id, sizeof id, "%lld", A.cur);
     g_key_file_set_string(k, "app", "last_map", id);
     g_key_file_set_integer(k, "app", "mode", A.mode);
+    g_key_file_set_integer(k, "skyview", "survey", A.survey);
     {
         double cv[] = { A.ccd_w, A.ccd_h, A.ccd_pa, A.ccd_px_w, A.ccd_px_h, A.ccd_um, A.ccd_focal };
         const char *cn[] = { "width", "height", "pa", "px_w", "px_h", "pixel_um", "focal_mm" };
@@ -991,6 +998,7 @@ static int default_page(const MapRecipe *r) { (void)r; return 0; }
 
 static void act_pdf(GtkAction *a, gpointer d) {
     (void)a; (void)d;
+    if (A.mode == 1) { sv_export(1); return; }
     MapRecipe *r = cur_map();
     if (!r) return;
     GtkWidget *dlg = gtk_file_chooser_dialog_new("Exportar PDF", GTK_WINDOW(A.win), GTK_FILE_CHOOSER_ACTION_SAVE,
@@ -1039,6 +1047,7 @@ static void act_pdf(GtkAction *a, gpointer d) {
 
 static void act_png(GtkAction *a, gpointer d) {
     (void)a; (void)d;
+    if (A.mode == 1) { sv_export(0); return; }
     if (!A.img || !cur_map()) return;
     GtkWidget *dlg = gtk_file_chooser_dialog_new("Exportar imagen PNG", GTK_WINDOW(A.win), GTK_FILE_CHOOSER_ACTION_SAVE,
         "Cancelar", GTK_RESPONSE_CANCEL, "_Guardar", GTK_RESPONSE_ACCEPT, NULL);
@@ -1888,15 +1897,20 @@ static void act_keys(GtkAction *a, gpointer d) {
         "  P  o  F11      pantalla completa (Esc para salir)\n"
         "  U              nuevo submapa\n"
         "  I              propiedades del mapa\n"
+        "  A X O          texto, marca, círculo de ocular\n"
+        "  K              campo de CCD (ancho × alto, ángulo)\n"
+        "  J  W           recta (2 clics) / camino con flecha\n"
+        "  F2             cambiar entre Mapas y SkyView\n"
+        "  B              SkyView: imagen del cielo donde está el puntero\n"
         "  ?              esta ayuda\n\n"
         "Con Ctrl:\n\n"
         "  Ctrl+N         nuevo mapa\n"
         "  Ctrl+O / S     importar / exportar ficha\n"
-        "  Ctrl+P         exportar PDF\n"
+        "  Ctrl+P         exportar PDF (en SkyView: el campo, para imprimir)\n"
         "  Ctrl+Q         salir\n\n"
         "Ratón: arrastrar mueve, la rueda acerca, Mayús+arrastrar rota,\n"
-        "doble clic abre un submapa o vuelve a la hoja completa,\n"
-        "botón derecho crea un submapa.";
+        "doble clic abre un submapa o vuelve a la hoja completa (SkyView: centra),\n"
+        "botón derecho: anotaciones, submapas (SkyView: imágenes del cielo).";
     GtkWidget *dlg = gtk_dialog_new_with_buttons("Teclas", GTK_WINDOW(A.win), GTK_DIALOG_DESTROY_WITH_PARENT,
                                                  "_Cerrar", GTK_RESPONSE_CLOSE, NULL);
     GtkWidget *lab = gtk_label_new(text);
@@ -2160,7 +2174,7 @@ static void sync_actions(void) {
         if (a) gtk_action_set_sensitive(a, r != NULL);
     }
     if (A.mode == 1) {   /* SkyView: what belongs to the atlas maps */
-        const char *maps_only[] = { "SaveAs", "ExportCard", "Delete", "Rename", "Props", "NewSub", "ExportPdf" };
+        const char *maps_only[] = { "SaveAs", "ExportCard", "Delete", "Rename", "Props", "NewSub" };
         for (size_t i = 0; i < G_N_ELEMENTS(maps_only); i++) {
             GtkAction *a = gtk_action_group_get_action(A.actions, maps_only[i]);
             if (a) gtk_action_set_sensitive(a, FALSE);
@@ -2548,6 +2562,14 @@ static void save_field(int as_new) {
             }
             A.sv.notes = c;
         }
+        if (as_new && A.sv.images) {   /* the pictures too: the same files, a list of its own */
+            ImageList *c = NULL;
+            for (int i = 0; i < A.sv.images->n; i++) {
+                SkyImage im = A.sv.images->items[i]; im.surf = NULL;
+                if (!im.pending) skyimg_list_add(&c, &im);
+            }
+            A.sv.images = c;
+        }
         maps_put(&A.fields, &A.sv);
         A.cur_field = A.sv.id;
     }
@@ -2575,7 +2597,7 @@ static void on_field_delete(GtkWidget *w, gpointer d) {
     if (!ok) return;
     maps_delete(&A.fields, id);
     if (id == A.cur_field) {   /* its annotations go with it; the view stays where it is */
-        A.cur_field = 0; A.sv.notes = NULL; snprintf(A.sv.name, sizeof A.sv.name, "SkyView");
+        A.cur_field = 0; A.sv.notes = NULL; A.sv.images = NULL; snprintf(A.sv.name, sizeof A.sv.name, "SkyView");
     }
     maps_save(&A.fields, A.fields_path);
     save_sv(); save_settings();
@@ -2584,7 +2606,7 @@ static void on_field_delete(GtkWidget *w, gpointer d) {
 
 /* A blank work field where the view is. */
 static void sv_new_field(void) {
-    A.cur_field = 0; A.sv.notes = NULL; A.has_sel = 0;
+    A.cur_field = 0; A.sv.notes = NULL; A.sv.images = NULL; A.has_sel = 0;
     snprintf(A.sv.name, sizeof A.sv.name, "SkyView");
     fill_fields(); save_sv(); save_settings(); queue_render(); update_status(0, 0, 0);
 }
@@ -2656,12 +2678,221 @@ static GtkWidget *build_sv_pane(void) {
 
 /* ----- the sky photographs (DSS) ----- */
 
-static void sv_backdrop_opts(ChartOpts *o) { (void)o; }
-static void sv_image_key(void) { }
+static void sv_backdrop(cairo_t *cr, const Proj *p, double w, double h, void *ud) {
+    (void)ud;
+    skyimg_draw(cr, p, w, h, A.sv.images, A.img_variant);
+}
+
+static void sv_backdrop_opts(ChartOpts *o) {
+    if (A.img_variant != SKYIMG_PRINT) A.img_variant = A.night ? SKYIMG_NIGHT : SKYIMG_NORMAL;
+    if (A.sv.images && A.sv.images->n) { o->backdrop = sv_backdrop; o->backdrop_ud = NULL; }
+}
+
+/* A picture has arrived (or not): in whatever field it was asked for. */
+static void on_image_done(const char *file, int ok, void *ud) {
+    (void)ud;
+    ImageList *lists[1 + 4096]; int nl = 0;
+    if (A.sv.images) lists[nl++] = A.sv.images;
+    for (int i = 0; i < A.fields.n && nl < 4096; i++) if (A.fields.items[i].images && A.fields.items[i].images != A.sv.images) lists[nl++] = A.fields.items[i].images;
+    for (int k = 0; k < nl; k++) for (int i = 0; i < lists[k]->n; i++) {
+        SkyImage *im = &lists[k]->items[i];
+        if (!im->pending || strcmp(im->file, file)) continue;
+        if (ok) im->pending = 0; else skyimg_list_remove(lists[k], i);
+        break;
+    }
+    say(ok ? " Imagen del cielo lista." : " No pude bajar la imagen (¿sin conexión, o fuera del relevamiento?).");
+    save_sv();
+    queue_render();
+}
+
+/* A picture of the sky centred on ra, dec, the size of the view: several of them make a mosaic. */
+static void sv_image_at(double ra, double dec) {
+    if (A.img_w <= 0) return;
+    MapRecipe *r = &A.sv;
+    int w = A.img_w, h = A.img_h;
+    double fov = r->fov;
+    if (fabs(fmod(r->rot, 90)) > 0.01) {   /* turned: a square that covers the screen */
+        int d = (int)ceil(hypot(w, h));
+        fov = r->fov * d / (double)w; w = h = d;
+    }
+    double k = fmin(1.0, 2000.0 / fmax(w, h));   /* at most 2000 px a side (a few MB each) */
+    w = (int)(w * k); h = (int)(h * k);
+    SkyImage im;
+    const char *sid = skyimg_survey_id(A.survey);
+    if (skyimg_request(&im, sid, ra, dec, fov, w, h, on_image_done, NULL) < 0) {
+        say(" Para bajar imágenes hace falta curl o wget.");
+        return;
+    }
+    skyimg_list_add(&r->images, &im);
+    char m[160]; snprintf(m, sizeof m, " Bajando la imagen %s (%d × %d px)…", skyimg_survey_name(A.survey), w, h);
+    say(m);
+    queue_render();
+}
+
+static void sv_image_key(void) {
+    if (A.mode != 1) return;
+    double ra = A.sv.ra, dec = A.sv.dec;
+    if (A.mouse_x > 0 && A.mouse_y > 0 && A.mouse_x < A.img_w && A.mouse_y < A.img_h) proj_inv(&A.proj, A.mouse_x, A.mouse_y, &ra, &dec);
+    sv_image_at(ra, dec);
+}
+
+static void sv_export(int pdf);
+static void on_sv_export_pdf(GtkMenuItem *i, gpointer d) { (void)i; (void)d; sv_export(1); }
+static int img_menu = -1;
+static void on_img_here(GtkMenuItem *i, gpointer d) { (void)i; (void)d; sv_image_at(menu_ra, menu_dec); }
+static void on_img_survey(GtkCheckMenuItem *i, gpointer d) {
+    if (!gtk_check_menu_item_get_active(i)) return;
+    A.survey = GPOINTER_TO_INT(d); save_settings();
+}
+static void on_img_remove(GtkMenuItem *i, gpointer d) {
+    (void)i; (void)d;
+    if (!A.sv.images || img_menu < 0) return;
+    skyimg_list_remove(A.sv.images, img_menu);
+    save_sv(); queue_render();
+}
+static void on_img_clear(GtkMenuItem *i, gpointer d) {
+    (void)i; (void)d;
+    if (!A.sv.images) return;
+    while (A.sv.images->n) skyimg_list_remove(A.sv.images, 0);
+    save_sv(); queue_render();
+}
+
+/* ----- the field on paper: white, black stars, the pictures as a light negative ----- */
+
+static const Palette *print_palette(const Style *st) {
+    for (int i = 0; i < st->npal; i++) if (!strcmp(st->pal[i].id, "desk")) return &st->pal[i];
+    return style_desk(st);
+}
+
+/* The field as on the screen (same centre, width and turn), w × h user units, mm units per millimetre. */
+static void sv_draw_print(cairo_t *cr, double w, double h, double mm) {
+    MapRecipe *r = &A.sv;
+    const Style *st = style_by_id(r->style);
+    const Palette *pal = print_palette(st);
+    Proj p; proj_init(&p, r->ra, r->dec, proj_scale_for(1, r->fov, w), w / 2.0, h / 2.0, r->rot, r->mirror, 0);
+    p.gnomonic = 1;
+    ChartOpts o; sheet_opts(r, st, &o);
+    o.adaptive_size = 1; o.edge_labels = r->edge_labels;
+    o.dso_per_cm2 = st->density * (r->density > 0 ? r->density : 1) / st->dso_ratio;
+    int keep = A.img_variant; A.img_variant = SKYIMG_PRINT;
+    if (A.sv.images && A.sv.images->n) o.backdrop = sv_backdrop;
+    render_chart(cr, w, h, &p, &A.sky, st, pal, &o, mm, A.mlim, NULL);
+    if (r->notes && r->notes->n) draw_notes(cr, r, &p, pal, mm);
+    A.img_variant = keep;
+    /* north and east, bottom right */
+    double cx = w - 9 * mm, cy = h - 9 * mm, L = 5 * mm, vra, vdec;
+    proj_inv(&p, w / 2.0, h / 2.0, &vra, &vdec);
+    double na = proj_north_angle(&p, vra, vdec), ea = na - proj_east_sign(&p, vra, vdec) * M_PI / 2;
+    cairo_set_source_rgb(cr, 0, 0, 0); cairo_set_line_width(cr, 0.3 * mm);
+    PangoLayout *ly = pango_cairo_create_layout(cr);
+    PangoFontDescription *fd = pango_font_description_from_string("Sans Bold");
+    pango_font_description_set_absolute_size(fd, 2.6 * mm * PANGO_SCALE);
+    pango_layout_set_font_description(ly, fd);
+    const char *lt[2] = { "N", "E" }; double an[2] = { na, ea }, ln[2] = { L, L * 0.7 };
+    for (int k = 0; k < 2; k++) {
+        cairo_move_to(cr, cx, cy); cairo_line_to(cr, cx + ln[k] * cos(an[k]), cy + ln[k] * sin(an[k])); cairo_stroke(cr);
+        pango_layout_set_text(ly, lt[k], -1);
+        int tw, th; pango_layout_get_pixel_size(ly, &tw, &th);
+        cairo_move_to(cr, cx + (ln[k] + 1.8 * mm) * cos(an[k]) - tw / 2.0, cy + (ln[k] + 1.8 * mm) * sin(an[k]) - th / 2.0);
+        pango_cairo_show_layout(cr, ly);
+    }
+    pango_font_description_free(fd); g_object_unref(ly);
+}
+
+static void sv_caption(char *head, size_t hn, char *foot, size_t fn) {
+    MapRecipe *r = &A.sv;
+    char ra[32], de[32], fw[32], fh[32];
+    fmt_ra(r->ra, ra, sizeof ra); fmt_dec(r->dec, de, sizeof de); fov_text(r->fov, fw, sizeof fw);
+    fov_text(2 * atan(A.img_h / 2.0 / proj_scale_for(1, r->fov, A.img_w)) / D2R, fh, sizeof fh);
+    GDateTime *now = g_date_time_new_now_local(); char *date = g_date_time_format(now, "%d/%m/%Y"); g_date_time_unref(now);
+    snprintf(head, hn, "%s   ·   AR %s  Dec %s   ·   %s × %s%s%s   ·   %s   ·   %s", A.cur_field ? r->name : "Campo",
+             ra, de, fw, fh, fabs(r->rot) > 0.01 ? "   ·   rot " : "", fabs(r->rot) > 0.01 ? g_strdup_printf("%.0f°", r->rot) : "",
+             sky_constellation_at(&A.sky, r->ra, r->dec), date);
+    g_free(date);
+    char surveys[160] = "";
+    if (A.sv.images) for (int i = 0; i < A.sv.images->n; i++) {
+        const char *nm = skyimg_survey_name(skyimg_survey_index(A.sv.images->items[i].survey));
+        if (!strstr(surveys, nm)) { if (surveys[0]) strncat(surveys, ", ", sizeof surveys - strlen(surveys) - 1); strncat(surveys, nm, sizeof surveys - strlen(surveys) - 1); }
+    }
+    snprintf(foot, fn, "Uranographia · SkyView (gnomónica)  —  estrellas hasta mag %.1f%s%s%s", A.mlim,
+             surveys[0] ? "  —  imagen: " : "", surveys, surveys[0] ? " (STScI/AURA y otros, vía CDS hips2fits)" : "");
+}
+
+static void sv_export(int pdf) {
+    if (A.img_w <= 0) return;
+    GtkWidget *dlg = gtk_file_chooser_dialog_new(pdf ? "Exportar el campo (PDF para imprimir)" : "Exportar el campo (PNG para imprimir)",
+        GTK_WINDOW(A.win), GTK_FILE_CHOOSER_ACTION_SAVE, "Cancelar", GTK_RESPONSE_CANCEL, "_Guardar", GTK_RESPONSE_ACCEPT, NULL);
+    gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(dlg), TRUE);
+    char *fn = safe_name(A.cur_field ? A.sv.name : "campo", pdf ? ".pdf" : ".png");
+    gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(dlg), fn); g_free(fn);
+    char *file = NULL;
+    if (gtk_dialog_run(GTK_DIALOG(dlg)) == GTK_RESPONSE_ACCEPT) file = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dlg));
+    gtk_widget_destroy(dlg);
+    if (!file) return;
+    char head[400], foot[400]; sv_caption(head, sizeof head, foot, sizeof foot);
+    double ratio = (double)A.img_h / A.img_w;
+    int ok = 1;
+    if (pdf) {   /* A4 landscape: the field as large as it fits, a line above and one below */
+        const double W = 842, H = 595, M = 28, PT = 72 / 25.4;
+        cairo_surface_t *s = cairo_pdf_surface_create(file, W, H);
+        cairo_t *cr = cairo_create(s);
+        double fw = W - 2 * M, fh = fw * ratio;
+        if (fh > H - 2 * M - 40) { fh = H - 2 * M - 40; fw = fh / ratio; }
+        double x0 = (W - fw) / 2, y0 = M + 20;
+        PangoLayout *ly = pango_cairo_create_layout(cr);
+        PangoFontDescription *fd = pango_font_description_from_string("Sans");
+        pango_font_description_set_absolute_size(fd, 9 * PANGO_SCALE);
+        pango_layout_set_font_description(ly, fd);
+        cairo_set_source_rgb(cr, 0, 0, 0);
+        pango_layout_set_text(ly, head, -1); cairo_move_to(cr, x0, M); pango_cairo_show_layout(cr, ly);
+        pango_font_description_set_absolute_size(fd, 7 * PANGO_SCALE); pango_layout_set_font_description(ly, fd);
+        pango_layout_set_text(ly, foot, -1); cairo_move_to(cr, x0, y0 + fh + 6); pango_cairo_show_layout(cr, ly);
+        pango_font_description_free(fd); g_object_unref(ly);
+        cairo_save(cr); cairo_translate(cr, x0, y0);
+        cairo_rectangle(cr, 0, 0, fw, fh); cairo_clip(cr);
+        sv_draw_print(cr, fw, fh, PT * fw / (A.img_w / A.mm * PT));   /* the stars keep their size relative to the field */
+        cairo_restore(cr);
+        cairo_set_source_rgb(cr, 0, 0, 0); cairo_set_line_width(cr, 0.8);
+        cairo_rectangle(cr, x0, y0, fw, fh); cairo_stroke(cr);
+        cairo_destroy(cr);
+        ok = cairo_surface_status(s) == CAIRO_STATUS_SUCCESS;
+        cairo_surface_finish(s); cairo_surface_destroy(s);
+    } else {     /* twice the screen, for a sharp print */
+        int w = 2 * A.img_w, h = 2 * A.img_h;
+        cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_RGB24, w, h);
+        cairo_t *cr = cairo_create(s);
+        sv_draw_print(cr, w, h, 2 * A.mm);
+        cairo_destroy(cr);
+        ok = cairo_surface_write_to_png(s, file) == CAIRO_STATUS_SUCCESS;
+        cairo_surface_destroy(s);
+    }
+    char m[700]; snprintf(m, sizeof m, ok ? " Campo exportado: %s" : " No pude escribir %s", file);
+    say(m);
+    g_free(file);
+}
+
 static void sv_menu_items(GtkWidget *m, double ra, double dec) {
-    (void)ra; (void)dec;
+    menu_add(m, "_Imagen del cielo aquí  (B)", G_CALLBACK(on_img_here), NULL);
+    GtkWidget *sm = gtk_menu_new(), *si = gtk_menu_item_new_with_mnemonic("_Relevamiento");
+    GSList *grp = NULL;
+    for (int i = 0; i < SKYIMG_NSURVEYS; i++) {
+        GtkWidget *it = gtk_radio_menu_item_new_with_label(grp, skyimg_survey_name(i));
+        grp = gtk_radio_menu_item_get_group(GTK_RADIO_MENU_ITEM(it));
+        if (i == A.survey) gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(it), TRUE);
+        g_signal_connect(it, "toggled", G_CALLBACK(on_img_survey), GINT_TO_POINTER(i));
+        gtk_menu_shell_append(GTK_MENU_SHELL(sm), it);
+    }
+    gtk_menu_item_set_submenu(GTK_MENU_ITEM(si), sm);
+    gtk_menu_shell_append(GTK_MENU_SHELL(m), si);
+    img_menu = -1;
+    if (A.sv.images) for (int i = A.sv.images->n - 1; i >= 0; i--)
+        if (!A.sv.images->items[i].pending && skyimg_contains(&A.sv.images->items[i], ra, dec)) { img_menu = i; break; }
+    if (img_menu >= 0) menu_add(m, "_Quitar esta imagen", G_CALLBACK(on_img_remove), NULL);
+    if (A.sv.images && A.sv.images->n) menu_add(m, "Quitar _todas las imágenes", G_CALLBACK(on_img_clear), NULL);
+    gtk_menu_shell_append(GTK_MENU_SHELL(m), gtk_separator_menu_item_new());
     menu_add(m, "_Nuevo campo de trabajo aquí", G_CALLBACK(sv_new_field), NULL);
     menu_add(m, "_Guardar el campo", G_CALLBACK(on_field_save), GINT_TO_POINTER(0));
+    menu_add(m, "_Exportar el campo para imprimir (PDF)…", G_CALLBACK(on_sv_export_pdf), NULL);
 }
 
 static void build_window(void) {
@@ -3120,7 +3351,9 @@ int main(int argc, char **argv) {
         MapList one = { 0 };
         if (maps_load(&one, A.sv_path) > 0 && one.n) A.sv = one.items[0]; else sv_defaults(&A.sv);
         MapRecipe *f = A.cur_field ? maps_get(&A.fields, A.cur_field) : NULL;
-        if (f) A.sv.notes = f->notes; else A.cur_field = 0;
+        if (f) { A.sv.notes = f->notes; A.sv.images = f->images; } else A.cur_field = 0;
+        char *idir = g_path_get_dirname(A.sky.packdir), *ip = g_build_filename(idir, "images", NULL);
+        skyimg_set_dir(ip); g_free(ip); g_free(idir);
         if (A.sv.mlim > sky_reach(&A.sky) || A.sv.mlim <= 0) A.sv.mlim = sky_reach(&A.sky);
         if (A.ccd_um <= 0) {   /* a first CCD: 1/2.8" sensor of 3864 × 2192 px of 1.45 µm at 1200 mm */
             A.ccd_px_w = 3864; A.ccd_px_h = 2192; A.ccd_um = 1.45; A.ccd_focal = 1200;
@@ -3154,14 +3387,16 @@ int main(int argc, char **argv) {
     fill_cards();
     fill_fields();
     open_map(A.cur);
-    if (A.mode == 1) {
-        A.updating++; gtk_notebook_set_current_page(GTK_NOTEBOOK(A.notebook), 1); A.updating--;
+    if (splash) splash_close();
+    gtk_widget_show_all(A.win);   /* (showing the notebook "switches" it to its first page: not a choice of mode) */
+    if (A.mode == 1) {   /* a GTK2 notebook only turns to pages already shown */
+        gtk_notebook_set_current_page(GTK_NOTEBOOK(A.notebook), 1);
         info_set(SV_HELP);
+        char t[32]; fov_text(A.sv.fov, t, sizeof t); gtk_entry_set_text(GTK_ENTRY(A.sv_fov), t);
+        sync_actions();
+        sv_moved();
     }
     g_signal_connect(A.notebook, "switch-page", G_CALLBACK(on_mode_page), NULL);
-    if (splash) splash_close();
-    gtk_widget_show_all(A.win);
-    if (A.mode == 1) { char t[32]; fov_text(A.sv.fov, t, sizeof t); gtk_entry_set_text(GTK_ENTRY(A.sv_fov), t); sv_moved(); }
     gtk_widget_grab_focus(A.area);
     gtk_main();
     return 0;

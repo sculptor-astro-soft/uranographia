@@ -127,6 +127,24 @@ static void from_json(MapRecipe *r, const JVal *o) {
     r->rot = json_num(json_get(o, "rot"), 0);
     r->locked = json_bool(json_get(o, "locked"), 0);
     r->notes = notes_from_json(json_get(o, "notes"));
+    const JVal *im = json_get(o, "images");
+    if (json_len(im)) {
+        r->images = calloc(1, sizeof(ImageList));
+        for (int i = 0; i < json_len(im); i++) {
+            const JVal *e = json_at(im, i);
+            SkyImage s; memset(&s, 0, sizeof s);
+            cpy(s.file, json_str(json_get(e, "file"), ""), sizeof s.file);
+            cpy(s.survey, json_str(json_get(e, "survey"), ""), sizeof s.survey);
+            s.ra = json_num(json_get(e, "ra"), 0); s.dec = json_num(json_get(e, "dec"), 0); s.fov = json_num(json_get(e, "fov"), 0);
+            s.w = (int)json_num(json_get(e, "w"), 0); s.h = (int)json_num(json_get(e, "h"), 0);
+            if (!s.file[0] || s.fov <= 0 || s.w <= 0 || s.h <= 0) continue;
+            if (r->images->n == r->images->cap) {
+                r->images->cap = r->images->cap ? 2 * r->images->cap : 8;
+                r->images->items = realloc(r->images->items, sizeof(SkyImage) * (size_t)r->images->cap);
+            }
+            r->images->items[r->images->n++] = s;
+        }
+    }
     cpy(r->palette, json_str(json_get(o, "palette"), ""), sizeof r->palette);
 }
 
@@ -158,6 +176,20 @@ static void to_json(FILE *f, const MapRecipe *r, const char *ind) {
     fprintf(f, ", \"density\": %.3f, \"brightSoft\": %.2f, \"rot\": %.2f, \"locked\": %s", r->density, r->bright_soft,
             r->rot, r->locked ? "true" : "false");
     if (r->palette[0]) { fprintf(f, ", \"palette\": "); jstr(f, r->palette); }
+    int nimg = 0;
+    if (r->images) for (int i = 0; i < r->images->n; i++) if (!r->images->items[i].pending) nimg++;
+    if (nimg) {
+        fprintf(f, ", \"images\": [");
+        int k = 0;
+        for (int i = 0; i < r->images->n; i++) {
+            const SkyImage *s = &r->images->items[i];
+            if (s->pending) continue;
+            fprintf(f, "%s{\"file\": ", k++ ? ", " : ""); jstr(f, s->file);
+            fprintf(f, ", \"survey\": "); jstr(f, s->survey);
+            fprintf(f, ", \"ra\": %.6f, \"dec\": %.6f, \"fov\": %.6f, \"w\": %d, \"h\": %d}", s->ra, s->dec, s->fov, s->w, s->h);
+        }
+        fprintf(f, "]");
+    }
     if (r->notes && r->notes->n) {
         fprintf(f, ", \"notes\": [");
         for (int i = 0; i < r->notes->n; i++) {
