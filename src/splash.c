@@ -83,6 +83,8 @@ static gboolean expose(GtkWidget *w, GdkEventExpose *ev, gpointer d) {
 }
 
 static void pump(void) {
+    /* above the app's own window, which may already be shown while it finishes loading */
+    if (win && gtk_widget_get_window(win)) gdk_window_raise(gtk_widget_get_window(win));
     while (gtk_events_pending()) gtk_main_iteration_do(FALSE);
 }
 
@@ -102,6 +104,7 @@ void splash_show(const unsigned char *png, size_t len, const SplashText *t) {
     gtk_window_set_decorated(GTK_WINDOW(win), FALSE);
     gtk_window_set_position(GTK_WINDOW(win), GTK_WIN_POS_CENTER);
     gtk_window_set_skip_taskbar_hint(GTK_WINDOW(win), TRUE);
+    gtk_window_set_keep_above(GTK_WINDOW(win), TRUE);
     gtk_window_set_default_size(GTK_WINDOW(win), 600, 256);
     area = gtk_drawing_area_new();
     g_signal_connect(area, "expose-event", G_CALLBACK(expose), NULL);
