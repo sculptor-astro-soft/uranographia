@@ -53,8 +53,21 @@ pero sin salir de la hoja.
 - **Fichas compartibles**: Archivo → Exportar ficha guarda el mapa y sus submapas en el mismo formato
   `uranographia-maps` de la app Android. Se abren en las dos: los mapas de Android se importan con sus submapas
   (Ctrl+O, o `--import`).
-- **Anotaciones** para otros observadores: texto, marca, círculo de ocular y línea con flecha (caminos de salto de
-  estrella). Se ponen con el botón derecho o con A, X, O, W. Quedan en el cielo, así que siguen al mapa cuando se
+- **SkyView** (pestaña de la barra izquierda, o F2): todo el cielo, libre, en la proyección **gnomónica** de una
+  cámara CCD. Se va a un objeto o a coordenadas con un ancho de campo (en grados o `30'`), se arrastra, se acerca
+  con la rueda, se gira, se espeja y se pone norte o sur arriba.
+  - **Imágenes del cielo** con el botón derecho o B: DSS2 (color, rojo o azul), Pan-STARRS, 2MASS o SDSS, cortadas
+    por [CDS hips2fits](https://alasky.cds.unistra.fr/hips-image-services/hips2fits) a la medida del campo y en la
+    misma proyección, así que quedan justo debajo de las estrellas. Varias hacen un **mosaico**. Las estrellas del
+    catálogo siempre van delante; en visión nocturna la imagen se ve roja y tenue. Se bajan con `curl` o `wget` y
+    se guardan en `~/.local/share/uranographia/images/`; en memoria quedan solo las que se ven.
+  - **Campos de trabajo**: lo que se ve (centro, campo, giro, estilo, anotaciones e imágenes) se guarda con un
+    nombre, para volver a él con la cámara.
+  - **Exportar para imprimir** (Ctrl+P o PNG): fondo blanco, estrellas negras y la imagen en negativo gris claro,
+    con los datos del campo y el crédito de la imagen.
+- **Anotaciones** para otros observadores: texto, marca, círculo de ocular, **campo de CCD** (rectángulo de ancho ×
+  alto con su ángulo de posición, calculado si se quiere desde el sensor y la focal), recta y camino con flecha
+  (saltos de estrella). Se ponen con el botón derecho o con A, X, O, K, J, W. Quedan en el cielo, así que siguen al mapa cuando se
   espeja o se gira, y los textos siempre se leen derechos. Salen en el PDF, con o sin ellas, y viajan en la ficha
   exportada (campo `notes`).
 - **Repositorio de estrellas** (Ctrl+R): baja los paquetes de Gaia DR3 de la release `packs-v1` de uranographia-data
@@ -127,6 +140,8 @@ lotes. `--save` guarda el mapa generado entre las fichas.
 | Datos del cielo y estilos | `data/` junto al programa, o `$PREFIX/share/uranographia` (o lo que indique `URANOGRAPHIA_DATA`) |
 | Paquetes de estrellas débiles (`.uast`) | `~/.local/share/uranographia/packs/` |
 | Fichas (mapas guardados) | `~/.local/share/uranographia/maps.json` (mismo formato que en Android) |
+| Campos de trabajo de SkyView | `~/.local/share/uranographia/fields.json`, y lo último en pantalla en `skyview.json` |
+| Imágenes del cielo | `~/.local/share/uranographia/images/` (JPEG de hips2fits, se pueden borrar) |
 | Configuración | `~/.config/uranographia/desktop.ini` |
 
 Los paquetes de Gaia DR3 son los mismos de la app Android. Se bajan de la release `packs-v1` de

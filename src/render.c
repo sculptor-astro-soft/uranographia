@@ -11,6 +11,7 @@ void chart_opts_default(ChartOpts *o) {
     o->edge_labels = 1;
     o->grid_dec = NAN; o->dso_max_mag = NAN; o->dso_per_cm2 = NAN;
     o->size_factor = 1.0; o->adaptive_size = 0; o->bright_soft = 0; o->notes = 1;
+    o->backdrop = NULL; o->backdrop_ud = NULL;
 }
 
 void drawn_clear(DrawnList *d) { d->n = 0; d->faint = 0; }
@@ -623,6 +624,9 @@ void render_chart(cairo_t *cr, double w, double h, const Proj *p, const Sky *sky
             cairo_path_destroy(path);
         }
     }
+
+    /* the photographs of the sky, in front of the Milky Way and behind everything else */
+    if (opt->backdrop) { cairo_save(cr); opt->backdrop(cr, p, w, h, opt->backdrop_ud); cairo_restore(cr); cairo_new_path(cr); }
 
     /* grid */
     double ra_step, dec_step;

@@ -17,15 +17,32 @@ double aspect_ratio(Aspect a);   /* height / width */
  * Annotations left on a map for other observers. Positions are on the sky (J2000), so they follow the map when it
  * is mirrored or rotated, and their texts are always written the right way round.
  */
-typedef enum { NOTE_TEXT = 0, NOTE_MARK = 1, NOTE_CIRCLE = 2, NOTE_LINE = 3 } NoteType;
+/* LINE is a path (several points, arrow at the end); SEGMENT a plain straight line; RECT a CCD field. */
+typedef enum { NOTE_TEXT = 0, NOTE_MARK = 1, NOTE_CIRCLE = 2, NOTE_LINE = 3, NOTE_RECT = 4, NOTE_SEGMENT = 5 } NoteType;
+#define NOTE_NTYPES 6
 typedef struct {
     NoteType type;
-    double ra, dec;          /* text, mark, circle centre */
+    double ra, dec;          /* text, mark, circle and rectangle centre */
     double radius;           /* circle, arcmin */
+    double w, h, pa;         /* rectangle: width and height in arcmin, position angle of its height (N through E) */
     char text[96];           /* text, label of a mark or circle */
     int npts; double *pts;   /* line: ra, dec pairs */
 } Note;
 typedef struct { Note *items; int n, cap; } NoteList;
+
+/*
+ * Sky photographs behind a SkyView field (DSS and other surveys from CDS hips2fits): each one gnomonic, north up and
+ * east to the left, `fov` degrees across its `w` pixels, centred on ra, dec. The pictures themselves are files in the
+ * image folder; surf is their decoded copy, kept only while there is memory for it.
+ */
+typedef struct {
+    char file[160], survey[48];
+    double ra, dec, fov;
+    int w, h;
+    int pending;                 /* not saved: still being downloaded */
+    void *surf; int variant; long long used;   /* not saved: cairo surface, which version (normal, night, print), when */
+} SkyImage;
+typedef struct { SkyImage *items; int n, cap; } ImageList;
 
 void notes_add(NoteList *l, const Note *n);
 void notes_remove(NoteList *l, int i);
@@ -40,6 +57,7 @@ typedef struct {
     double rot;                  /* desktop: rotation of the view, degrees */
     int locked;                  /* desktop: settings frozen (rotation, sliders, mirror, style, layers) */
     NoteList *notes;             /* annotations (shared by the copies of a recipe; NULL = none) */
+    ImageList *images;           /* SkyView: sky photographs behind the stars (shared like the notes; NULL = none) */
     Aspect aspect;
     int field, figures, milky_way, boundaries, ecliptic, gal_eq, grid, mirror, edge_labels;
 } MapRecipe;

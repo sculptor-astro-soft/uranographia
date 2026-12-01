@@ -1,4 +1,4 @@
-/* Stereographic projection and sky geometry (port of Projection.kt). */
+/* Stereographic projection (the atlas) or gnomonic (SkyView: what a CCD sees), and sky geometry. */
 #ifndef URA_PROJ_H
 #define URA_PROJ_H
 
@@ -11,6 +11,7 @@ typedef struct {
     double rot;         /* degrees */
     int mirror;         /* East-West flip (odd number of mirrors) */
     int flipv;          /* North-South flip */
+    int gnomonic;       /* tangent plane instead of stereographic; set after proj_init */
     /* cached */
     double r0, sd0, cd0, cr, sr;
 } Proj;
@@ -20,6 +21,8 @@ void proj_init(Proj *p, double ra0, double dec0, double scale, double cx, double
 double proj_xy(const Proj *p, double ra, double dec, double *x, double *y);
 void proj_inv(const Proj *p, double x, double y, double *ra, double *dec);
 double proj_fov(const Proj *p, double width_px);
+/* Pixels per radian at the centre for a field of fov degrees across width_px. */
+double proj_scale_for(int gnomonic, double fov, double width_px);
 double proj_north_angle(const Proj *p, double ra, double dec);
 int proj_east_sign(const Proj *p, double ra, double dec);
 
