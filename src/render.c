@@ -12,6 +12,7 @@ void chart_opts_default(ChartOpts *o) {
     o->grid_dec = NAN; o->dso_max_mag = NAN; o->dso_per_cm2 = NAN;
     o->size_factor = 1.0; o->adaptive_size = 0; o->bright_soft = 0; o->notes = 1;
     o->backdrop = NULL; o->backdrop_ud = NULL;
+    o->stars = o->dso = 1;
 }
 
 void drawn_clear(DrawnList *d) { d->n = 0; d->faint = 0; }
@@ -715,7 +716,7 @@ void render_chart(cairo_t *cr, double w, double h, const Proj *p, const Sky *sky
     double mm_per_deg = (p->scale * D2R) / mm;
     double dso_lim = fmin(mlim + 4.5, 12.0);
     Cand *cands = malloc(sizeof(Cand) * (size_t)(sky->ndso ? sky->ndso : 1)); int nc = 0;
-    for (int i = 0; i < sky->ndso; i++) {
+    for (int i = 0; opt->dso && i < sky->ndso; i++) {
         const Dso *o = &sky->dso[i];
         int famous = o->messier[0] || o->caldwell[0];
         double m = isnan(o->mag) ? 99 : o->mag;
@@ -759,7 +760,7 @@ void render_chart(cairo_t *cr, double w, double h, const Proj *p, const Sky *sky
     /* named stars: bright first, faint ones on top with a ring of background (Uranometria) */
     int *dots = malloc(sizeof(int) * (size_t)(sky->nstars ? sky->nstars : 1)); int nd = 0;
     double *dx = malloc(sizeof(double) * 3 * (size_t)(sky->nstars ? sky->nstars : 1));
-    for (int i = 0; i < sky->nstars; i++) {
+    for (int i = 0; opt->stars && i < sky->nstars; i++) {
         const Star *s = &sky->stars[i];
         if (s->mag > mlim) break;
         if (ang_sep(s->ra, s->dec, cra, cdec) > radius + 5) continue;
@@ -783,12 +784,12 @@ void render_chart(cairo_t *cr, double w, double h, const Proj *p, const Sky *sky
 
     /* faint stars: built-in to V 11, then the installed packs */
     FaintCtx fc = { &r };
-    if (sky->has_deep && mlim > 7.0) starfile_each(&sky->deep, cra, cdec, radius + 2, mlim, faint_star, &fc);
-    for (int i = 0; i < sky->npacks; i++) starfile_each(&sky->packs[i], cra, cdec, radius + 2, mlim, faint_star, &fc);
+    if (opt->stars && sky->has_deep && mlim > 7.0) starfile_each(&sky->deep, cra, cdec, radius + 2, mlim, faint_star, &fc);
+    for (int i = 0; opt->stars && i < sky->npacks; i++) starfile_each(&sky->packs[i], cra, cdec, radius + 2, mlim, faint_star, &fc);
 
     /* variables */
     int *vl = malloc(sizeof(int) * (size_t)(sky->nvars ? sky->nvars : 1)); double *vx = malloc(sizeof(double) * 3 * (size_t)(sky->nvars ? sky->nvars : 1)); int nv = 0;
-    if (st->var_symbol[0]) for (int i = 0; i < sky->nvars; i++) {
+    if (st->var_symbol[0] && opt->stars) for (int i = 0; i < sky->nvars; i++) {
         const Variable *v = &sky->vars[i];
         if (v->vmax > mlim) continue;
         if (proj_xy(p, v->ra, v->dec, &x, &y) < 0) continue;

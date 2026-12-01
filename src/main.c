@@ -24,6 +24,7 @@
 #include "search.h"
 #include "sheet.h"
 #include "skyimg.h"
+#include "vizier.h"
 #include "splash.h"
 #include "starlib.h"
 
@@ -65,6 +66,10 @@ typedef struct {
     guint sv_timer;             /* SkyView: object list and saving, a moment after the view stops moving */
     int survey;                 /* SkyView: the survey of the next picture (index in skyimg) */
     int img_variant;            /* how the pictures are drawn now (normal, night, print) */
+    /* SkyView: what is shown (stars, objects, labels, notes, pictures) and the panel that replaces the object list */
+    int sv_show[5];
+    GtkWidget *sv_panel, *objlist_frame, *sv_checks[8];
+    GtkTreeStore *cat_store;
     struct { double x, y, w, h; const char *action; } fb[12]; int nfb;   /* floating buttons */
     int drawing; double line[2 * 64]; int nline;   /* a line annotation being drawn, point by point */
     NoteType draw_type;                            /* NOTE_LINE (a path) or NOTE_SEGMENT (two points) */
@@ -127,6 +132,9 @@ static void sv_menu_items(GtkWidget *m, double ra, double dec);
 static void sv_new_field(void);
 static void save_field(int as_new);
 static void fov_text(double fov, char *o, size_t n);
+static void sv_checks_sync(void);
+static void side_for_mode(void);
+static void show_cat_info(int k, int row);
 static void sv_export(int pdf);
 
 static const Style *style_by_id(const char *id) {
@@ -212,6 +220,13 @@ static void load_settings(void) {
         v = g_key_file_get_integer(k, "app", "page", &e); if (!e && v >= 0 && v < NPAGE_SIZES) A.page = v; else g_clear_error(&e);
         v = g_key_file_get_integer(k, "app", "mode", &e); if (!e) A.mode = v == 1; else g_clear_error(&e);
         v = g_key_file_get_integer(k, "skyview", "survey", &e); if (!e && v >= 0 && v < SKYIMG_NSURVEYS) A.survey = v; else g_clear_error(&e);
+        for (int i = 0; i < 5; i++) {
+            char key[16]; snprintf(key, sizeof key, "show%d", i);
+            v = g_key_file_get_integer(k, "skyview", key, &e); if (!e) A.sv_show[i] = v != 0; else g_clear_error(&e);
+        }
+        for (int i = 0; i < vizier_count(); i++) {
+            v = g_key_file_get_integer(k, "catalogs", vizier_def(i)->id, &e); if (!e) vizier_data(i)->on = v != 0; else g_clear_error(&e);
+        }
         double *cv[] = { &A.ccd_w, &A.ccd_h, &A.ccd_pa, &A.ccd_px_w, &A.ccd_px_h, &A.ccd_um, &A.ccd_focal };
         const char *cn[] = { "width", "height", "pa", "px_w", "px_h", "pixel_um", "focal_mm" };
         for (int i = 0; i < 7; i++) { double x = g_key_file_get_double(k, "ccd", cn[i], &e); if (!e) *cv[i] = x; else g_clear_error(&e); }
@@ -237,6 +252,8 @@ static void save_settings(void) {
     g_key_file_set_string(k, "app", "last_map", id);
     g_key_file_set_integer(k, "app", "mode", A.mode);
     g_key_file_set_integer(k, "skyview", "survey", A.survey);
+    for (int i = 0; i < 5; i++) { char key[16]; snprintf(key, sizeof key, "show%d", i); g_key_file_set_integer(k, "skyview", key, A.sv_show[i]); }
+    for (int i = 0; i < vizier_count(); i++) g_key_file_set_integer(k, "catalogs", vizier_def(i)->id, vizier_data(i)->on);
     {
         double cv[] = { A.ccd_w, A.ccd_h, A.ccd_pa, A.ccd_px_w, A.ccd_px_h, A.ccd_um, A.ccd_focal };
         const char *cn[] = { "width", "height", "pa", "px_w", "px_h", "pixel_um", "focal_mm" };
@@ -291,6 +308,7 @@ static int collect_subs(long long id, MapRecipe *out, int max) {
 
 static void update_status(double mx, double my, int has_mouse);
 static void sv_backdrop_opts(ChartOpts *o);
+static void cat_status(void);
 
 static void render_now(void) {
     GtkAllocation al; gtk_widget_get_allocation(A.area, &al);
@@ -331,9 +349,12 @@ static void render_now(void) {
     if (A.mode == 1) {
         /* SkyView: the sky fills the window; the coordinates are written at its edges */
         o.edge_labels = r->edge_labels;   /* along the edges of the window */
-        sv_backdrop_opts(&o);
+        o.stars = A.sv_show[0]; o.dso = A.sv_show[1]; o.labels = A.sv_show[2];
+        if (A.sv_show[4]) sv_backdrop_opts(&o);
         render_chart(cr, w, h, &A.proj, &A.sky, st, pal, &o, A.mm, A.mlim, &A.drawn);
-        if (r->notes && r->notes->n) draw_notes(cr, r, &A.proj, pal, A.mm);
+        vizier_draw(cr, &A.proj, w, h, A.mm, A.sv_show[2], A.night);
+        cat_status();   /* how many of each are on the screen */
+        if (A.sv_show[3] && r->notes && r->notes->n) draw_notes(cr, r, &A.proj, pal, A.mm);
     } else {
         table_color(cr, ver); cairo_paint(cr);
         MapRecipe subs[64]; int ns = collect_subs(r->id, subs, 64);
@@ -1275,6 +1296,19 @@ static gboolean on_button(GtkWidget *w, GdkEventButton *ev, gpointer d) {
 static gboolean on_release(GtkWidget *w, GdkEventButton *ev, gpointer d) {
     (void)w; (void)d;
     int moved = hypot(ev->x - A.px0, ev->y - A.py0) > 3;
+    if (ev->button == 1 && !moved && A.mode == 1) {
+        int row, k = vizier_pick(&A.proj, ev->x, ev->y, 2.5 * A.mm, &row);
+        if (k >= 0) {
+            /* an atlas star right there wins only if it is nearer */
+            double best = 1e9;
+            for (int i = 0; i < A.drawn.n; i++) {   /* stars only: a nebula covers what lies inside it */
+                const Drawn *dw = &A.drawn.items[i];
+                if (dw->kind != 1) best = fmin(best, hypot(dw->x - ev->x, dw->y - ev->y) - dw->r);
+            }
+            const CatRow *cr0 = &vizier_data(k)->rows[row]; double cx, cy; proj_xy(&A.proj, cr0->ra, cr0->dec, &cx, &cy);
+            if (hypot(cx - ev->x, cy - ev->y) <= fmax(best, 0) + 1) { show_cat_info(k, row); A.dragging = A.rotating = 0; return TRUE; }
+        }
+    }
     if (ev->button == 1 && !moved && cur_map()) {
         double ra, dec; proj_inv(&A.proj, ev->x, ev->y, &ra, &dec);
         if (in_view(cur_map(), ra, dec)) show_info_point(ra, dec, ev->x, ev->y);
@@ -2210,6 +2244,7 @@ static void sync_actions(void) {
         char t[16]; snprintf(t, sizeof t, "%.0f°", r->rot); gtk_label_set_text(GTK_LABEL(A.dial_lab), t);
         if (lk) gtk_action_set_sensitive(gtk_action_group_get_action(A.actions, "Color"), FALSE);
     }
+    if (A.mode == 1) sv_checks_sync();
     gtk_toggle_action_set_active(GTK_TOGGLE_ACTION(gtk_action_group_get_action(A.actions, "Night")), A.night);
     gtk_toggle_action_set_active(GTK_TOGGLE_ACTION(gtk_action_group_get_action(A.actions, "Full")), A.full);
     if (A.dial) gtk_widget_queue_draw(A.dial);
@@ -2449,10 +2484,22 @@ static void fov_text(double fov, char *o, size_t n) {
     if (fov >= 1) snprintf(o, n, "%.2f°", fov); else snprintf(o, n, "%.1f′", fov * 60);
 }
 
+static void cat_status(void);
+
+static void on_catalog_arrived(void) { cat_status(); queue_render(); }
+
+/* The circle of sky the window shows. */
+static void sv_circle(double *ra, double *dec, double *r) {
+    *ra = A.sv.ra; *dec = A.sv.dec;
+    double cra, cdec; proj_inv(&A.proj, 0, 0, &cra, &cdec);
+    *r = ang_sep(A.sv.ra, A.sv.dec, cra, cdec);
+}
+
 static gboolean sv_settle(gpointer d) {
     (void)d;
     A.sv_timer = 0;
-    fill_objects();
+    if (A.img_w > 0) { double ra, dec, r; sv_circle(&ra, &dec, &r); vizier_update(ra, dec, r, on_catalog_arrived); }
+    cat_status();
     save_sv();
     return FALSE;
 }
@@ -2618,6 +2665,7 @@ static void on_mode_page(GtkNotebook *nb, gpointer page, guint num, gpointer d) 
     A.mode = m;
     A.has_sel = 0; A.drawing = 0; A.dragging = A.rotating = 0;
     info_set(A.mode == 1 ? SV_HELP : (cur_map() ? INFO_HELP : ""));
+    side_for_mode();
     sync_actions();
     if (A.mode == 1) sv_moved(); else { fill_objects(); queue_render(); }
     update_status(0, 0, 0);
@@ -2775,9 +2823,11 @@ static void sv_draw_print(cairo_t *cr, double w, double h, double mm) {
     o.adaptive_size = 1; o.edge_labels = r->edge_labels;
     o.dso_per_cm2 = st->density * (r->density > 0 ? r->density : 1) / st->dso_ratio;
     int keep = A.img_variant; A.img_variant = SKYIMG_PRINT;
-    if (A.sv.images && A.sv.images->n) o.backdrop = sv_backdrop;
+    o.stars = A.sv_show[0]; o.dso = A.sv_show[1]; o.labels = A.sv_show[2];
+    if (A.sv_show[4] && A.sv.images && A.sv.images->n) o.backdrop = sv_backdrop;
     render_chart(cr, w, h, &p, &A.sky, st, pal, &o, mm, A.mlim, NULL);
-    if (r->notes && r->notes->n) draw_notes(cr, r, &p, pal, mm);
+    vizier_draw(cr, &p, w, h, mm, A.sv_show[2], 0);
+    if (A.sv_show[3] && r->notes && r->notes->n) draw_notes(cr, r, &p, pal, mm);
     A.img_variant = keep;
     /* north and east, bottom right */
     double cx = w - 9 * mm, cy = h - 9 * mm, L = 5 * mm, vra, vdec;
@@ -2893,6 +2943,162 @@ static void sv_menu_items(GtkWidget *m, double ra, double dec) {
     menu_add(m, "_Nuevo campo de trabajo aquí", G_CALLBACK(sv_new_field), NULL);
     menu_add(m, "_Guardar el campo", G_CALLBACK(on_field_save), GINT_TO_POINTER(0));
     menu_add(m, "_Exportar el campo para imprimir (PDF)…", G_CALLBACK(on_sv_export_pdf), NULL);
+}
+
+/* ----- the right-hand panel in SkyView: what is shown, and the online catalogues ----- */
+
+enum { CT_ON, CT_NAME, CT_STATUS, CT_IDX, CT_TOGGLE, CT_N };
+static const char *SHOW_NAMES[8] = { "Estrellas", "Objetos", "Etiquetas", "Anotaciones", "Imágenes de fondo", "Grilla", "Límites", "Vía Láctea" };
+static const char *SHOW_TIPS[8] = {
+    "Las estrellas del atlas (catálogo propio y paquetes Gaia instalados)", "Nebulosas, cúmulos y galaxias del atlas",
+    "Nombres de estrellas, objetos y catálogos", "Oculares, campos de CCD, rectas, caminos y textos",
+    "Las imágenes del cielo bajadas (DSS y otras)", "Grilla de coordenadas", "Límites de las constelaciones", "Vía Láctea" };
+
+static int *layer_flag(int i) {
+    MapRecipe *r = &A.sv;
+    return i == 5 ? &r->grid : i == 6 ? &r->boundaries : i == 7 ? &r->milky_way : &A.sv_show[i];
+}
+
+static void sv_checks_sync(void) {
+    if (!A.sv_checks[0]) return;
+    A.updating++;
+    for (int i = 0; i < 8; i++) gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(A.sv_checks[i]), *layer_flag(i));
+    A.updating--;
+}
+
+static void on_show_check(GtkToggleButton *b, gpointer d) {
+    if (A.updating) return;
+    int i = GPOINTER_TO_INT(d);
+    *layer_flag(i) = gtk_toggle_button_get_active(b);
+    if (i >= 5) { sync_actions(); save_sv(); } else save_settings();
+    queue_render();
+}
+
+static void cat_status(void) {
+    if (!A.cat_store) return;
+    double ra, dec, r = 0;
+    if (A.img_w > 0) sv_circle(&ra, &dec, &r);
+    GtkTreeIter g, it;
+    GtkTreeModel *m = GTK_TREE_MODEL(A.cat_store);
+    if (!gtk_tree_model_get_iter_first(m, &g)) return;
+    do {
+        if (!gtk_tree_model_iter_children(m, &it, &g)) continue;
+        do {
+            int k; gtk_tree_model_get(m, &it, CT_IDX, &k, -1);
+            const CatDef *d = vizier_def(k); CatData *c = vizier_data(k);
+            char t[64] = "";
+            if (c->on) {
+                if (c->pending) snprintf(t, sizeof t, "bajando…");
+                else if (2 * r > d->max_fov * 1.42) snprintf(t, sizeof t, "acercá a < %g°", d->max_fov);
+                else if (c->failed) snprintf(t, sizeof t, "sin respuesta");
+                else if (c->qr > 0) snprintf(t, sizeof t, "%d", c->shown);
+            }
+            gtk_tree_store_set(A.cat_store, &it, CT_ON, c->on, CT_STATUS, t, -1);
+        } while (gtk_tree_model_iter_next(m, &it));
+    } while (gtk_tree_model_iter_next(m, &g));
+}
+
+static void on_cat_toggled(GtkCellRendererToggle *cell, gchar *path, gpointer d) {
+    (void)cell; (void)d;
+    GtkTreeIter it;
+    if (!gtk_tree_model_get_iter_from_string(GTK_TREE_MODEL(A.cat_store), &it, path)) return;
+    int k; gtk_tree_model_get(GTK_TREE_MODEL(A.cat_store), &it, CT_IDX, &k, -1);
+    if (k < 0) return;
+    CatData *c = vizier_data(k);
+    c->on = !c->on;
+    if (c->on && A.img_w > 0) { double ra, dec, r; sv_circle(&ra, &dec, &r); vizier_update(ra, dec, r, on_catalog_arrived); }
+    save_settings();
+    cat_status();
+    queue_render();
+}
+
+static GtkWidget *build_sv_side(void) {
+    GtkWidget *box = gtk_vbox_new(FALSE, 0);
+    /* what is shown */
+    GtkWidget *t = gtk_table_new(4, 2, TRUE);
+    gtk_container_set_border_width(GTK_CONTAINER(t), 2);
+    for (int i = 0; i < 8; i++) {
+        A.sv_checks[i] = gtk_check_button_new_with_label(SHOW_NAMES[i]);
+        gtk_widget_set_tooltip_text(A.sv_checks[i], SHOW_TIPS[i]);
+        g_signal_connect(A.sv_checks[i], "toggled", G_CALLBACK(on_show_check), GINT_TO_POINTER(i));
+        gtk_table_attach(GTK_TABLE(t), A.sv_checks[i], i % 2, i % 2 + 1, i / 2, i / 2 + 1, GTK_FILL, 0, 0, 0);
+    }
+    gtk_box_pack_start(GTK_BOX(box), framed(" Mostrar ", t), FALSE, FALSE, 0);
+    /* the online catalogues, by subject */
+    A.cat_store = gtk_tree_store_new(CT_N, G_TYPE_BOOLEAN, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_INT, G_TYPE_BOOLEAN);
+    GtkTreeIter g, it; const char *group = NULL;
+    for (int k = 0; k < vizier_count(); k++) {
+        const CatDef *d = vizier_def(k);
+        if (!group || strcmp(group, d->group)) {
+            group = d->group;
+            char *e = g_markup_printf_escaped("<b>%s</b>", group);
+            gtk_tree_store_append(A.cat_store, &g, NULL);
+            gtk_tree_store_set(A.cat_store, &g, CT_ON, FALSE, CT_NAME, e, CT_STATUS, "", CT_IDX, -1, CT_TOGGLE, FALSE, -1);
+            g_free(e);
+        }
+        char *e = g_markup_escape_text(d->name, -1);
+        gtk_tree_store_append(A.cat_store, &it, &g);
+        gtk_tree_store_set(A.cat_store, &it, CT_ON, vizier_data(k)->on, CT_NAME, e, CT_STATUS, "", CT_IDX, k, CT_TOGGLE, TRUE, -1);
+        g_free(e);
+    }
+    GtkWidget *tv = gtk_tree_view_new_with_model(GTK_TREE_MODEL(A.cat_store));
+    gtk_tree_view_set_headers_visible(GTK_TREE_VIEW(tv), FALSE);
+    gtk_tree_view_set_enable_search(GTK_TREE_VIEW(tv), FALSE);
+    gtk_tree_view_set_level_indentation(GTK_TREE_VIEW(tv), 0);
+    gtk_tree_view_set_show_expanders(GTK_TREE_VIEW(tv), FALSE);   /* the groups are headings, always open */
+    GtkCellRenderer *tg = gtk_cell_renderer_toggle_new();
+    g_signal_connect(tg, "toggled", G_CALLBACK(on_cat_toggled), NULL);
+    GtkTreeViewColumn *c0 = gtk_tree_view_column_new_with_attributes("", tg, "active", CT_ON, "visible", CT_TOGGLE, NULL);
+    gtk_tree_view_append_column(GTK_TREE_VIEW(tv), c0);
+    GtkCellRenderer *tn = gtk_cell_renderer_text_new();
+    g_object_set(tn, "ellipsize", PANGO_ELLIPSIZE_END, "ypad", 1, NULL);
+    GtkTreeViewColumn *c1 = gtk_tree_view_column_new_with_attributes("", tn, "markup", CT_NAME, NULL);
+    gtk_tree_view_column_set_expand(c1, TRUE);
+    gtk_tree_view_append_column(GTK_TREE_VIEW(tv), c1);
+    GtkCellRenderer *ts = gtk_cell_renderer_text_new();
+    g_object_set(ts, "xalign", 1.0, "foreground", "#777777", "scale", 0.85, NULL);
+    gtk_tree_view_append_column(GTK_TREE_VIEW(tv), gtk_tree_view_column_new_with_attributes("", ts, "text", CT_STATUS, NULL));
+    gtk_tree_view_expand_all(GTK_TREE_VIEW(tv));
+    gtk_widget_set_tooltip_text(tv, "Catálogos de VizieR (CDS), bajados para el campo que se ve cuando se acerca lo bastante; "
+                                    "clic en un objeto para ver sus datos");
+    GtkWidget *sc = scrolled(tv);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sc), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_box_pack_start(GTK_BOX(box), framed(" Catálogos en línea ", sc), TRUE, TRUE, 0);
+    return box;
+}
+
+/* SkyView puts its panel where Mapas has the object list. */
+static void side_for_mode(void) {
+    if (!A.sv_panel) return;
+    if (A.mode == 1) { gtk_widget_hide(A.objlist_frame); gtk_widget_show(A.sv_panel); sv_checks_sync(); cat_status(); }
+    else { gtk_widget_hide(A.sv_panel); gtk_widget_show(A.objlist_frame); }
+}
+
+/* An object of an online catalogue: its own columns, as VizieR gives them. */
+static void show_cat_info(int k, int row) {
+    const CatDef *d = vizier_def(k); CatData *c = vizier_data(k);
+    const CatRow *r = &c->rows[row];
+    GString *g = g_string_new(NULL);
+    char *lab = g_markup_escape_text(r->label[0] ? r->label : d->name, -1), *cn = g_markup_escape_text(d->name, -1);
+    g_string_append_printf(g, "<big><b>%s</b></big>   <span foreground=\"#777777\">%s · VizieR %s</span>\n", lab, cn, d->source);
+    g_free(lab); g_free(cn);
+    char ra[32], de[32]; fmt_ra(r->ra, ra, sizeof ra); fmt_dec(r->dec, de, sizeof de);
+    g_string_append_printf(g, "<span foreground=\"#777777\">AR</span> %s   <span foreground=\"#777777\">Dec</span> %s", ra, de);
+    gchar **f = g_strsplit(r->row, "\t", -1);
+    int shown = 0;
+    for (int i = 0; f[i] && i < c->ncols && shown < 14; i++) {
+        if (c->cols[i][0] == '_') continue;
+        g_strstrip(f[i]);
+        if (!f[i][0]) continue;
+        char *kk = g_markup_escape_text(c->cols[i], -1), *vv = g_markup_escape_text(f[i], -1);
+        g_string_append_printf(g, "%s<span foreground=\"#777777\">%s</span> %s", shown == 5 ? "\n" : "   ", kk, vv);
+        g_free(kk); g_free(vv); shown++;
+    }
+    g_strfreev(f);
+    info_set(g->str);
+    g_string_free(g, TRUE);
+    A.has_sel = 1; A.sel_ra = r->ra; A.sel_dec = r->dec;
+    queue_render();
 }
 
 static void build_window(void) {
@@ -3120,7 +3326,12 @@ static void build_window(void) {
     gtk_tree_view_set_enable_search(GTK_TREE_VIEW(A.objects_view), FALSE);
     A.objects_frame = gtk_vbox_new(FALSE, 0);
     gtk_box_pack_start(GTK_BOX(A.objects_frame), A.sliders, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(A.objects_frame), framed(" Objetos en el mapa ", objs), TRUE, TRUE, 0);
+    A.objlist_frame = framed(" Objetos en el mapa ", objs);
+    gtk_box_pack_start(GTK_BOX(A.objects_frame), A.objlist_frame, TRUE, TRUE, 0);
+    A.sv_panel = build_sv_side();
+    gtk_box_pack_start(GTK_BOX(A.objects_frame), A.sv_panel, TRUE, TRUE, 0);
+    gtk_widget_show_all(A.sv_panel);
+    gtk_widget_set_no_show_all(A.sv_panel, TRUE);   /* SkyView shows it in place of the object list */
     gtk_widget_set_size_request(A.objects_frame, 250, -1);
 
     /* the information of the chosen object, in a few lines under the chart */
@@ -3317,6 +3528,7 @@ int main(int argc, char **argv) {
     const char *xdg = getenv("XDG_CONFIG_HOME");
     if (xdg && *xdg) snprintf(A.confdir, sizeof A.confdir, "%s/uranographia", xdg);
     else snprintf(A.confdir, sizeof A.confdir, "%s/.config/uranographia", getenv("HOME") ? getenv("HOME") : ".");
+    for (int i = 0; i < 5; i++) A.sv_show[i] = 1;   /* SkyView shows everything until told otherwise */
     load_settings();
     int splash = have_display && !A.no_splash;
     if (argc > 1) splash = 0;   /* only plain starts show it */
@@ -3353,7 +3565,8 @@ int main(int argc, char **argv) {
         MapRecipe *f = A.cur_field ? maps_get(&A.fields, A.cur_field) : NULL;
         if (f) { A.sv.notes = f->notes; A.sv.images = f->images; } else A.cur_field = 0;
         char *idir = g_path_get_dirname(A.sky.packdir), *ip = g_build_filename(idir, "images", NULL);
-        skyimg_set_dir(ip); g_free(ip); g_free(idir);
+        skyimg_set_dir(ip); g_free(ip);
+        char *cp = g_build_filename(idir, "catalogs", NULL); vizier_set_dir(cp); g_free(cp); g_free(idir);
         if (A.sv.mlim > sky_reach(&A.sky) || A.sv.mlim <= 0) A.sv.mlim = sky_reach(&A.sky);
         if (A.ccd_um <= 0) {   /* a first CCD: 1/2.8" sensor of 3864 × 2192 px of 1.45 µm at 1200 mm */
             A.ccd_px_w = 3864; A.ccd_px_h = 2192; A.ccd_um = 1.45; A.ccd_focal = 1200;
@@ -3389,6 +3602,7 @@ int main(int argc, char **argv) {
     open_map(A.cur);
     if (splash) splash_close();
     gtk_widget_show_all(A.win);   /* (showing the notebook "switches" it to its first page: not a choice of mode) */
+    side_for_mode();
     if (A.mode == 1) {   /* a GTK2 notebook only turns to pages already shown */
         gtk_notebook_set_current_page(GTK_NOTEBOOK(A.notebook), 1);
         info_set(SV_HELP);
