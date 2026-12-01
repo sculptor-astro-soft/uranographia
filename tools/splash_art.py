@@ -1,0 +1,380 @@
+#!/usr/bin/env python3
+"""
+Medallions for the start-up windows of the Sculptor Astro Soft desktop apps: one family, engraved in gold on night
+blue, each echoing the old work its app is named after.
+
+    uranographia    a star chart (Bode's Uranographia): Orion and its neighbours, real stars and figures
+    photometria     a frame of stars with the aperture rings, and the light curve they give
+    astrographia    a plate with its reticle, a moving object at three times, and its orbit behind
+    heliographia    the Sun with its heliographic grid and groups of spots (the old projection drawings)
+    selenographia   the Moon at first quarter, terminator and craters (Hevelius' Selenographia)
+
+Usage: tools/splash_art.py [DATA_SKY_DIR] [OUT_DIR]   →  OUT_DIR/<app>.svg (then rsvg-convert makes the PNGs)
+"""
+import csv, json, math, os, random, sys
+
+SKY = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), '..', 'data', 'sky')
+OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(__file__), '..', 'art', 'splash')
+S = 336                      # drawn at twice the size it is shown
+C = S / 2
+R = 150                      # radius of the medallion
+RI = 132                     # radius of the picture inside the rings
+GOLD = '#d9b054'
+GOLD2 = '#a8843a'
+CREAM = '#f1e6c8'
+NIGHT = '#0b1220'
+D = math.pi / 180
+
+
+def head(extra_defs=''):
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{S}" height="{S}" viewBox="0 0 {S} {S}">
+<defs>
+  <radialGradient id="sky" cx="50%" cy="45%" r="60%">
+    <stop offset="0" stop-color="#16233b"/><stop offset="1" stop-color="{NIGHT}"/>
+  </radialGradient>
+  <clipPath id="inside"><circle cx="{C}" cy="{C}" r="{RI}"/></clipPath>
+  {extra_defs}
+</defs>
+<circle cx="{C}" cy="{C}" r="{R}" fill="url(#sky)"/>
+'''
+
+
+def frame():
+    """The rim shared by all: two gold rings and a scale of degrees between them, like an astrolabe."""
+    out = [f'<circle cx="{C}" cy="{C}" r="{R}" fill="none" stroke="{GOLD}" stroke-width="3"/>',
+           f'<circle cx="{C}" cy="{C}" r="{R - 6}" fill="none" stroke="{GOLD}" stroke-width="0.8"/>',
+           f'<circle cx="{C}" cy="{C}" r="{RI + 1}" fill="none" stroke="{GOLD}" stroke-width="1.4"/>']
+    for k in range(0, 360, 5):
+        a = k * D
+        l = 7 if k % 30 == 0 else 4 if k % 10 == 0 else 2.5
+        r0 = R - 6
+        out.append(f'<line x1="{C + r0 * math.cos(a):.2f}" y1="{C + r0 * math.sin(a):.2f}" '
+                   f'x2="{C + (r0 - l) * math.cos(a):.2f}" y2="{C + (r0 - l) * math.sin(a):.2f}" '
+                   f'stroke="{GOLD}" stroke-width="{1.1 if k % 30 == 0 else 0.7}"/>')
+    # four small stars at the cardinal points of the rim
+    for k in range(4):
+        a = k * math.pi / 2 - math.pi / 2
+        x, y = C + (R - 3) * math.cos(a), C + (R - 3) * math.sin(a)
+        out.append(star_shape(x, y, 4.2, 1.6, GOLD))
+    return '\n'.join(out)
+
+
+def star_shape(x, y, r1, r2, col, n=4, rot=-90):
+    pts = []
+    for i in range(2 * n):
+        a = (rot + i * 180 / n) * D
+        r = r1 if i % 2 == 0 else r2
+        pts.append(f'{x + r * math.cos(a):.2f},{y + r * math.sin(a):.2f}')
+    return f'<polygon points="{" ".join(pts)}" fill="{col}"/>'
+
+
+def save(name, body, extra_defs=''):
+    os.makedirs(OUT, exist_ok=True)
+    with open(os.path.join(OUT, name + '.svg'), 'w') as f:
+        f.write(head(extra_defs) + f'<g clip-path="url(#inside)">\n{body}\n</g>\n' + frame() + '\n</svg>\n')
+
+
+# ---------------------------------------------------------------- uranographia
+
+def stereo(ra, dec, ra0, dec0, scale):
+    ra, dec, ra0, dec0 = ra * D, dec * D, ra0 * D, dec0 * D
+    c = math.sin(dec0) * math.sin(dec) + math.cos(dec0) * math.cos(dec) * math.cos(ra - ra0)
+    k = 2 / (1 + c)
+    x = -k * math.cos(dec) * math.sin(ra - ra0)
+    y = -k * (math.cos(dec0) * math.sin(dec) - math.sin(dec0) * math.cos(dec) * math.cos(ra - ra0))
+    return C + scale * x, C + scale * y, c
+
+
+def uranographia():
+    ra0, dec0, sc = 86.0, 4.0, 255
+    out = []
+    # graticule: hours and ten-degree parallels
+    for h in range(0, 24):
+        pts = [stereo(h * 15, d, ra0, dec0, sc) for d in range(-80, 81, 2)]
+        out.append(polyline([(x, y) for x, y, c in pts if c > -0.2], GOLD2, 0.6, opacity=0.55))
+    for dec in range(-80, 81, 10):
+        pts = [stereo(r, dec, ra0, dec0, sc) for r in range(0, 361, 2)]
+        out.append(polyline([(x, y) for x, y, c in pts if c > -0.2], GOLD2, 1.0 if dec == 0 else 0.6, opacity=0.55))
+    # the ecliptic, dashed
+    eps = 23.44 * D
+    pts = []
+    for l in range(0, 361, 2):
+        lam = l * D
+        ra = math.atan2(math.sin(lam) * math.cos(eps), math.cos(lam)) / D % 360
+        dec = math.asin(math.sin(eps) * math.sin(lam)) / D
+        x, y, c = stereo(ra, dec, ra0, dec0, sc)
+        if c > 0: pts.append((x, y))
+    out.append(polyline(pts, GOLD, 1.0, dash='5 4', opacity=0.8))
+    # constellation figures of the region
+    lines = json.load(open(os.path.join(SKY, 'lines.json')))
+    for f in lines['features']:
+        if f['id'] not in ('Ori', 'Tau', 'Gem', 'Mon', 'CMa', 'CMi', 'Lep', 'Eri', 'Aur'):
+            continue
+        for seg in f['coordinates']:
+            p = [stereo(ra % 360, dec, ra0, dec0, sc) for ra, dec in seg]
+            out.append(polyline([(x, y) for x, y, c in p if c > 0], GOLD, 1.1, opacity=0.9))
+    # stars, sized by magnitude, a dark ring to sit on the lines
+    with open(os.path.join(SKY, 'stars.csv')) as fh:
+        rd = csv.DictReader(fh)
+        stars = [(float(r['ra']), float(r['dec']), float(r['mag'])) for r in rd]
+    for ra, dec, m in sorted(stars, key=lambda s: -s[2]):
+        if m > 5.6:
+            continue
+        x, y, c = stereo(ra, dec, ra0, dec0, sc)
+        if c < 0.3 or math.hypot(x - C, y - C) > RI + 4:
+            continue
+        r = max(0.7, 4.6 - 0.75 * (m + 1))
+        out.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{r + 0.9:.2f}" fill="{NIGHT}"/>')
+        out.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{r:.2f}" fill="{CREAM}"/>')
+    # the names, in spaced capitals as on the old plates
+    for name, ra, dec in (('ORION', 80.5, 13.0), ('TAURUS', 66.0, 22.0), ('GEMINI', 100.0, 27.0), ('MONOCEROS', 101.0, -3.5),
+                          ('LEPUS', 84.0, -21.5), ('ERIDANUS', 69.0, -11.0)):
+        x, y, c = stereo(ra, dec, ra0, dec0, sc)
+        hw = len(name) * 4.6 + 4   # half its width, spacing included
+        for _ in range(40):   # pulled toward the centre until both ends are inside
+            if math.hypot(x - hw - C, y - C) < RI - 8 and math.hypot(x + hw - C, y - C) < RI - 8: break
+            x += (C - x) * 0.06; y += (C - y) * 0.06
+        if c > 0.3:
+            out.append(f'<text x="{x:.1f}" y="{y:.1f}" fill="{GOLD}" fill-opacity="0.85" font-family="serif" font-size="9.5" '
+                       f'letter-spacing="2.2" text-anchor="middle">{name}</text>')
+    # the Orion Nebula, engraved as a little cloud
+    x, y, _ = stereo(83.82, -5.39, ra0, dec0, sc)
+    out.append(f'<ellipse cx="{x:.1f}" cy="{y:.1f}" rx="5" ry="3.6" fill="none" stroke="{GOLD}" stroke-width="0.8" '
+               f'stroke-dasharray="1.4 1.2" transform="rotate(-30 {x:.1f} {y:.1f})"/>')
+    save('uranographia', '\n'.join(out))
+
+
+def polyline(pts, col, w, dash=None, opacity=1.0):
+    if len(pts) < 2:
+        return ''
+    d = ' '.join(f'{x:.2f},{y:.2f}' for x, y in pts)
+    extra = f' stroke-dasharray="{dash}"' if dash else ''
+    return f'<polyline points="{d}" fill="none" stroke="{col}" stroke-width="{w}" stroke-opacity="{opacity}" ' \
+           f'stroke-linecap="round" stroke-linejoin="round"{extra}/>'
+
+
+# ---------------------------------------------------------------- photometria
+
+def soft_star(x, y, r):
+    return f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{r * 2.2:.2f}" fill="url(#psf)"/>' \
+           f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{r * 0.55:.2f}" fill="{CREAM}"/>'
+
+
+def photometria():
+    rnd = random.Random(7)
+    defs = f'''<radialGradient id="psf"><stop offset="0" stop-color="{CREAM}" stop-opacity="0.95"/>
+      <stop offset="0.35" stop-color="{CREAM}" stop-opacity="0.45"/><stop offset="1" stop-color="{CREAM}" stop-opacity="0"/></radialGradient>'''
+    out = []
+    # the frame of the sensor, with its pixel grid barely there
+    x0, y0, w, h = C - 92, C - 104, 184, 124
+    out.append(f'<rect x="{x0}" y="{y0}" width="{w}" height="{h}" fill="#05080f" stroke="{GOLD}" stroke-width="1.2"/>')
+    for i in range(1, 23):
+        out.append(f'<line x1="{x0 + i * w / 23:.1f}" y1="{y0}" x2="{x0 + i * w / 23:.1f}" y2="{y0 + h}" stroke="{GOLD2}" stroke-width="0.3" stroke-opacity="0.35"/>')
+    for i in range(1, 16):
+        out.append(f'<line x1="{x0}" y1="{y0 + i * h / 16:.1f}" x2="{x0 + w}" y2="{y0 + i * h / 16:.1f}" stroke="{GOLD2}" stroke-width="0.3" stroke-opacity="0.35"/>')
+    for _ in range(46):
+        sx, sy = x0 + rnd.uniform(6, w - 6), y0 + rnd.uniform(6, h - 6)
+        out.append(soft_star(sx, sy, rnd.choice([0.8, 1.0, 1.2, 1.5, 2.0, 2.6])))
+    # the variable, its comparison and their apertures
+    for (sx, sy, r, lab) in ((C - 22, C - 48, 3.6, 'V'), (C + 48, C - 70, 3.0, 'C')):
+        out.append(soft_star(sx, sy, r))
+        out.append(f'<circle cx="{sx}" cy="{sy}" r="9" fill="none" stroke="{GOLD}" stroke-width="1.2"/>')
+        out.append(f'<circle cx="{sx}" cy="{sy}" r="14" fill="none" stroke="{GOLD}" stroke-width="0.7" stroke-dasharray="2 2"/>')
+        out.append(f'<circle cx="{sx}" cy="{sy}" r="19" fill="none" stroke="{GOLD}" stroke-width="0.7" stroke-dasharray="2 2"/>')
+        out.append(f'<text x="{sx + 15}" y="{sy - 14}" fill="{GOLD}" font-family="serif" font-style="italic" font-size="11">{lab}</text>')
+    # the light curve below: an eclipse
+    gx0, gy0, gw, gh = C - 92, C + 34, 184, 66
+    out.append(f'<line x1="{gx0}" y1="{gy0 + gh}" x2="{gx0 + gw}" y2="{gy0 + gh}" stroke="{GOLD}" stroke-width="1"/>')
+    out.append(f'<line x1="{gx0}" y1="{gy0}" x2="{gx0}" y2="{gy0 + gh}" stroke="{GOLD}" stroke-width="1"/>')
+    for i in range(1, 9):
+        tx = gx0 + i * gw / 9
+        out.append(f'<line x1="{tx:.1f}" y1="{gy0 + gh}" x2="{tx:.1f}" y2="{gy0 + gh - 3}" stroke="{GOLD}" stroke-width="0.8"/>')
+    pts = []
+    for i in range(70):
+        t = i / 69
+        depth = 0.75 * math.exp(-((t - 0.5) / 0.11) ** 2) + 0.18 * math.exp(-((t - 0.04) / 0.07) ** 2) + 0.18 * math.exp(-((t - 0.96) / 0.07) ** 2)
+        y = gy0 + 10 + depth * (gh - 18) + rnd.gauss(0, 1.1)
+        x = gx0 + 6 + t * (gw - 12)
+        pts.append((x, y))
+        out.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="1.25" fill="{CREAM}"/>')
+    model = []
+    for i in range(120):
+        t = i / 119
+        depth = 0.75 * math.exp(-((t - 0.5) / 0.11) ** 2) + 0.18 * math.exp(-((t - 0.04) / 0.07) ** 2) + 0.18 * math.exp(-((t - 0.96) / 0.07) ** 2)
+        model.append((gx0 + 6 + t * (gw - 12), gy0 + 10 + depth * (gh - 18)))
+    out.append(polyline(model, GOLD, 1.0, opacity=0.8))
+    save('photometria', '\n'.join(out), defs)
+
+
+# ---------------------------------------------------------------- astrographia
+
+def astrographia():
+    rnd = random.Random(11)
+    out = []
+    # behind: the Sun, the Earth's orbit and the object's ellipse
+    sx, sy = C + 34, C + 40
+    out.append(f'<circle cx="{sx}" cy="{sy}" r="62" fill="none" stroke="{GOLD}" stroke-width="1" stroke-opacity="0.85"/>')
+    a, e, w = 112, 0.48, -28
+    c = a * e
+    b = a * math.sqrt(1 - e * e)
+    out.append(f'<ellipse cx="{sx - c * math.cos(w * D):.1f}" cy="{sy - c * math.sin(w * D):.1f}" rx="{a}" ry="{b:.1f}" '
+               f'transform="rotate({w} {sx - c * math.cos(w * D):.1f} {sy - c * math.sin(w * D):.1f})" fill="none" '
+               f'stroke="{GOLD}" stroke-width="1.3" stroke-dasharray="5 3"/>')
+    for k in range(12):   # rays of the Sun
+        aa = k * 30 * D
+        out.append(f'<line x1="{sx + 6 * math.cos(aa):.1f}" y1="{sy + 6 * math.sin(aa):.1f}" x2="{sx + 10 * math.cos(aa):.1f}" '
+                   f'y2="{sy + 10 * math.sin(aa):.1f}" stroke="{GOLD}" stroke-width="0.9"/>')
+    out.append(f'<circle cx="{sx}" cy="{sy}" r="4.5" fill="{GOLD}"/>')
+    ex, ey = sx + 62 * math.cos(200 * D), sy + 62 * math.sin(200 * D)
+    out.append(f'<circle cx="{ex:.1f}" cy="{ey:.1f}" r="3" fill="none" stroke="{CREAM}" stroke-width="1"/>')
+    out.append(f'<line x1="{ex - 3:.1f}" y1="{ey:.1f}" x2="{ex + 3:.1f}" y2="{ey:.1f}" stroke="{CREAM}" stroke-width="0.8"/>')
+    out.append(f'<line x1="{ex:.1f}" y1="{ey - 3:.1f}" x2="{ex:.1f}" y2="{ey + 3:.1f}" stroke="{CREAM}" stroke-width="0.8"/>')
+    # in front: the plate, tilted, with its stars and reticle
+    px, py, pw = C - 38, C - 36, 132
+    g = [f'<g transform="rotate(-8 {px} {py})">',
+         f'<rect x="{px - pw / 2}" y="{py - pw / 2}" width="{pw}" height="{pw}" fill="#05080f" fill-opacity="0.92" stroke="{GOLD}" stroke-width="1.3"/>']
+    for i in range(1, 8):
+        t = px - pw / 2 + i * pw / 8
+        g.append(f'<line x1="{t:.1f}" y1="{py - pw / 2}" x2="{t:.1f}" y2="{py + pw / 2}" stroke="{GOLD2}" stroke-width="0.35" stroke-opacity="0.5"/>')
+        t = py - pw / 2 + i * pw / 8
+        g.append(f'<line x1="{px - pw / 2}" y1="{t:.1f}" x2="{px + pw / 2}" y2="{t:.1f}" stroke="{GOLD2}" stroke-width="0.35" stroke-opacity="0.5"/>')
+    for _ in range(40):
+        x, y = px + rnd.uniform(-pw / 2 + 4, pw / 2 - 4), py + rnd.uniform(-pw / 2 + 4, pw / 2 - 4)
+        g.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{rnd.choice([0.8, 1.0, 1.3, 1.7, 2.3]):.1f}" fill="{CREAM}"/>')
+    # the moving object at three times
+    for i in range(3):
+        x, y = px - 34 + i * 27, py + 26 - i * 17
+        g.append(f'<circle cx="{x}" cy="{y}" r="1.8" fill="{CREAM}"/>')
+        g.append(f'<circle cx="{x}" cy="{y}" r="6" fill="none" stroke="{GOLD}" stroke-width="1.1"/>')
+        g.append(f'<text x="{x + 6}" y="{y + 13}" fill="{GOLD}" font-family="serif" font-style="italic" font-size="9">t{i + 1}</text>')
+    g.append(f'<line x1="{px - 34}" y1="{py + 26}" x2="{px + 20 + 14}" y2="{py - 8 - 9}" stroke="{GOLD}" stroke-width="0.8" stroke-dasharray="2.5 2"/>')
+    # reticle with its scale
+    g.append(f'<line x1="{px - pw / 2}" y1="{py}" x2="{px + pw / 2}" y2="{py}" stroke="{GOLD}" stroke-width="0.7"/>')
+    g.append(f'<line x1="{px}" y1="{py - pw / 2}" x2="{px}" y2="{py + pw / 2}" stroke="{GOLD}" stroke-width="0.7"/>')
+    for i in range(-6, 7):
+        if i == 0: continue
+        l = 4 if i % 2 == 0 else 2
+        g.append(f'<line x1="{px + i * 9}" y1="{py - l}" x2="{px + i * 9}" y2="{py + l}" stroke="{GOLD}" stroke-width="0.7"/>')
+        g.append(f'<line x1="{px - l}" y1="{py + i * 9}" x2="{px + l}" y2="{py + i * 9}" stroke="{GOLD}" stroke-width="0.7"/>')
+    g.append('</g>')
+    out += g
+    save('astrographia', '\n'.join(out))
+
+
+# ---------------------------------------------------------------- heliographia
+
+def heliographia():
+    rnd = random.Random(3)
+    rs = 112
+    defs = f'''<radialGradient id="limb" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#f6e7b8"/><stop offset="0.7" stop-color="#e9c97a"/><stop offset="1" stop-color="#b98a3a"/></radialGradient>'''
+    out = [f'<circle cx="{C}" cy="{C}" r="{rs}" fill="url(#limb)"/>']
+    B0, P = 5 * D, -12 * D   # tilt of the axis toward us, and its position angle
+
+    def helio(lat, lon):
+        """Heliographic latitude, longitude from the central meridian → disc (x, y), visible."""
+        lat, lon = lat * D, lon * D
+        x = math.cos(lat) * math.sin(lon)
+        y = math.sin(lat) * math.cos(B0) - math.cos(lat) * math.cos(lon) * math.sin(B0)
+        z = math.sin(lat) * math.sin(B0) + math.cos(lat) * math.cos(lon) * math.cos(B0)
+        xr = x * math.cos(P) - y * math.sin(P)
+        yr = x * math.sin(P) + y * math.cos(P)
+        return C + rs * xr, C - rs * yr, z
+    for lon in range(-90, 91, 15):
+        pts = [helio(lat, lon) for lat in range(-90, 91, 3)]
+        out.append(polyline([(x, y) for x, y, z in pts if z > 0], '#7a5420', 0.6, opacity=0.6))
+    for lat in range(-75, 76, 15):
+        pts = [helio(lat, lon) for lon in range(-90, 91, 3)]
+        out.append(polyline([(x, y) for x, y, z in pts if z > 0], '#7a5420', 1.0 if lat == 0 else 0.6, opacity=0.6))
+    # groups of spots in the royal zones: penumbra, umbra, and their pores
+
+    def spot(lat, lon, r):
+        x, y, z = helio(lat, lon)
+        if z < 0.15: return ''
+        fx = max(0.25, z)   # foreshortened toward the limb
+        ang = math.atan2(y - C, x - C) / D
+        s = f'<ellipse cx="{x:.1f}" cy="{y:.1f}" rx="{r * fx:.2f}" ry="{r:.2f}" transform="rotate({ang:.1f} {x:.1f} {y:.1f})" fill="#8a6a3a"/>'
+        s += f'<ellipse cx="{x:.1f}" cy="{y:.1f}" rx="{r * 0.5 * fx:.2f}" ry="{r * 0.5:.2f}" transform="rotate({ang:.1f} {x:.1f} {y:.1f})" fill="#2a1a0c"/>'
+        return s
+    for (lat, lon, n) in ((16, -38, 7), (-12, 10, 9), (22, 42, 4), (-20, -62, 3)):
+        out.append(spot(lat, lon, 6.5))
+        out.append(spot(lat - 1.5, lon + 9, 4.2))
+        for _ in range(n):
+            x, y, z = helio(lat + rnd.uniform(-3, 3), lon + rnd.uniform(-2, 8))
+            if z > 0.15:
+                out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{rnd.uniform(0.7, 1.3):.2f}" fill="#3a2610"/>')
+    out.append(f'<circle cx="{C}" cy="{C}" r="{rs}" fill="none" stroke="{GOLD}" stroke-width="1.6"/>')
+    # rays around the disc, between it and the rings
+    for k in range(48):
+        a = k * 7.5 * D
+        l = 9 if k % 2 == 0 else 5
+        out.append(f'<line x1="{C + (rs + 4) * math.cos(a):.1f}" y1="{C + (rs + 4) * math.sin(a):.1f}" '
+                   f'x2="{C + (rs + 4 + l) * math.cos(a):.1f}" y2="{C + (rs + 4 + l) * math.sin(a):.1f}" stroke="{GOLD}" stroke-width="1"/>')
+    # N and the axis
+    nx, ny, _ = helio(90, 0)
+    out.append(f'<text x="{nx - 4:.1f}" y="{ny - 6:.1f}" fill="#5a3a14" font-family="serif" font-size="11" font-weight="bold">N</text>')
+    save('heliographia', '\n'.join(out), defs)
+
+
+# ---------------------------------------------------------------- selenographia
+
+def selenographia():
+    rnd = random.Random(5)
+    rm = 112
+    defs = f'''<clipPath id="lit"><path d="{lit_path(rm)}"/></clipPath>
+      <radialGradient id="moon" cx="45%" cy="45%" r="60%"><stop offset="0" stop-color="#f4ead0"/><stop offset="1" stop-color="#d8c79c"/></radialGradient>'''
+    out = [f'<circle cx="{C}" cy="{C}" r="{rm}" fill="#1a2438"/>']   # the night side, in earthshine
+    out.append(f'<path d="{lit_path(rm)}" fill="url(#moon)"/>')
+    lit = []
+    # maria, as engraved darker patches (first quarter: the eastern half, north up)
+    # Serenitatis, Tranquillitatis, Crisium, Fecunditatis, Nectaris, Frigoris (east half, north up)
+    maria = [(0.26, -0.40, 0.17, 0.16), (0.42, -0.06, 0.20, 0.15), (0.75, -0.30, 0.10, 0.12), (0.63, 0.16, 0.11, 0.18),
+             (0.38, 0.32, 0.09, 0.09), (0.18, -0.74, 0.26, 0.05)]
+    for (mx, my, ax, ay) in maria:
+        cx, cy = C + mx * rm, C + my * rm
+        pts = []
+        for k in range(24):
+            a = k * 15 * D
+            f = 1 + 0.08 * math.sin(3 * a + mx * 9) + 0.05 * math.cos(5 * a + my * 7)
+            pts.append((cx + ax * rm * f * math.cos(a), cy + ay * rm * f * math.sin(a)))
+        d = 'M' + ' L'.join(f'{x:.1f},{y:.1f}' for x, y in pts) + ' Z'
+        lit.append(f'<path d="{d}" fill="#a89569" fill-opacity="0.5"/>')
+    # craters: rims lit toward the Sun (east), shadow toward the terminator, thicker near it
+    for _ in range(70):
+        a, rr = rnd.uniform(-math.pi / 2, math.pi / 2), math.sqrt(rnd.uniform(0, 1)) * 0.95
+        x, y = C + rr * rm * math.cos(a), C + rr * rm * math.sin(a)
+        if x < C - 2: continue
+        r = rnd.choice([1.5, 2, 2.5, 3, 4, 5.5])
+        near = max(0, 1 - (x - C) / (0.45 * rm))
+        lit.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r}" fill="none" stroke="#8a7650" stroke-width="{0.5 + 0.5 * near:.2f}"/>')
+        lit.append(f'<path d="M{x:.1f},{y - r:.1f} A{r},{r} 0 0 0 {x:.1f},{y + r:.1f} A{r * 0.55:.1f},{r} 0 0 1 {x:.1f},{y - r:.1f} Z" '
+                   f'fill="#5a4a30" fill-opacity="{0.35 + 0.5 * near:.2f}"/>')
+    # a bright ray crater in the south (Tycho), and stippling over the lit side
+    tx, ty = C + 0.12 * rm, C + 0.70 * rm
+    for k in range(9):
+        a = (k * 40 + 10) * D
+        lit.append(f'<line x1="{tx:.1f}" y1="{ty:.1f}" x2="{tx + 34 * math.cos(a):.1f}" y2="{ty + 34 * math.sin(a):.1f}" stroke="#fff8e6" stroke-width="1.2" stroke-opacity="0.55"/>')
+    lit.append(f'<circle cx="{tx:.1f}" cy="{ty:.1f}" r="4" fill="#fff8e6" stroke="#8a7650" stroke-width="0.8"/>')
+    for _ in range(900):
+        a, rr = rnd.uniform(-math.pi / 2, math.pi / 2), math.sqrt(rnd.uniform(0, 1))
+        x, y = C + rr * rm * math.cos(a), C + rr * rm * math.sin(a)
+        lit.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="0.45" fill="#7a6a48" fill-opacity="0.45"/>')
+    out.append('<g clip-path="url(#lit)">' + '\n'.join(lit) + '</g>')
+    out.append(f'<circle cx="{C}" cy="{C}" r="{rm}" fill="none" stroke="{GOLD}" stroke-width="1.6"/>')
+    # a few stars in the sky around it
+    for _ in range(30):
+        a, rr = rnd.uniform(0, 2 * math.pi), rnd.uniform(rm + 6, RI - 2)
+        out.append(f'<circle cx="{C + rr * math.cos(a):.1f}" cy="{C + rr * math.sin(a):.1f}" r="{rnd.choice([0.6, 0.8, 1.1]):.1f}" fill="{CREAM}"/>')
+    save('selenographia', '\n'.join(out), defs)
+
+
+def lit_path(rm):
+    """First quarter, a little past: the eastern half and a sliver of the western, bounded by the terminator."""
+    k = 0.18   # how far the terminator bulges west, as a fraction of the radius
+    return (f'M{C:.1f},{C - rm:.1f} A{rm},{rm} 0 0 1 {C:.1f},{C + rm:.1f} '
+            f'A{k * rm:.1f},{rm} 0 0 1 {C:.1f},{C - rm:.1f} Z')
+
+
+if __name__ == '__main__':
+    uranographia(); photometria(); astrographia(); heliographia(); selenographia()
+    print('medallions in', OUT)

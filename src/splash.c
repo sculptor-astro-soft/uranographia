@@ -60,7 +60,7 @@ static gboolean expose(GtkWidget *w, GdkEventExpose *ev, gpointer d) {
     cairo_set_source_rgb(cr, 0.95, 0.95, 0.95);
     text(cr, "Serif Bold 27", "Uranographia", x, 30, 0);
     gold(cr);
-    text(cr, "Sans 10.5", "Desktop · <i>Old-school star charts for observing</i>", x, 76, 0);
+    text(cr, "Sans 10.5", "<i>Old-school star charts for observing</i>", x, 76, 0);
     cairo_set_source_rgb(cr, 0.78, 0.80, 0.84);
     text(cr, "Sans 9.5", "Mapas estelares en la tradición de los grandes atlas impresos, para preparar la observación y "
                          "llevarlos al telescopio.",
@@ -87,7 +87,7 @@ static void pump(void) {
 
 void splash_show(const char *datadir, const char *version) {
     snprintf(ver, sizeof ver, "%s", version);
-    char *p = g_build_filename(datadir, "icons", "uranographia-168.png", NULL);
+    char *p = g_build_filename(datadir, "icons", "uranographia-splash.png", NULL);
     logo = gdk_pixbuf_new_from_file(p, NULL);
     g_free(p);
     win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
