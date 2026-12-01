@@ -242,7 +242,7 @@ int newmap_dialog(GtkWindow *win, const NewMapEnv *env, int mode, MapRecipe *r, 
     GtkWidget *stb = gtk_hbox_new(FALSE, 6);
     d->style = gtk_combo_box_new_text();
     for (int i = 0; i < env->nstyles; i++) {
-        char s[96]; snprintf(s, sizeof s, "%s — %s", env->styles[i].sigla, env->styles[i].name);
+        char s[200]; style_label(&env->styles[i], s, sizeof s);
         gtk_combo_box_append_text(GTK_COMBO_BOX(d->style), s);
     }
     d->version = gtk_combo_box_new_text();

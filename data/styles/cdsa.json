@@ -2,6 +2,8 @@
  "id": "cdsa",
  "sigla": "CDSA",
  "name": "James Mullaney y Wil Tirion",
+ "atlas": "Cambridge Double Star Atlas",
+ "authors": "Mullaney y Tirion",
  "ref": "Cambridge Double Star Atlas",
  "mlim": 7.5,
  "mag_step": 0.5,

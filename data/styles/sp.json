@@ -2,6 +2,8 @@
  "id": "sp",
  "sigla": "SP",
  "name": "Antonín Bečvář",
+ "atlas": "Atlas Coeli Skalnaté Pleso",
+ "authors": "Antonín Bečvář",
  "ref": "Atlas Coeli Skalnaté Pleso, época 1950.0 (1948)",
  "mlim": 7.75,
  "mag_step": 0.5,

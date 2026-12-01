@@ -436,7 +436,7 @@ static void group_of(const MapRecipe *r, char *key, size_t kn, char *label, size
     case 1: {
         const Style *st = style_by_id(r->style);
         snprintf(key, kn, "%d", style_index(r->style));
-        snprintf(label, ln, "%s · %s", st->sigla, st->name);
+        style_label(st, label, ln);
         break;
     }
     case 2: snprintf(key, kn, "%d", recipe_version(r)); snprintf(label, ln, "%s", VER[recipe_version(r)]); break;

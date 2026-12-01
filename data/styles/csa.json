@@ -2,6 +2,8 @@
  "id": "csa",
  "sigla": "CSA",
  "name": "Wil Tirion",
+ "atlas": "Cambridge Star Atlas",
+ "authors": "Wil Tirion",
  "ref": "Cambridge Star Atlas",
  "mlim": 6.5,
  "mag_step": 0.5,

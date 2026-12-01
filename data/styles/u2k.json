@@ -2,6 +2,8 @@
  "id": "u2k",
  "sigla": "U2K",
  "name": "Uranometria (Tirion, Rappaport, Lovi)",
+ "atlas": "Uranometria 2000.0",
+ "authors": "Tirion, Rappaport y Lovi",
  "ref": "Uranometria 2000.0 (1987)",
  "mlim": 9.75,
  "mag_step": 1.0,

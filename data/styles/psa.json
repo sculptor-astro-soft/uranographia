@@ -2,6 +2,8 @@
  "id": "psa",
  "sigla": "PSA",
  "name": "Roger W. Sinnott",
+ "atlas": "Pocket Sky Atlas",
+ "authors": "Roger W. Sinnott",
  "ref": "Sky & Telescope's Pocket Sky Atlas (2006)",
  "mlim": 7.6,
  "mag_step": 1.0,

@@ -2,6 +2,7 @@
 #ifndef URA_STYLE_H
 #define URA_STYLE_H
 
+#include <stddef.h>
 #include "json.h"
 
 typedef struct { double r, g, b; int ok; } Col;
@@ -17,6 +18,7 @@ typedef struct {
 
 typedef struct {
     char id[16], sigla[12], name[48], ref[96];
+    char atlas[64], authors[96];   /* "Sky Atlas 2000.0", "Wil Tirion": the style is shown as «Estilo atlas (authors)» */
     double mlim, mag_step, d_faint, ratio, d_max, density, native_scale, dso_ratio, halo, rays_mag;
     double table[32][2]; int ntable;
     char milkyway[8]; int mw_outline, figures;
@@ -42,6 +44,8 @@ int style_load(Style *s, const char *path);
 /* Palette by id ("desk", "field", "deluxe"…), or the first one. */
 const Palette *style_palette(const Style *s, const char *id);
 /* First palette that is not Field. */
+/* «Estilo Sky Atlas 2000.0 (Wil Tirion)» */
+void style_label(const Style *s, char *out, size_t n);
 const Palette *style_desk(const Style *s);
 const Palette *style_field(const Style *s);
 void palette_night(const Palette *in, Palette *out);
