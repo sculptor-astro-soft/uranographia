@@ -17,11 +17,14 @@ double aspect_ratio(Aspect a);   /* height / width */
  * Annotations left on a map for other observers. Positions are on the sky (J2000), so they follow the map when it
  * is mirrored or rotated, and their texts are always written the right way round.
  */
-typedef enum { NOTE_TEXT = 0, NOTE_MARK = 1, NOTE_CIRCLE = 2, NOTE_LINE = 3 } NoteType;
+/* LINE is a path (several points, arrow at the end); SEGMENT a plain straight line; RECT a CCD field. */
+typedef enum { NOTE_TEXT = 0, NOTE_MARK = 1, NOTE_CIRCLE = 2, NOTE_LINE = 3, NOTE_RECT = 4, NOTE_SEGMENT = 5 } NoteType;
+#define NOTE_NTYPES 6
 typedef struct {
     NoteType type;
-    double ra, dec;          /* text, mark, circle centre */
+    double ra, dec;          /* text, mark, circle and rectangle centre */
     double radius;           /* circle, arcmin */
+    double w, h, pa;         /* rectangle: width and height in arcmin, position angle of its height (N through E) */
     char text[96];           /* text, label of a mark or circle */
     int npts; double *pts;   /* line: ra, dec pairs */
 } Note;

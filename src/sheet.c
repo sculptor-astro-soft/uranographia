@@ -235,7 +235,24 @@ static double circle_px(const Proj *p, double ra, double dec, double arcmin) {
     return hypot(x1 - x0, y1 - y0);
 }
 
-static void draw_notes(cairo_t *cr, const MapRecipe *r, const Proj *p, const Palette *pal, double mm) {
+/* The corners of a CCD field on the sky, 4·n points (ra, dec pairs) along its sides: laid out on the tangent plane
+   at its centre, so it is the field the sensor sees, whatever projection draws it. */
+void note_rect_outline(const Note *n, int per_side, double *out) {
+    Proj t; proj_init(&t, n->ra, n->dec, 1.0, 0, 0, 0, 0, 0); t.gnomonic = 1;
+    double pa = n->pa * D2R, hw = n->w / 120.0 * D2R, hh = n->h / 120.0 * D2R;
+    double eh[2] = { cos(pa), -sin(pa) }, nh[2] = { sin(pa), cos(pa) };   /* (east, north) of the width and height */
+    double c[4][2] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } };
+    int k = 0;
+    for (int i = 0; i < 4; i++) for (int j = 0; j < per_side; j++) {
+        double f = (double)j / per_side;
+        double u = c[i][0] + (c[(i + 1) % 4][0] - c[i][0]) * f, v = c[i][1] + (c[(i + 1) % 4][1] - c[i][1]) * f;
+        double e = u * hw * eh[0] + v * hh * nh[0], nn = u * hw * eh[1] + v * hh * nh[1];
+        proj_inv(&t, -e, -nn, &out[2 * k], &out[2 * k + 1]);   /* east is −x and north −y on the plane */
+        k++;
+    }
+}
+
+void draw_notes(cairo_t *cr, const MapRecipe *r, const Proj *p, const Palette *pal, double mm) {
     Col ink = note_ink(pal), paper = pal->bg;
     PangoLayout *ly = pango_cairo_create_layout(cr);
     PangoFontDescription *fd = pango_font_description_new();
@@ -286,6 +303,48 @@ static void draw_notes(cairo_t *cr, const MapRecipe *r, const Proj *p, const Pal
             }
             break;
         }
+        case NOTE_RECT: {
+            if (proj_xy(p, n->ra, n->dec, &x, &y) < 0) break;
+            double pts[4 * 8 * 2]; note_rect_outline(n, 8, pts);
+            cairo_set_line_width(cr, 0.35 * mm);
+            for (int k = 0; k < 32; k++) {
+                double qx, qy; proj_xy(p, pts[2 * k], pts[2 * k + 1], &qx, &qy);
+                if (k == 0) cairo_move_to(cr, qx, qy); else cairo_line_to(cr, qx, qy);
+            }
+            cairo_close_path(cr); cairo_stroke(cr);
+            /* which side is the top of the sensor: a small tick on it */
+            double tx, ty, bx, by;
+            proj_xy(p, pts[2 * 20], pts[2 * 20 + 1], &tx, &ty);   /* middle of the third side (v = +1) */
+            proj_xy(p, n->ra, n->dec, &bx, &by);
+            double a = atan2(ty - by, tx - bx);
+            cairo_move_to(cr, tx, ty); cairo_line_to(cr, tx + 1.6 * mm * cos(a), ty + 1.6 * mm * sin(a)); cairo_stroke(cr);
+            cairo_set_line_width(cr, 0.25 * mm);
+            cairo_move_to(cr, x - 1 * mm, y); cairo_line_to(cr, x + 1 * mm, y);
+            cairo_move_to(cr, x, y - 1 * mm); cairo_line_to(cr, x, y + 1 * mm); cairo_stroke(cr);
+            if (n->text[0]) {
+                double lx, ly2; proj_xy(p, pts[2 * 24], pts[2 * 24 + 1], &lx, &ly2);   /* a corner */
+                int tw, th; pango_layout_set_text(ly, n->text, -1); pango_layout_get_pixel_size(ly, &tw, &th);
+                note_text(cr, ly, n->text, lx + 0.8 * mm, ly2 - th - 0.4 * mm, ink, paper, mm);
+            }
+            break;
+        }
+        case NOTE_SEGMENT: {
+            cairo_set_line_width(cr, 0.4 * mm);
+            cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+            for (int k = 0; k < n->npts; k++) {
+                proj_xy(p, n->pts[2 * k], n->pts[2 * k + 1], &x, &y);
+                if (k == 0) cairo_move_to(cr, x, y); else cairo_line_to(cr, x, y);
+            }
+            cairo_stroke(cr);
+            cairo_set_line_cap(cr, CAIRO_LINE_CAP_BUTT);
+            if (n->text[0] && n->npts >= 2) {
+                double ax, ay, bx2, by2;
+                proj_xy(p, n->pts[0], n->pts[1], &ax, &ay); proj_xy(p, n->pts[2], n->pts[3], &bx2, &by2);
+                int tw, th; pango_layout_set_text(ly, n->text, -1); pango_layout_get_pixel_size(ly, &tw, &th);
+                note_text(cr, ly, n->text, (ax + bx2) / 2 + 1.0 * mm, (ay + by2) / 2 - th - 0.5 * mm, ink, paper, mm);
+            }
+            break;
+        }
         case NOTE_LINE: {
             cairo_set_line_width(cr, 0.4 * mm);
             cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND); cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
@@ -329,7 +388,17 @@ int note_at(const MapRecipe *r, const Proj *p, double x, double y, double tol) {
     for (int i = 0; i < r->notes->n; i++) {
         const Note *n = &r->notes->items[i];
         double d = 1e9, nx, ny;
-        if (n->type == NOTE_LINE) {
+        if (n->type == NOTE_RECT) {
+            double pts[4 * 8 * 2]; note_rect_outline(n, 8, pts);
+            for (int k = 0; k < 32; k++) {
+                double ax, ay, bx, by;
+                proj_xy(p, pts[2 * k], pts[2 * k + 1], &ax, &ay);
+                proj_xy(p, pts[2 * ((k + 1) % 32)], pts[2 * ((k + 1) % 32) + 1], &bx, &by);
+                d = fmin(d, seg_dist(x, y, ax, ay, bx, by));
+            }
+            proj_xy(p, n->ra, n->dec, &nx, &ny);
+            d = fmin(d, hypot(x - nx, y - ny));
+        } else if (n->type == NOTE_LINE || n->type == NOTE_SEGMENT) {
             for (int k = 0; k + 1 < n->npts; k++) {
                 double ax, ay, bx, by;
                 proj_xy(p, n->pts[2 * k], n->pts[2 * k + 1], &ax, &ay);

@@ -5,7 +5,7 @@ double norm360(double a) { a = fmod(a, 360.0); return a < 0 ? a + 360.0 : a; }
 
 void proj_init(Proj *p, double ra0, double dec0, double scale, double cx, double cy, double rot, int mirror, int flipv) {
     p->ra0 = ra0; p->dec0 = dec0; p->scale = scale; p->cx = cx; p->cy = cy;
-    p->rot = rot; p->mirror = mirror; p->flipv = flipv;
+    p->rot = rot; p->mirror = mirror; p->flipv = flipv; p->gnomonic = 0;
     p->r0 = ra0 * D2R; p->sd0 = sin(dec0 * D2R); p->cd0 = cos(dec0 * D2R);
     p->cr = cos(rot * D2R); p->sr = sin(rot * D2R);
 }
@@ -15,7 +15,9 @@ double proj_xy(const Proj *p, double ra, double dec, double *x, double *y) {
     double d = dec * D2R, dra = ra * D2R - p->r0;
     double sd = sin(d), cd = cos(d), cdra = cos(dra);
     double cosc = p->sd0 * sd + p->cd0 * cd * cdra;
-    double k = 2.0 / (1.0 + (cosc > -0.999 ? cosc : -0.999));
+    /* gnomonic: the far half has no image; points past ~84° are pulled in along their direction, far off the screen,
+       so outlines that reach round the sky do not tear across it */
+    double k = p->gnomonic ? 1.0 / (cosc > 0.1 ? cosc : 0.1) : 2.0 / (1.0 + (cosc > -0.999 ? cosc : -0.999));
     double sx = -k * cd * sin(dra) * p->scale;
     double sy = -k * (p->cd0 * sd - p->sd0 * cd * cdra) * p->scale;
     if (p->mirror) sx = -sx;
@@ -34,14 +36,21 @@ void proj_inv(const Proj *p, double x, double y, double *ra, double *dec) {
     double px = -sx / p->scale, py = -sy / p->scale;
     double rho = hypot(px, py);
     if (rho < 1e-12) { *ra = p->ra0; *dec = p->dec0; return; }
-    double c = 2 * atan(rho / 2), sc = sin(c), cc = cos(c);
+    double c = p->gnomonic ? atan(rho) : 2 * atan(rho / 2), sc = sin(c), cc = cos(c);
     double v = cc * p->sd0 + py * sc * p->cd0 / rho;
     if (v > 1) v = 1; if (v < -1) v = -1;
     *dec = asin(v) / D2R;
     *ra = norm360((p->r0 + atan2(px * sc, rho * p->cd0 * cc - py * p->sd0 * sc)) / D2R);
 }
 
-double proj_fov(const Proj *p, double w) { return 2 * (2 * atan(w / 2.0 / p->scale / 2.0)) / D2R; }
+double proj_fov(const Proj *p, double w) {
+    return p->gnomonic ? 2 * atan(w / 2.0 / p->scale) / D2R : 2 * (2 * atan(w / 2.0 / p->scale / 2.0)) / D2R;
+}
+
+double proj_scale_for(int gnomonic, double fov, double w) {
+    double h = fov / 2 * D2R;
+    return gnomonic ? w / 2.0 / tan(h) : w / 2.0 / (2 * tan(h / 2));
+}
 
 double proj_north_angle(const Proj *p, double ra, double dec) {
     double ax, ay, bx, by;

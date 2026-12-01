@@ -63,7 +63,7 @@ void notes_remove(NoteList *l, int i) {
     l->n--;
 }
 
-static const char *NOTE_NAMES[] = { "text", "mark", "circle", "line" };
+static const char *NOTE_NAMES[] = { "text", "mark", "circle", "line", "rect", "segment" };
 
 static NoteList *notes_from_json(const JVal *a) {
     if (!json_len(a)) return NULL;
@@ -72,9 +72,12 @@ static NoteList *notes_from_json(const JVal *a) {
         const JVal *o = json_at(a, i);
         Note n; memset(&n, 0, sizeof n);
         const char *t = json_str(json_get(o, "type"), "text");
-        for (int k = 0; k < 4; k++) if (!strcmp(t, NOTE_NAMES[k])) n.type = (NoteType)k;
+        int known = 0;
+        for (int k = 0; k < NOTE_NTYPES; k++) if (!strcmp(t, NOTE_NAMES[k])) { n.type = (NoteType)k; known = 1; }
+        if (!known) continue;   /* written by a newer version */
         n.ra = json_num(json_get(o, "ra"), 0); n.dec = json_num(json_get(o, "dec"), 0);
         n.radius = json_num(json_get(o, "radius"), 0);
+        n.w = json_num(json_get(o, "w"), 0); n.h = json_num(json_get(o, "h"), 0); n.pa = json_num(json_get(o, "pa"), 0);
         snprintf(n.text, sizeof n.text, "%s", json_str(json_get(o, "text"), ""));
         const JVal *p = json_get(o, "points");
         n.npts = json_len(p) / 2;
@@ -82,7 +85,8 @@ static NoteList *notes_from_json(const JVal *a) {
             n.pts = malloc(sizeof(double) * 2 * (size_t)n.npts);
             for (int k = 0; k < 2 * n.npts; k++) n.pts[k] = json_num(json_at(p, k), 0);
         }
-        if (n.type == NOTE_LINE && n.npts < 2) { free(n.pts); continue; }
+        if ((n.type == NOTE_LINE || n.type == NOTE_SEGMENT) && n.npts < 2) { free(n.pts); continue; }
+        if (n.type == NOTE_RECT && (n.w <= 0 || n.h <= 0)) continue;
         notes_add(l, &n);
     }
     return l;
@@ -159,12 +163,13 @@ static void to_json(FILE *f, const MapRecipe *r, const char *ind) {
         for (int i = 0; i < r->notes->n; i++) {
             const Note *n = &r->notes->items[i];
             fprintf(f, "%s{\"type\": \"%s\"", i ? ", " : "", NOTE_NAMES[n->type]);
-            if (n->type == NOTE_LINE) {
+            if (n->type == NOTE_LINE || n->type == NOTE_SEGMENT) {
                 fprintf(f, ", \"points\": [");
                 for (int k = 0; k < 2 * n->npts; k++) fprintf(f, "%s%.5f", k ? ", " : "", n->pts[k]);
                 fprintf(f, "]");
             } else fprintf(f, ", \"ra\": %.5f, \"dec\": %.5f", n->ra, n->dec);
             if (n->type == NOTE_CIRCLE) fprintf(f, ", \"radius\": %.2f", n->radius);
+            if (n->type == NOTE_RECT) fprintf(f, ", \"w\": %.3f, \"h\": %.3f, \"pa\": %.2f", n->w, n->h, n->pa);
             if (n->text[0]) { fprintf(f, ", \"text\": "); jstr(f, n->text); }
             fprintf(f, "}");
         }

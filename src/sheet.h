@@ -25,6 +25,10 @@ int note_at(const MapRecipe *r, const Proj *p, double x, double y, double tol);
 
 /* Corners of the sheet on the screen (4 points, x y pairs). */
 /* The paper outside the frame that holds the grid numbers, when the style writes them there (0 if not). */
+/* The annotations of r (texts, marks, oculars, CCD fields, lines, paths). */
+void draw_notes(cairo_t *cr, const MapRecipe *r, const Proj *p, const Palette *pal, double mm);
+/* Outline of a CCD field: 4·per_side ra, dec pairs. */
+void note_rect_outline(const Note *n, int per_side, double *out);
 double sheet_margin(const MapRecipe *r, const Style *st, double mm);
 void sheet_corners(const MapRecipe *r, const Proj *p, double *xy);
 
