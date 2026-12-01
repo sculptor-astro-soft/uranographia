@@ -100,6 +100,13 @@ GtkWidget *i18n_combo_new(void) {
     return c;
 }
 
+void i18n_restart_notice(GtkWindow *parent) {
+    GtkWidget *m = gtk_message_dialog_new(parent, GTK_DIALOG_MODAL, GTK_MESSAGE_INFO, GTK_BUTTONS_OK, "%s",
+        _("El idioma nuevo se verá al volver a abrir las aplicaciones de Sculptor Astro Soft."));
+    gtk_dialog_run(GTK_DIALOG(m));
+    gtk_widget_destroy(m);
+}
+
 gboolean i18n_combo_apply(GtkWidget *combo) {
     int k = gtk_combo_box_get_active(GTK_COMBO_BOX(combo));
     if (k < 0 || !strcmp(CODES[k], pref)) return FALSE;
@@ -110,4 +117,19 @@ gboolean i18n_combo_apply(GtkWidget *combo) {
     if (ok) g_strlcpy(pref, CODES[k], sizeof pref);
     g_free(txt); g_free(d); g_free(p);
     return ok;
+}
+
+void i18n_dialog(GtkWindow *parent) {
+    GtkWidget *d = gtk_dialog_new_with_buttons(_("Idioma"), parent, GTK_DIALOG_MODAL,
+        _("Cancelar"), GTK_RESPONSE_CANCEL, _("_Aceptar"), GTK_RESPONSE_OK, NULL);
+    gtk_dialog_set_default_response(GTK_DIALOG(d), GTK_RESPONSE_OK);
+    GtkWidget *hb = gtk_hbox_new(FALSE, 8), *c = i18n_combo_new();
+    gtk_container_set_border_width(GTK_CONTAINER(hb), 10);
+    gtk_box_pack_start(GTK_BOX(hb), gtk_label_new(_("Idioma:")), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(hb), c, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(gtk_dialog_get_content_area(GTK_DIALOG(d))), hb, FALSE, FALSE, 0);
+    gtk_widget_show_all(d);
+    gboolean changed = gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_OK && i18n_combo_apply(c);
+    gtk_widget_destroy(d);
+    if (changed) i18n_restart_notice(parent);
 }

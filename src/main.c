@@ -1853,11 +1853,7 @@ static void act_prefs(GtkAction *a, gpointer d) {
         snprintf(A.observer, sizeof A.observer, "%s", gtk_entry_get_text(GTK_ENTRY(obs)));
         orient_label();
         save_settings();
-        if (i18n_combo_apply(lang)) {
-            GtkWidget *m = gtk_message_dialog_new(GTK_WINDOW(A.win), GTK_DIALOG_MODAL, GTK_MESSAGE_INFO, GTK_BUTTONS_OK, "%s",
-                _("El idioma nuevo se verá al volver a abrir Uranographia (y las otras aplicaciones de Sculptor Astro Soft)."));
-            gtk_dialog_run(GTK_DIALOG(m)); gtk_widget_destroy(m);
-        }
+        if (i18n_combo_apply(lang)) i18n_restart_notice(GTK_WINDOW(A.win));
     }
     gtk_widget_destroy(dlg);
 }

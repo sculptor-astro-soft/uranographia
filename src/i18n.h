@@ -30,4 +30,10 @@ const char *i18n_lang(void);
 GtkWidget *i18n_combo_new(void);
 gboolean i18n_combo_apply(GtkWidget *combo);
 
+/* For apps without a Preferences dialog: a small dialog with the combo alone, and the notice
+ * that the change shows when the apps are opened again. */
+void i18n_dialog(GtkWindow *parent);
+/* The notice alone, for a Preferences dialog that has the combo. */
+void i18n_restart_notice(GtkWindow *parent);
+
 #endif
