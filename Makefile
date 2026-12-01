@@ -35,6 +35,8 @@ install: $(APP)
 	install -m 644 data/themes/* $(DESTDIR)$(DATADIR)/themes/
 	-install -m 644 data/icons/* $(DESTDIR)$(DATADIR)/icons/
 	install -m 644 uranographia.desktop $(DESTDIR)$(PREFIX)/share/applications/
+	install -d $(DESTDIR)$(DATADIR)/fonts
+	install -m 644 data/fonts/* $(DESTDIR)$(DATADIR)/fonts/
 
 uninstall:
 	rm -f $(DESTDIR)$(PREFIX)/bin/$(APP) $(DESTDIR)$(PREFIX)/share/applications/uranographia.desktop

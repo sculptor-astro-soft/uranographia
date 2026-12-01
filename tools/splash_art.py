@@ -519,7 +519,176 @@ def astrographia_c():
         out.append(f'<circle cx="{C + rr * math.cos(aa):.1f}" cy="{C + rr * math.sin(aa):.1f}" r="{rnd.choice([0.5, 0.7, 0.9]):.1f}" fill="{CREAM}" fill-opacity="0.7"/>')
     save('astrographia-c', '\n'.join(out))
 
+
+# ---------------------------------------------------------------- the PSF, side to side and in relief
+
+PSF_DEFS = f'''<radialGradient id="psf"><stop offset="0" stop-color="{CREAM}" stop-opacity="0.95"/>
+  <stop offset="0.35" stop-color="{CREAM}" stop-opacity="0.45"/><stop offset="1" stop-color="{CREAM}" stop-opacity="0"/></radialGradient>'''
+
+
+def star_inset(sx, sy, R0=30):
+    """The star close up, with its aperture and its ring of sky."""
+    out = [f'<circle cx="{sx}" cy="{sy}" r="{R0}" fill="#05080f" stroke="{GOLD}" stroke-width="0.8"/>',
+           f'<circle cx="{sx}" cy="{sy}" r="{R0 * 0.37:.1f}" fill="url(#psf)"/><circle cx="{sx}" cy="{sy}" r="{R0 * 0.08:.1f}" fill="{CREAM}"/>']
+    for r, d in ((0.27, None), (0.47, '2 2'), (0.70, '2 2')):
+        out.append(f'<circle cx="{sx}" cy="{sy}" r="{R0 * r:.1f}" fill="none" stroke="{GOLD}" stroke-width="{1.0 if d is None else 0.6}"'
+                   + (f' stroke-dasharray="{d}"' if d else '') + '/>')
+    return out
+
+
+def photometria_profile():
+    """The whole profile of a star across its centre: the pixels, the fitted PSF, aperture and sky ring both sides."""
+    rnd = random.Random(23)
+    out = []
+    gx0, gy0, gw, gh = C - 104, C - 48, 208, 132
+    cx = gx0 + gw / 2
+    sig = 0.085
+    ra, s1, s2 = 0.16, 0.27, 0.40   # aperture and sky ring, from the centre, as fractions of the width
+    for sgn in (-1, 1):
+        x1, x2 = cx + sgn * s1 * gw, cx + sgn * s2 * gw
+        out.append(f'<rect x="{min(x1, x2):.1f}" y="{gy0}" width="{abs(x2 - x1):.1f}" height="{gh}" fill="{GOLD}" fill-opacity="0.09"/>')
+        for f, dash in ((ra, None), (s1, '3 2'), (s2, '3 2')):
+            x = cx + sgn * f * gw
+            out.append(f'<line x1="{x:.1f}" y1="{gy0}" x2="{x:.1f}" y2="{gy0 + gh}" stroke="{GOLD}" stroke-width="{1.1 if dash is None else 0.7}"'
+                       + (f' stroke-dasharray="{dash}"' if dash else '') + '/>')
+    sky = 0.08
+
+    def psf(t):
+        return sky + 0.88 * math.exp(-(t / sig) ** 2 / 2)
+    for i in range(121):
+        t = (i - 60) / 120
+        v = psf(t) + rnd.gauss(0, 0.014 + 0.03 * math.exp(-(t / sig) ** 2 / 2))
+        h = max(0.0, v) * (gh - 6)
+        out.append(f'<rect x="{cx + t * gw - 0.7:.1f}" y="{gy0 + gh - h:.1f}" width="1.4" height="{h:.1f}" fill="{CREAM}" fill-opacity="0.8"/>')
+    out.append(polyline([(cx + (i - 100) / 200 * gw, gy0 + gh - psf((i - 100) / 200) * (gh - 6)) for i in range(201)], GOLD, 1.6))
+    out.append(f'<line x1="{gx0}" y1="{gy0 + gh}" x2="{gx0 + gw}" y2="{gy0 + gh}" stroke="{GOLD}" stroke-width="1"/>')
+    for i in range(-5, 6):
+        x = cx + i * gw / 12
+        out.append(f'<line x1="{x:.1f}" y1="{gy0 + gh}" x2="{x:.1f}" y2="{gy0 + gh + (4 if i == 0 else 2.5)}" stroke="{GOLD}" stroke-width="0.8"/>')
+    out += star_inset(C + 72, C - 76, 26)
+    save('photometria-perfil', '\n'.join(out), PSF_DEFS)
+
+
+def photometria_3d():
+    """The PSF in relief: a mesh over the pixels, the aperture and the sky ring drawn on the base."""
+    out = []
+    n = 25
+    sx_, sy_ = 7.0, 2.9      # oblique view: x across, y into the page
+    zs = 118
+    ox, oy = C, C + 58
+
+    def P(i, j, z):
+        u, v = i - n / 2, j - n / 2
+        return ox + (u - v) * sx_ * 0.72, oy + (u + v) * sy_ - z * zs
+
+    def z_of(i, j):
+        u, v = i - n / 2, j - n / 2
+        return 0.86 * math.exp(-(u * u + v * v) / (2 * 2.6 ** 2)) + 0.03 * math.sin(i * 1.7 + j * 2.3) * 0.3
+
+    # the base: aperture and sky ring, seen in the same oblique view
+    for r, d, w in ((3.4, None, 1.1), (6.0, '3 2', 0.7), (8.6, '3 2', 0.7)):
+        pts = []
+        for k in range(73):
+            a = k * 5 * D
+            pts.append(P(n / 2 + r * math.cos(a), n / 2 + r * math.sin(a), 0))
+        out.append(polyline(pts, GOLD, w, dash=d, opacity=0.9))
+    # the mesh, back to front so the near lines hide the far ones
+    order = sorted(((i, j) for i in range(n) for j in range(n)), key=lambda q: q[0] + q[1])
+    for i, j in order:
+        quad = [P(i, j, z_of(i, j)), P(i + 1, j, z_of(i + 1, j)), P(i + 1, j + 1, z_of(i + 1, j + 1)), P(i, j + 1, z_of(i, j + 1))]
+        zc = (z_of(i, j) + z_of(i + 1, j + 1)) / 2
+        d = 'M' + ' L'.join(f'{x:.1f},{y:.1f}' for x, y in quad) + ' Z'
+        col = CREAM if zc > 0.35 else GOLD
+        out.append(f'<path d="{d}" fill="{NIGHT}" fill-opacity="0.92" stroke="{col}" stroke-width="{0.55 + 0.6 * zc:.2f}" stroke-opacity="{0.55 + 0.45 * min(1, zc * 1.5):.2f}"/>')
+    save('photometria-3d', '\n'.join(out))
+
+
+# ---------------------------------------------------------------- the orbit, with coordinates
+
+def orbit_core(out, sx, sy, re, a, e, w, earth, obj, labels=True):
+    for k in range(12):   # the Sun
+        aa = k * 30 * D
+        out.append(f'<line x1="{sx + 6 * math.cos(aa):.1f}" y1="{sy + 6 * math.sin(aa):.1f}" x2="{sx + 10 * math.cos(aa):.1f}" y2="{sy + 10 * math.sin(aa):.1f}" stroke="{GOLD}" stroke-width="0.9"/>')
+    out.append(f'<circle cx="{sx}" cy="{sy}" r="4.5" fill="{GOLD}"/>')
+    out.append(f'<circle cx="{sx}" cy="{sy}" r="{re}" fill="none" stroke="{GOLD}" stroke-width="1"/>')
+    c = a * e; b = a * math.sqrt(1 - e * e)
+    ex, ey = sx - c * math.cos(w * D), sy - c * math.sin(w * D)
+    out.append(f'<ellipse cx="{ex:.1f}" cy="{ey:.1f}" rx="{a}" ry="{b:.1f}" transform="rotate({w} {ex:.1f} {ey:.1f})" fill="none" stroke="{GOLD}" stroke-width="1.2" stroke-dasharray="5 3"/>')
+    pairs = []
+    for i in range(3):
+        px, py = sx + re * math.cos(earth[i] * D), sy + re * math.sin(earth[i] * D)
+        E = obj[i] * D
+        x, y = a * math.cos(E), b * math.sin(E)
+        qx, qy = ex + x * math.cos(w * D) - y * math.sin(w * D), ey + x * math.sin(w * D) + y * math.cos(w * D)
+        pairs.append((px, py, qx, qy))
+        out.append(f'<circle cx="{qx:.1f}" cy="{qy:.1f}" r="2.4" fill="{CREAM}"/>')
+        out.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="3" fill="{NIGHT}" stroke="{CREAM}" stroke-width="1"/>')
+        if labels:
+            out.append(f'<text x="{px + 5:.1f}" y="{py + 12:.1f}" fill="{GOLD}" font-family="serif" font-style="italic" font-size="9">t{i + 1}</text>')
+    return pairs
+
+
+def astrographia_sky():
+    """The orbit, and in a corner the sky where the object was seen: its track on the α, δ grid."""
+    out = []
+    pairs = orbit_core(out, C - 22, C + 26, 50, 92, 0.30, 0, [235, 265, 295], [245, 268, 291])
+    for px, py, qx, qy in pairs:
+        out.insert(0, f'<line x1="{px:.1f}" y1="{py:.1f}" x2="{px + (qx - px) * 1.15:.1f}" y2="{py + (qy - py) * 1.15:.1f}" stroke="{CREAM}" stroke-width="0.8" stroke-opacity="0.8"/>')
+    # the inset: a piece of sky with its grid, the track and the three places
+    ix, iy, ir = C + 66, C - 60, 38
+    g = [f'<circle cx="{ix}" cy="{iy}" r="{ir}" fill="#05080f" stroke="{GOLD}" stroke-width="1"/>',
+         f'<clipPath id="inset"><circle cx="{ix}" cy="{iy}" r="{ir - 1}"/></clipPath>', '<g clip-path="url(#inset)">']
+    for k in range(-3, 4):   # gently curved hour circles and parallels
+        g.append(f'<path d="M{ix + k * 14 - 6:.1f},{iy - ir} Q{ix + k * 14 + 4:.1f},{iy} {ix + k * 14 - 6:.1f},{iy + ir}" fill="none" stroke="{GOLD2}" stroke-width="0.6"/>')
+        g.append(f'<path d="M{ix - ir},{iy + k * 13 + 4:.1f} Q{ix},{iy + k * 13 - 4:.1f} {ix + ir},{iy + k * 13 + 4:.1f}" fill="none" stroke="{GOLD2}" stroke-width="0.6"/>')
+    rnd = random.Random(61)
+    for _ in range(22):
+        g.append(f'<circle cx="{ix + rnd.uniform(-ir, ir):.1f}" cy="{iy + rnd.uniform(-ir, ir):.1f}" r="{rnd.choice([0.6, 0.8, 1.1]):.1f}" fill="{CREAM}" fill-opacity="0.8"/>')
+    track = [(ix - 22, iy + 14), (ix - 4, iy + 3), (ix + 16, iy - 9)]
+    g.append(polyline(track, GOLD, 0.9, dash='2.5 2'))
+    for i, (x, y) in enumerate(track):
+        g.append(f'<circle cx="{x}" cy="{y}" r="1.9" fill="{CREAM}"/><circle cx="{x}" cy="{y}" r="5" fill="none" stroke="{GOLD}" stroke-width="0.9"/>')
+    g.append('</g>')
+    g.append(f'<text x="{ix + ir - 8}" y="{iy + ir + 10}" fill="{GOLD}" font-family="serif" font-style="italic" font-size="11">α</text>')
+    g.append(f'<text x="{ix - ir - 9}" y="{iy - ir + 12}" fill="{GOLD}" font-family="serif" font-style="italic" font-size="11">δ</text>')
+    # the line of sight that leads there
+    px, py, qx, qy = pairs[2]
+    out += g
+    out.append(f'<line x1="{qx:.1f}" y1="{qy:.1f}" x2="{ix - ir * 0.7:.1f}" y2="{iy + ir * 0.7:.1f}" stroke="{GOLD}" stroke-width="0.6" stroke-dasharray="1.5 2"/>')
+    save('astrographia-cielo', '\n'.join(out))
+
+
+def astrographia_ring():
+    """The orbit inside a ring of ecliptic longitude: each line of sight read on the scale, as on an armillary."""
+    out = []
+    sx, sy = C, C + 6
+    rr = 112   # the ring of longitudes
+    out.append(f'<circle cx="{sx}" cy="{sy}" r="{rr}" fill="none" stroke="{GOLD}" stroke-width="1"/>')
+    out.append(f'<circle cx="{sx}" cy="{sy}" r="{rr - 9}" fill="none" stroke="{GOLD}" stroke-width="0.6"/>')
+    for k in range(0, 360, 5):
+        a = -k * D
+        l = 9 if k % 30 == 0 else 5 if k % 10 == 0 else 3
+        out.append(f'<line x1="{sx + rr * math.cos(a):.1f}" y1="{sy + rr * math.sin(a):.1f}" x2="{sx + (rr - l) * math.cos(a):.1f}" y2="{sy + (rr - l) * math.sin(a):.1f}" stroke="{GOLD}" stroke-width="{0.9 if k % 30 == 0 else 0.5}"/>')
+        if k % 30 == 0:
+            out.append(f'<text x="{sx + (rr - 17) * math.cos(a):.1f}" y="{sy + (rr - 17) * math.sin(a) + 3:.1f}" fill="{GOLD}" font-family="serif" font-size="7.5" text-anchor="middle">{k}°</text>')
+    pairs = orbit_core(out, sx, sy, 40, 72, 0.32, -20, [215, 245, 275], [228, 248, 268], labels=False)
+    for i, (px, py, qx, qy) in enumerate(pairs):
+        dx, dy = qx - px, qy - py
+        L = math.hypot(dx, dy); dx /= L; dy /= L
+        # where the line of sight meets the ring
+        bx, by = px - sx, py - sy
+        tB = -(bx * dx + by * dy) + math.sqrt((bx * dx + by * dy) ** 2 - (bx * bx + by * by - (rr - 9) ** 2))
+        hx, hy = px + dx * tB, py + dy * tB
+        out.insert(0, f'<line x1="{px:.1f}" y1="{py:.1f}" x2="{hx:.1f}" y2="{hy:.1f}" stroke="{CREAM}" stroke-width="0.8" stroke-opacity="0.8"/>')
+        ang = math.atan2(hy - sy, hx - sx)
+        tri = [(hx, hy), (hx - 6 * math.cos(ang) + 3 * math.sin(ang), hy - 6 * math.sin(ang) - 3 * math.cos(ang)),
+               (hx - 6 * math.cos(ang) - 3 * math.sin(ang), hy - 6 * math.sin(ang) + 3 * math.cos(ang))]
+        out.append(f'<polygon points="{" ".join(f"{x:.1f},{y:.1f}" for x, y in tri)}" fill="{CREAM}"/>')
+        out.append(f'<text x="{sx + (rr + 9) * math.cos(ang):.1f}" y="{sy + (rr + 9) * math.sin(ang) + 3:.1f}" fill="{CREAM}" font-family="serif" font-style="italic" font-size="9" text-anchor="middle">λ{i + 1}</text>')
+    save('astrographia-anillo', '\n'.join(out))
+
 if __name__ == '__main__':
     uranographia(); photometria(); astrographia(); heliographia(); selenographia()
     photometria_b(); photometria_c(); astrographia_b(); astrographia_c()
+    photometria_profile(); photometria_3d(); astrographia_sky(); astrographia_ring()
     print('medallions in', OUT)
