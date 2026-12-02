@@ -9,7 +9,7 @@ msgstr ""
 "Project-Id-Version: Uranographia\n"
 "Report-Msgid-Bugs-To: https://github.com/sculptor-astro-soft/uranographia/"
 "issues\n"
-"POT-Creation-Date: 2026-12-01 20:44-0300\n"
+"POT-Creation-Date: 2026-12-02 20:23-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -39,28 +39,28 @@ msgstr ""
 msgid "Idioma"
 msgstr ""
 
-#: src/i18n.c:124 src/main.c:950 src/main.c:973 src/main.c:1028 src/main.c:1076
-#: src/main.c:1096 src/main.c:1115 src/main.c:1513 src/main.c:1559
-#: src/main.c:1623 src/main.c:1708 src/main.c:1822 src/main.c:2649
-#: src/main.c:2882 src/newmap.c:157
+#: src/i18n.c:124 src/main.c:952 src/main.c:975 src/main.c:1030 src/main.c:1078
+#: src/main.c:1098 src/main.c:1117 src/main.c:1515 src/main.c:1561
+#: src/main.c:1625 src/main.c:1710 src/main.c:1824 src/main.c:2631
+#: src/main.c:2864 src/newmap.c:157
 msgid "Cancelar"
 msgstr ""
 
-#: src/i18n.c:124 src/main.c:950 src/main.c:1513 src/main.c:1559
-#: src/main.c:1623 src/main.c:1822
+#: src/i18n.c:124 src/main.c:952 src/main.c:1515 src/main.c:1561
+#: src/main.c:1625 src/main.c:1824
 msgid "_Aceptar"
 msgstr ""
 
-#: src/i18n.c:128 src/main.c:1827
+#: src/i18n.c:128 src/main.c:1829
 msgid "Idioma:"
 msgstr ""
 
-#: src/main.c:184
+#: src/main.c:186
 #, c-format
 msgid "No pude guardar los mapas en %s"
 msgstr ""
 
-#: src/main.c:333
+#: src/main.c:335
 msgid ""
 "Todavía no hay mapas.\n"
 "\n"
@@ -68,149 +68,149 @@ msgid ""
 "o escribí un objeto en «Nuevo mapa» y Enter."
 msgstr ""
 
-#: src/main.c:460
+#: src/main.c:462
 msgid " Sin mapa"
 msgstr ""
 
-#: src/main.c:467 src/main.c:485
+#: src/main.c:469 src/main.c:487
 #, c-format
 msgid " AR %s  Dec %s  %s  │"
 msgstr ""
 
-#: src/main.c:471
+#: src/main.c:473
 #, c-format
 msgid "  SkyView%s%s  │  %s %s  │  %s × %s  │  mag %.1f"
 msgstr ""
 
-#: src/main.c:473 src/main.c:489 src/main.c:1447 src/main.c:3146
+#: src/main.c:475 src/main.c:491 src/main.c:1449 src/main.c:3129
 #: src/sheet.c:609
 msgid "Noche"
 msgstr ""
 
-#: src/main.c:488
+#: src/main.c:490
 #, c-format
 msgid "  %s  │  %s %s  │  %.1f° × %.1f°  │  mag "
 msgstr ""
 
-#: src/main.c:538
+#: src/main.c:540
 #, c-format
 msgid "%.0f°×%.0f° · mag %.1f"
 msgstr ""
 
-#: src/main.c:566
+#: src/main.c:568
 msgid "Hasta mag 7"
 msgstr ""
 
-#: src/main.c:566
+#: src/main.c:568
 msgid "Más débil que mag 13"
 msgstr ""
 
-#: src/main.c:573
+#: src/main.c:575
 msgid "Campo menor de 3°"
 msgstr ""
 
-#: src/main.c:573
+#: src/main.c:575
 msgid "Campo de 3° a 10°"
 msgstr ""
 
-#: src/main.c:573
+#: src/main.c:575
 msgid "Campo de 10° a 30°"
 msgstr ""
 
-#: src/main.c:573
+#: src/main.c:575
 msgid "Campo de 30° o más"
 msgstr ""
 
-#: src/main.c:584
+#: src/main.c:586
 msgid "lunes"
 msgstr ""
 
-#: src/main.c:584
+#: src/main.c:586
 msgid "martes"
 msgstr ""
 
-#: src/main.c:584
+#: src/main.c:586
 msgid "miércoles"
 msgstr ""
 
-#: src/main.c:584
+#: src/main.c:586
 msgid "jueves"
 msgstr ""
 
-#: src/main.c:584
+#: src/main.c:586
 msgid "viernes"
 msgstr ""
 
-#: src/main.c:584
+#: src/main.c:586
 msgid "sábado"
 msgstr ""
 
-#: src/main.c:584
+#: src/main.c:586
 msgid "domingo"
 msgstr ""
 
-#: src/main.c:585
+#: src/main.c:587
 msgid "enero"
 msgstr ""
 
-#: src/main.c:585
+#: src/main.c:587
 msgid "febrero"
 msgstr ""
 
-#: src/main.c:585
+#: src/main.c:587
 msgid "marzo"
 msgstr ""
 
-#: src/main.c:585
+#: src/main.c:587
 msgid "abril"
 msgstr ""
 
-#: src/main.c:585
+#: src/main.c:587
 msgid "mayo"
 msgstr ""
 
-#: src/main.c:585
+#: src/main.c:587
 msgid "junio"
 msgstr ""
 
-#: src/main.c:585
+#: src/main.c:587
 msgid "julio"
 msgstr ""
 
-#: src/main.c:585
+#: src/main.c:587
 msgid "agosto"
 msgstr ""
 
-#: src/main.c:586
+#: src/main.c:588
 msgid "septiembre"
 msgstr ""
 
-#: src/main.c:586
+#: src/main.c:588
 msgid "octubre"
 msgstr ""
 
-#: src/main.c:586
+#: src/main.c:588
 msgid "noviembre"
 msgstr ""
 
-#: src/main.c:586
+#: src/main.c:588
 msgid "diciembre"
 msgstr ""
 
-#: src/main.c:590
+#: src/main.c:592
 #, c-format
 msgid "%s %d de %s de %d"
 msgstr ""
 
-#: src/main.c:724
+#: src/main.c:726
 msgid "Estr."
 msgstr ""
 
-#: src/main.c:730
+#: src/main.c:732
 msgid "Var."
 msgstr ""
 
-#: src/main.c:753
+#: src/main.c:755
 msgid ""
 "<span foreground=\"#777777\">Clic en una estrella o un objeto para ver su "
 "información.     Arrastrar mueve · rueda acerca · Mayús+arrastrar rota · "
@@ -219,392 +219,392 @@ msgid ""
 "· e/E densidad · r/R rotar · A X O W anotar · F1 todas las teclas</span>"
 msgstr ""
 
-#: src/main.c:791 src/search.c:81
+#: src/main.c:793 src/search.c:81
 #, c-format
 msgid "Estrella"
 msgstr ""
 
-#: src/main.c:803
+#: src/main.c:805
 msgid "Catálogo"
 msgstr ""
 
-#: src/main.c:806 src/main.c:3318
+#: src/main.c:808 src/main.c:3300
 msgid "Mag."
 msgstr ""
 
-#: src/main.c:809 src/main.c:3202 src/starlib.c:295
+#: src/main.c:811 src/main.c:3184 src/starlib.c:295
 msgid "Tamaño"
 msgstr ""
 
-#: src/main.c:811
+#: src/main.c:813
 msgid "Áng. pos."
 msgstr ""
 
-#: src/main.c:816 src/pdf.c:190
+#: src/main.c:818 src/pdf.c:190
 #, c-format
 msgid "Estrella variable"
 msgstr ""
 
-#: src/main.c:817
+#: src/main.c:819
 msgid "Rango V"
 msgstr ""
 
-#: src/main.c:822
+#: src/main.c:824
 #, c-format
 msgid "Estrella de magnitud %.1f"
 msgstr ""
 
-#: src/main.c:823
+#: src/main.c:825
 msgid "Gaia DR3 (paquete)"
 msgstr ""
 
-#: src/main.c:827
+#: src/main.c:829
 #, c-format
 msgid "Punto del cielo"
 msgstr ""
 
-#: src/main.c:838 src/main.c:3262 src/pdf.c:156
+#: src/main.c:840 src/main.c:3244 src/pdf.c:156
 msgid "Constelación"
 msgstr ""
 
-#: src/main.c:841
+#: src/main.c:843
 msgid "Al centro"
 msgstr ""
 
-#: src/main.c:949
+#: src/main.c:951
 msgid "Renombrar mapa"
 msgstr ""
 
-#: src/main.c:972
+#: src/main.c:974
 #, c-format
 msgid "¿Borrar el mapa «%s» y su submapa?"
 msgid_plural "¿Borrar el mapa «%s» y sus %d submapas?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/main.c:972
+#: src/main.c:974
 #, c-format
 msgid "¿Borrar el mapa «%s»?"
 msgstr ""
 
-#: src/main.c:973 src/main.c:1708 src/main.c:2649
+#: src/main.c:975 src/main.c:1710 src/main.c:2631
 msgid "_Borrar"
 msgstr ""
 
-#: src/main.c:995
+#: src/main.c:997
 msgid "mapa"
 msgstr ""
 
-#: src/main.c:1027
+#: src/main.c:1029
 msgid "Exportar PDF"
 msgstr ""
 
-#: src/main.c:1028 src/main.c:1076 src/main.c:1096 src/main.c:2882
+#: src/main.c:1030 src/main.c:1078 src/main.c:1098 src/main.c:2864
 msgid "_Guardar"
 msgstr ""
 
-#: src/main.c:1034
+#: src/main.c:1036
 msgid "Página:"
 msgstr ""
 
-#: src/main.c:1039
+#: src/main.c:1041
 msgid "   Versión:"
 msgstr ""
 
-#: src/main.c:1046
+#: src/main.c:1048
 msgid "Con _referencias"
 msgstr ""
 
-#: src/main.c:1049
+#: src/main.c:1051
 msgid "Con a_notaciones"
 msgstr ""
 
-#: src/main.c:1062
+#: src/main.c:1064
 #, c-format
 msgid " PDF guardado: %s"
 msgstr ""
 
-#: src/main.c:1063
+#: src/main.c:1065
 #, c-format
 msgid " No pude escribir el PDF: %s"
 msgstr ""
 
-#: src/main.c:1075
+#: src/main.c:1077
 msgid "Exportar imagen PNG"
 msgstr ""
 
-#: src/main.c:1095
+#: src/main.c:1097
 msgid "Exportar ficha (con sus submapas)"
 msgstr ""
 
-#: src/main.c:1104
+#: src/main.c:1106
 #, c-format
 msgid " Ficha exportada: %s (se abre también en Uranographia para Android)"
 msgstr ""
 
-#: src/main.c:1105 src/main.c:2927
+#: src/main.c:1107 src/main.c:2909
 #, c-format
 msgid " No pude escribir %s"
 msgstr ""
 
-#: src/main.c:1114
+#: src/main.c:1116
 msgid "Importar fichas"
 msgstr ""
 
-#: src/main.c:1115
+#: src/main.c:1117
 msgid "_Abrir"
 msgstr ""
 
-#: src/main.c:1118
+#: src/main.c:1120
 msgid "Fichas de Uranographia (.json)"
 msgstr ""
 
-#: src/main.c:1132
+#: src/main.c:1134
 #, c-format
 msgid " %d mapa importado%s"
 msgid_plural " %d mapas importados%s"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/main.c:1132
+#: src/main.c:1134
 msgid " (algún archivo no era de Uranographia)"
 msgstr ""
 
-#: src/main.c:1162
+#: src/main.c:1164
 #, c-format
 msgid ""
 "Este mapa llega a magnitud %.1f y las estrellas instaladas llegan a %.1f. "
 "Bajá los paquetes que faltan del repositorio de estrellas."
 msgstr ""
 
-#: src/main.c:1227
+#: src/main.c:1229
 msgid ""
 " Mapa bloqueado: se puede mover y acercar, pero no cambiar. L para "
 "desbloquear."
 msgstr ""
 
-#: src/main.c:1447 src/main.c:3146
+#: src/main.c:1449 src/main.c:3129
 msgid "Candado"
 msgstr ""
 
-#: src/main.c:1447 src/main.c:3146
+#: src/main.c:1449 src/main.c:3129
 msgid "Espejo"
 msgstr ""
 
-#: src/main.c:1448 src/main.c:3145
+#: src/main.c:1450 src/main.c:3128
 msgid "Hoja"
 msgstr ""
 
-#: src/main.c:1449
+#: src/main.c:1451
 msgid "Salir"
 msgstr ""
 
-#: src/main.c:1552
+#: src/main.c:1554
 #, c-format
 msgid "%.2f″ por píxel"
 msgstr ""
 
-#: src/main.c:1558
+#: src/main.c:1560
 msgid "Campo de CCD"
 msgstr ""
 
-#: src/main.c:1575
+#: src/main.c:1577
 msgid "_Ancho (′):"
 msgstr ""
 
-#: src/main.c:1575
+#: src/main.c:1577
 msgid "A_lto (′):"
 msgstr ""
 
-#: src/main.c:1576
+#: src/main.c:1578
 msgid "Ángulo de _posición (°):"
 msgstr ""
 
-#: src/main.c:1577
+#: src/main.c:1579
 msgid "del lado alto, de norte hacia el este"
 msgstr ""
 
-#: src/main.c:1582
+#: src/main.c:1584
 msgid "Sensor (px):"
 msgstr ""
 
-#: src/main.c:1583
+#: src/main.c:1585
 msgid "Píxel (µm):"
 msgstr ""
 
-#: src/main.c:1583
+#: src/main.c:1585
 msgid "Focal (mm):"
 msgstr ""
 
-#: src/main.c:1584
+#: src/main.c:1586
 msgid "_Calcular el campo"
 msgstr ""
 
-#: src/main.c:1588
+#: src/main.c:1590
 msgid "_Rótulo:"
 msgstr ""
 
-#: src/main.c:1614 src/main.c:1696
+#: src/main.c:1616 src/main.c:1698
 msgid "Anotación"
 msgstr ""
 
-#: src/main.c:1614 src/main.c:1696
+#: src/main.c:1616 src/main.c:1698
 msgid "Texto:"
 msgstr ""
 
-#: src/main.c:1618
+#: src/main.c:1620
 msgid "Marca"
 msgstr ""
 
-#: src/main.c:1618 src/main.c:1671
+#: src/main.c:1620 src/main.c:1673
 msgid "Rótulo (opcional):"
 msgstr ""
 
-#: src/main.c:1622
+#: src/main.c:1624
 msgid "Círculo de ocular"
 msgstr ""
 
-#: src/main.c:1633
+#: src/main.c:1635
 msgid ""
 "Campo real = campo aparente ÷ aumentos.\n"
 "Ej.: ocular de 52° a 48× → 65′."
 msgstr ""
 
-#: src/main.c:1635
+#: src/main.c:1637
 msgid "Diámetro (′):"
 msgstr ""
 
-#: src/main.c:1635
+#: src/main.c:1637
 msgid "Rótulo:"
 msgstr ""
 
-#: src/main.c:1660
+#: src/main.c:1662
 msgid " Recta: clic en el otro extremo; Esc cancela."
 msgstr ""
 
-#: src/main.c:1661
+#: src/main.c:1663
 msgid ""
 " Camino: clic para agregar puntos; doble clic, Enter o botón derecho para "
 "terminar; Esc cancela."
 msgstr ""
 
-#: src/main.c:1671
+#: src/main.c:1673
 msgid "Recta"
 msgstr ""
 
-#: src/main.c:1671
+#: src/main.c:1673
 msgid "Camino"
 msgstr ""
 
-#: src/main.c:1677
+#: src/main.c:1679
 msgid " Anotación agregada."
 msgstr ""
 
-#: src/main.c:1677
+#: src/main.c:1679
 msgid " Anotación cancelada."
 msgstr ""
 
-#: src/main.c:1707
+#: src/main.c:1709
 #, c-format
 msgid "¿Borrar las %d anotaciones de «%s»?"
 msgstr ""
 
-#: src/main.c:1734
+#: src/main.c:1736
 msgid "_Editar el texto de la anotación…"
 msgstr ""
 
-#: src/main.c:1735
+#: src/main.c:1737
 msgid "_Borrar esta anotación"
 msgstr ""
 
-#: src/main.c:1739
+#: src/main.c:1741
 msgid "Anotar _texto aquí…  (A)"
 msgstr ""
 
-#: src/main.c:1740
+#: src/main.c:1742
 msgid "Poner una _marca aquí…  (X)"
 msgstr ""
 
-#: src/main.c:1741
+#: src/main.c:1743
 msgid "_Círculo de ocular aquí…  (O)"
 msgstr ""
 
-#: src/main.c:1742
+#: src/main.c:1744
 msgid "Campo de C_CD aquí…  (K)"
 msgstr ""
 
-#: src/main.c:1743
+#: src/main.c:1745
 msgid "_Recta desde aquí  (J)"
 msgstr ""
 
-#: src/main.c:1744
+#: src/main.c:1746
 msgid "Ca_mino desde aquí  (W)"
 msgstr ""
 
-#: src/main.c:1756
+#: src/main.c:1758
 #, c-format
 msgid "Abrir «%s»"
 msgstr ""
 
-#: src/main.c:1764
+#: src/main.c:1766
 msgid "Nuevo _submapa aquí…  (U)"
 msgstr ""
 
-#: src/main.c:1768 src/main.c:2282
+#: src/main.c:1770 src/main.c:2284
 msgid "_Hoja completa"
 msgstr ""
 
-#: src/main.c:1771
+#: src/main.c:1773
 msgid "_Propiedades del mapa…"
 msgstr ""
 
-#: src/main.c:1814
+#: src/main.c:1816
 msgid "Sur"
 msgstr ""
 
-#: src/main.c:1814 src/main.c:3146
+#: src/main.c:1816 src/main.c:3129
 msgid "Norte"
 msgstr ""
 
-#: src/main.c:1815
+#: src/main.c:1817
 msgid "Sur arriba (Inicio); se cambia en Preferencias"
 msgstr ""
 
-#: src/main.c:1815
+#: src/main.c:1817
 msgid "Norte arriba (Inicio); se cambia en Preferencias"
 msgstr ""
 
-#: src/main.c:1821
+#: src/main.c:1823
 msgid "Preferencias"
 msgstr ""
 
-#: src/main.c:1831
+#: src/main.c:1833
 msgid "Mostrar la _presentación al iniciar"
 msgstr ""
 
-#: src/main.c:1834 src/main.c:2285
+#: src/main.c:1836 src/main.c:2287
 msgid "_Norte arriba"
 msgstr ""
 
-#: src/main.c:1835
+#: src/main.c:1837
 msgid "_Sur arriba (hemisferio sur)"
 msgstr ""
 
-#: src/main.c:1842
+#: src/main.c:1844
 msgid "Botón de orientación:"
 msgstr ""
 
-#: src/main.c:1842
+#: src/main.c:1844
 msgid "Observador por defecto:"
 msgstr ""
 
-#: src/main.c:1865
+#: src/main.c:1867
 msgid ""
 "Mapas estelares en la tradición de los atlas clásicos.\n"
 "Epoch Atlas · Classic star charts"
 msgstr ""
 
-#: src/main.c:1867
+#: src/main.c:1869
 msgid ""
 "GNU General Public License, versión 3 o posterior.\n"
 "\n"
@@ -616,17 +616,17 @@ msgid ""
 "afiliación con sus autores ni editoriales."
 msgstr ""
 
-#: src/main.c:1910
+#: src/main.c:1912
 msgid ""
 " Mapa bloqueado: se puede mover y acercar, pero no rotar, espejar ni cambiar "
 "su estilo o tamaños (L)."
 msgstr ""
 
-#: src/main.c:1911
+#: src/main.c:1913
 msgid " Mapa desbloqueado."
 msgstr ""
 
-#: src/main.c:1924
+#: src/main.c:1926
 msgid ""
 "Con el foco en el mapa (o en pantalla completa):\n"
 "\n"
@@ -665,301 +665,301 @@ msgid ""
 "botón derecho: anotaciones, submapas (SkyView: imágenes del cielo)."
 msgstr ""
 
-#: src/main.c:1955
+#: src/main.c:1957
 msgid "Teclas"
 msgstr ""
 
-#: src/main.c:1956 src/starlib.c:279
+#: src/main.c:1958 src/starlib.c:279
 msgid "_Cerrar"
 msgstr ""
 
-#: src/main.c:2263
+#: src/main.c:2265
 msgid "_Archivo"
 msgstr ""
 
-#: src/main.c:2264
+#: src/main.c:2266
 msgid "_Nuevo mapa…"
 msgstr ""
 
-#: src/main.c:2264
+#: src/main.c:2266
 msgid "Generar un mapa nuevo para una región del cielo (Ctrl+N)"
 msgstr ""
 
-#: src/main.c:2265
+#: src/main.c:2267
 msgid "Nuevo _submapa…"
 msgstr ""
 
-#: src/main.c:2265
+#: src/main.c:2267
 msgid "Mapa más profundo de una parte de este (U)"
 msgstr ""
 
-#: src/main.c:2266
+#: src/main.c:2268
 msgid "_Importar fichas…"
 msgstr ""
 
-#: src/main.c:2266
+#: src/main.c:2268
 msgid "Abrir fichas exportadas (también de Android)"
 msgstr ""
 
-#: src/main.c:2267
+#: src/main.c:2269
 msgid "Exportar _ficha…"
 msgstr ""
 
-#: src/main.c:2267
+#: src/main.c:2269
 msgid "Guardar el mapa y sus submapas en un archivo para compartir"
 msgstr ""
 
-#: src/main.c:2268
+#: src/main.c:2270
 msgid "Exportar _PDF…"
 msgstr ""
 
-#: src/main.c:2268
+#: src/main.c:2270
 msgid "Lámina con referencias (Ctrl+P)"
 msgstr ""
 
-#: src/main.c:2269
+#: src/main.c:2271
 msgid "Exportar _imagen PNG…"
 msgstr ""
 
-#: src/main.c:2270
+#: src/main.c:2272
 msgid "_Salir"
 msgstr ""
 
-#: src/main.c:2271
+#: src/main.c:2273
 msgid "_Mapa"
 msgstr ""
 
-#: src/main.c:2272
+#: src/main.c:2274
 msgid "_Propiedades…"
 msgstr ""
 
-#: src/main.c:2272
+#: src/main.c:2274
 msgid "Campo, magnitud, hoja, estilo y capas del mapa"
 msgstr ""
 
-#: src/main.c:2273
+#: src/main.c:2275
 msgid "_Renombrar…"
 msgstr ""
 
-#: src/main.c:2274
+#: src/main.c:2276
 msgid "_Borrar mapa"
 msgstr ""
 
-#: src/main.c:2275
+#: src/main.c:2277
 msgid "Borrar las _anotaciones"
 msgstr ""
 
-#: src/main.c:2275
+#: src/main.c:2277
 msgid "Borrar todas las anotaciones de este mapa"
 msgstr ""
 
-#: src/main.c:2276
+#: src/main.c:2278
 msgid "_Ver"
 msgstr ""
 
-#: src/main.c:2277
+#: src/main.c:2279
 msgid "_Estilo"
 msgstr ""
 
-#: src/main.c:2278
+#: src/main.c:2280
 msgid "_Capas"
 msgstr ""
 
-#: src/main.c:2279
+#: src/main.c:2281
 msgid "_Aspecto de la ventana"
 msgstr ""
 
-#: src/main.c:2280
+#: src/main.c:2282
 msgid "_Acercar"
 msgstr ""
 
-#: src/main.c:2280
+#: src/main.c:2282
 msgid "Acercar (+)"
 msgstr ""
 
-#: src/main.c:2281
+#: src/main.c:2283
 msgid "A_lejar"
 msgstr ""
 
-#: src/main.c:2281
+#: src/main.c:2283
 msgid "Alejar (−)"
 msgstr ""
 
-#: src/main.c:2282
+#: src/main.c:2284
 msgid "Ver la hoja entera (H)"
 msgstr ""
 
-#: src/main.c:2283
+#: src/main.c:2285
 msgid "Rotar en sentido _antihorario"
 msgstr ""
 
-#: src/main.c:2283
+#: src/main.c:2285
 msgid "Rotar 15° en sentido antihorario ([)"
 msgstr ""
 
-#: src/main.c:2284
+#: src/main.c:2286
 msgid "Rotar en sentido _horario"
 msgstr ""
 
-#: src/main.c:2284
+#: src/main.c:2286
 msgid "Rotar 15° en sentido horario (])"
 msgstr ""
 
-#: src/main.c:2285
+#: src/main.c:2287
 msgid "Norte arriba"
 msgstr ""
 
-#: src/main.c:2286
+#: src/main.c:2288
 msgid "_Sur arriba"
 msgstr ""
 
-#: src/main.c:2286
+#: src/main.c:2288
 msgid "Sur arriba"
 msgstr ""
 
-#: src/main.c:2287
+#: src/main.c:2289
 msgid "_Orientar (norte o sur arriba)"
 msgstr ""
 
-#: src/main.c:2287
+#: src/main.c:2289
 msgid "Norte o sur arriba, según Preferencias (Inicio)"
 msgstr ""
 
-#: src/main.c:2288
+#: src/main.c:2290
 msgid "Pre_ferencias…"
 msgstr ""
 
-#: src/main.c:2288
+#: src/main.c:2290
 msgid "Orientación, observador"
 msgstr ""
 
-#: src/main.c:2289
+#: src/main.c:2291
 msgid "_Catálogos"
 msgstr ""
 
-#: src/main.c:2290 src/main.c:3303
+#: src/main.c:2292 src/main.c:3285
 msgid "_Repositorio de estrellas…"
 msgstr ""
 
-#: src/main.c:2290
+#: src/main.c:2292
 msgid "Bajar o borrar paquetes de estrellas débiles (Gaia DR3)"
 msgstr ""
 
-#: src/main.c:2291
+#: src/main.c:2293
 msgid "Ay_uda"
 msgstr ""
 
-#: src/main.c:2292
+#: src/main.c:2294
 msgid "_Teclas…"
 msgstr ""
 
-#: src/main.c:2292
+#: src/main.c:2294
 msgid "Todas las teclas"
 msgstr ""
 
-#: src/main.c:2293
+#: src/main.c:2295
 msgid "_Acerca de…"
 msgstr ""
 
-#: src/main.c:2297 src/newmap.c:260
+#: src/main.c:2299 src/newmap.c:260
 msgid "_Espejo E-O (diagonal)"
 msgstr ""
 
-#: src/main.c:2297
+#: src/main.c:2299
 msgid "Imagen especular, como con un espejo diagonal (M)"
 msgstr ""
 
-#: src/main.c:2298
+#: src/main.c:2300
 msgid "Visión _nocturna"
 msgstr ""
 
-#: src/main.c:2298
+#: src/main.c:2300
 msgid "Rojo sobre negro en toda la aplicación (V o F12)"
 msgstr ""
 
-#: src/main.c:2299
+#: src/main.c:2301
 msgid "Versión Field (blanco sobre negro); otra vez para volver (F)"
 msgstr ""
 
-#: src/main.c:2300
+#: src/main.c:2302
 msgid "_Candado"
 msgstr ""
 
-#: src/main.c:2300
+#: src/main.c:2302
 msgid ""
 "Congelar el mapa: se puede mover y acercar, pero no rotar, espejar ni "
 "cambiar (L)"
 msgstr ""
 
-#: src/main.c:2301
+#: src/main.c:2303
 msgid "_Pantalla completa"
 msgstr ""
 
-#: src/main.c:2301
+#: src/main.c:2303
 msgid "Solo el mapa, con controles mínimos (P o F11; Esc para salir)"
 msgstr ""
 
-#: src/main.c:2302
+#: src/main.c:2304
 msgid "_Figuras de las constelaciones"
 msgstr ""
 
-#: src/main.c:2303
+#: src/main.c:2305
 msgid "_Vía Láctea"
 msgstr ""
 
-#: src/main.c:2304
+#: src/main.c:2306
 msgid "_Límites de constelaciones"
 msgstr ""
 
-#: src/main.c:2305
+#: src/main.c:2307
 msgid "_Grilla de coordenadas"
 msgstr ""
 
-#: src/main.c:2306
+#: src/main.c:2308
 msgid "_Coordenadas en el borde"
 msgstr ""
 
-#: src/main.c:2307 src/newmap.c:259
+#: src/main.c:2309 src/newmap.c:259
 msgid "_Eclíptica"
 msgstr ""
 
-#: src/main.c:2308 src/newmap.c:260
+#: src/main.c:2310 src/newmap.c:260
 msgid "Ecuador _galáctico"
 msgstr ""
 
-#: src/main.c:2312
+#: src/main.c:2314
 msgid "_Desk (negro sobre blanco)"
 msgstr ""
 
-#: src/main.c:2312
+#: src/main.c:2314
 msgid "Versión de escritorio"
 msgstr ""
 
-#: src/main.c:2313
+#: src/main.c:2315
 msgid "_Field (blanco sobre negro)"
 msgstr ""
 
-#: src/main.c:2313
+#: src/main.c:2315
 msgid "Versión de campo"
 msgstr ""
 
-#: src/main.c:2314
+#: src/main.c:2316
 msgid "_Color (edición en colores)"
 msgstr ""
 
-#: src/main.c:2314
+#: src/main.c:2316
 msgid "Edición en colores del atlas, si la tiene"
 msgstr ""
 
-#: src/main.c:2317
+#: src/main.c:2319
 msgid "Tema del _sistema"
 msgstr ""
 
-#: src/main.c:2318
+#: src/main.c:2320
 msgid "_Clásico Unix (Motif / NeXT)"
 msgstr ""
 
-#: src/main.c:2464
+#: src/main.c:2446
 msgid ""
 "<b>SkyView</b>: todo el cielo, en la proyección de una cámara (gnomónica). "
 "Arrastrar mueve el cielo · rueda cambia el campo · doble clic centra · "
@@ -969,392 +969,393 @@ msgid ""
 "vuelve a Mapas"
 msgstr ""
 
-#: src/main.c:2536
+#: src/main.c:2518
 #, c-format
 msgid ""
 " No encontré «%s». Probá un nombre (M42, alfa Cen) o coordenadas: 05 35 17 "
 "-05 23"
 msgstr ""
 
-#: src/main.c:2564
+#: src/main.c:2546
 #, c-format
 msgid "%d anotación"
 msgid_plural "%d anotaciones"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/main.c:2606
+#: src/main.c:2588
 #, c-format
 msgid "Campo %d%s%s"
 msgstr ""
 
-#: src/main.c:2607
+#: src/main.c:2589
 msgid "Guardar campo de trabajo"
 msgstr ""
 
-#: src/main.c:2607 src/newmap.c:202
+#: src/main.c:2589 src/newmap.c:202
 msgid "Nombre:"
 msgstr ""
 
-#: src/main.c:2635
+#: src/main.c:2617
 msgid " Campo guardado."
 msgstr ""
 
-#: src/main.c:2648
+#: src/main.c:2630
 #, c-format
 msgid "¿Borrar el campo de trabajo «%s»?"
 msgstr ""
 
-#: src/main.c:2690
+#: src/main.c:2672
 msgid ""
 "Un objeto o coordenadas: M42, NGC 3372, alfa Cen, 05 35 17 -05 23, 83.82 "
 "-5.39"
 msgstr ""
 
-#: src/main.c:2694
+#: src/main.c:2676
 msgid "Ancho del campo: 2.5 (grados) o 30' (minutos de arco)"
 msgstr ""
 
-#: src/main.c:2696
+#: src/main.c:2678
 msgid "_Ir"
 msgstr ""
 
-#: src/main.c:2698
+#: src/main.c:2680
 msgid "Ir a:"
 msgstr ""
 
-#: src/main.c:2698 src/newmap.c:224
+#: src/main.c:2680 src/newmap.c:224
 msgid "Campo:"
 msgstr ""
 
-#: src/main.c:2708
+#: src/main.c:2690
 msgid "<b>Campos de trabajo</b>"
 msgstr ""
 
-#: src/main.c:2722
+#: src/main.c:2704
 msgctxt "campo de trabajo"
 msgid "_Guardar"
 msgstr ""
 
-#: src/main.c:2722
+#: src/main.c:2704
 msgctxt "campo de trabajo"
 msgid "_Nuevo…"
 msgstr ""
 
-#: src/main.c:2722
+#: src/main.c:2704
 msgctxt "campo de trabajo"
 msgid "_Borrar"
 msgstr ""
 
-#: src/main.c:2723
+#: src/main.c:2705
 msgid ""
 "Guardar lo que se ve en el campo abierto (o en uno nuevo si no hay ninguno)"
 msgstr ""
 
-#: src/main.c:2724
+#: src/main.c:2706
 msgid "Guardar lo que se ve como un campo de trabajo nuevo"
 msgstr ""
 
-#: src/main.c:2759
+#: src/main.c:2741
 msgid " Imagen del cielo lista."
 msgstr ""
 
-#: src/main.c:2759
+#: src/main.c:2741
 msgid " No pude bajar la imagen (¿sin conexión, o fuera del relevamiento?)."
 msgstr ""
 
-#: src/main.c:2779
+#: src/main.c:2761
 msgid " Para bajar imágenes hace falta curl o wget."
 msgstr ""
 
-#: src/main.c:2783
+#: src/main.c:2765
 #, c-format
 msgid " Bajando la imagen %s (%d × %d px)…"
 msgstr ""
 
-#: src/main.c:2866
+#: src/main.c:2848
 #, c-format
 msgid "%s   ·   AR %s  Dec %s   ·   %s × %s%s%s   ·   %s   ·   %s"
 msgstr ""
 
-#: src/main.c:2866 src/main.c:3262 src/pdf.c:146
+#: src/main.c:2848 src/main.c:3244 src/pdf.c:146
 msgid "Campo"
 msgstr ""
 
-#: src/main.c:2875
+#: src/main.c:2857
 #, c-format
 msgid "Uranographia · SkyView (gnomónica)  —  estrellas hasta mag %.1f%s%s%s"
 msgstr ""
 
-#: src/main.c:2876
+#: src/main.c:2858
 msgid "  —  imagen: "
 msgstr ""
 
-#: src/main.c:2876
+#: src/main.c:2858
 msgid " (STScI/AURA y otros, vía CDS hips2fits)"
 msgstr ""
 
-#: src/main.c:2881
+#: src/main.c:2863
 msgid "Exportar el campo (PDF para imprimir)"
 msgstr ""
 
-#: src/main.c:2881
+#: src/main.c:2863
 msgid "Exportar el campo (PNG para imprimir)"
 msgstr ""
 
-#: src/main.c:2884
+#: src/main.c:2866
 msgid "campo"
 msgstr ""
 
-#: src/main.c:2927
+#: src/main.c:2909
 #, c-format
 msgid " Campo exportado: %s"
 msgstr ""
 
-#: src/main.c:2933
+#: src/main.c:2915
 msgid "_Imagen del cielo aquí  (B)"
 msgstr ""
 
-#: src/main.c:2934
+#: src/main.c:2916
 msgid "_Relevamiento"
 msgstr ""
 
-#: src/main.c:2948
+#: src/main.c:2930
 msgid "_Quitar esta imagen"
 msgstr ""
 
-#: src/main.c:2949
+#: src/main.c:2931
 msgid "Quitar _todas las imágenes"
 msgstr ""
 
-#: src/main.c:2951
+#: src/main.c:2933
 msgid "_Nuevo campo de trabajo aquí"
 msgstr ""
 
-#: src/main.c:2952
+#: src/main.c:2934
 msgid "_Guardar el campo"
 msgstr ""
 
-#: src/main.c:2953
+#: src/main.c:2935
 msgid "_Exportar el campo para imprimir (PDF)…"
 msgstr ""
 
-#: src/main.c:2959 src/starlib.c:295 src/vizier.c:26 src/vizier.c:27
-#: src/vizier.c:28 src/vizier.c:29 src/vizier.c:30 src/vizier.c:31
+#: src/main.c:2941 src/starlib.c:295 src/vizier.c:34 src/vizier.c:35
+#: src/vizier.c:36
 msgid "Estrellas"
 msgstr ""
 
-#: src/main.c:2959
+#: src/main.c:2941
 msgid "Objetos"
 msgstr ""
 
-#: src/main.c:2959
+#: src/main.c:2941
 msgid "Etiquetas"
 msgstr ""
 
-#: src/main.c:2959
+#: src/main.c:2941
 msgid "Anotaciones"
 msgstr ""
 
-#: src/main.c:2959
+#: src/main.c:2941
 msgid "Imágenes de fondo"
 msgstr ""
 
-#: src/main.c:2959
+#: src/main.c:2941
 msgid "Grilla"
 msgstr ""
 
-#: src/main.c:2959
+#: src/main.c:2941
 msgid "Límites"
 msgstr ""
 
-#: src/main.c:2959 src/main.c:2963
+#: src/main.c:2941 src/main.c:2945
 msgid "Vía Láctea"
 msgstr ""
 
-#: src/main.c:2961
+#: src/main.c:2943
 msgid "Las estrellas del atlas (catálogo propio y paquetes Gaia instalados)"
 msgstr ""
 
-#: src/main.c:2961
+#: src/main.c:2943
 msgid "Nebulosas, cúmulos y galaxias del atlas"
 msgstr ""
 
-#: src/main.c:2962
+#: src/main.c:2944
 msgid "Nombres de estrellas, objetos y catálogos"
 msgstr ""
 
-#: src/main.c:2962
+#: src/main.c:2944
 msgid "Oculares, campos de CCD, rectas, caminos y textos"
 msgstr ""
 
-#: src/main.c:2963
+#: src/main.c:2945
 msgid "Las imágenes del cielo bajadas (DSS y otras)"
 msgstr ""
 
-#: src/main.c:2963
+#: src/main.c:2945
 msgid "Grilla de coordenadas"
 msgstr ""
 
-#: src/main.c:2963
+#: src/main.c:2945
 msgid "Límites de las constelaciones"
 msgstr ""
 
-#: src/main.c:2999 src/starlib.c:99
+#: src/main.c:2981 src/starlib.c:99
 #, c-format
 msgid "bajando…"
 msgstr ""
 
-#: src/main.c:3000
+#: src/main.c:2982
 #, c-format
 msgid "acercá a < %g°"
 msgstr ""
 
-#: src/main.c:3001
+#: src/main.c:2983
 #, c-format
 msgid "sin respuesta"
 msgstr ""
 
-#: src/main.c:3034
+#: src/main.c:3016
 msgid " Mostrar "
 msgstr ""
 
-#: src/main.c:3070
+#: src/main.c:3052
 msgid ""
-"Catálogos de VizieR (CDS), bajados para el campo que se ve cuando se acerca "
-"lo bastante; clic en un objeto para ver sus datos"
+"Catálogos de VizieR (el CDS o uno de sus espejos) y, para Gaia, del archivo "
+"de la ESA, bajados para el campo que se ve cuando se acerca lo bastante; "
+"clic en un objeto para ver sus datos"
 msgstr ""
 
-#: src/main.c:3074
+#: src/main.c:3056
 msgid " Catálogos en línea "
 msgstr ""
 
-#: src/main.c:3094
+#: src/main.c:3080
 #, c-format
 msgid ""
 "<span foreground=\"#777777\">AR</span> %s   <span "
 "foreground=\"#777777\">Dec</span> %s"
 msgstr ""
 
-#: src/main.c:3145
+#: src/main.c:3128
 msgid "Nuevo"
 msgstr ""
 
-#: src/main.c:3145 src/pdf.c:190
+#: src/main.c:3128 src/pdf.c:190
 msgid "Submapa"
 msgstr ""
 
-#: src/main.c:3145
+#: src/main.c:3128
 msgid "Antihor."
 msgstr ""
 
-#: src/main.c:3146
+#: src/main.c:3129
 msgid "Horario"
 msgstr ""
 
-#: src/main.c:3146
+#: src/main.c:3129
 msgid "Pantalla"
 msgstr ""
 
-#: src/main.c:3179
+#: src/main.c:3161
 msgid ""
 "Rotación: arrastrar la aguja (norte), rueda de a 5°, doble clic norte arriba "
 "(r / R, [ ], N, S)"
 msgstr ""
 
-#: src/main.c:3202
+#: src/main.c:3184
 msgid "Densidad"
 msgstr ""
 
-#: src/main.c:3202
+#: src/main.c:3184
 msgid "Magnitud límite"
 msgstr ""
 
-#: src/main.c:3203
+#: src/main.c:3185
 msgid ""
 "Tamaño de todas las estrellas a la vez: cielo urbano o rural, gusto del "
 "observador (t / T)"
 msgstr ""
 
-#: src/main.c:3204
+#: src/main.c:3186
 msgid ""
 "Estrellas por cm² en la lámina; la magnitud límite la sigue. Se engancha en "
 "la del atlas (e / E)"
 msgstr ""
 
-#: src/main.c:3205
+#: src/main.c:3187
 msgid ""
 "Magnitud límite del mapa; la densidad la sigue. La marca es la del atlas "
 "para este campo (g / G)"
 msgstr ""
 
-#: src/main.c:3226
+#: src/main.c:3208
 msgid " Estrellas "
 msgstr ""
 
-#: src/main.c:3257
+#: src/main.c:3239
 msgid ""
 "Escribí una constelación, estrella u objeto y Enter para generar un mapa "
 "nuevo: Cruz del Sur, alfa Cen, M42, NGC 3372, 12h53m -60°20′"
 msgstr ""
 
-#: src/main.c:3262
+#: src/main.c:3244
 msgid "Fecha"
 msgstr ""
 
-#: src/main.c:3262 src/pdf.c:151
+#: src/main.c:3244 src/pdf.c:151
 msgid "Estilo"
 msgstr ""
 
-#: src/main.c:3262
+#: src/main.c:3244
 msgid "Versión"
 msgstr ""
 
-#: src/main.c:3262
+#: src/main.c:3244
 msgid "Magnitud"
 msgstr ""
 
-#: src/main.c:3266
+#: src/main.c:3248
 msgid "Nuevo:"
 msgstr ""
 
-#: src/main.c:3266
+#: src/main.c:3248
 msgid "Agrupar por:"
 msgstr ""
 
-#: src/main.c:3277
+#: src/main.c:3259
 msgid "Mapas"
 msgstr ""
 
-#: src/main.c:3279
+#: src/main.c:3261
 msgid "F2 cambia entre Mapas y SkyView"
 msgstr ""
 
-#: src/main.c:3303
+#: src/main.c:3285
 msgid "_Ocultar"
 msgstr ""
 
-#: src/main.c:3318 src/pdf.c:240
+#: src/main.c:3300 src/pdf.c:240
 msgid "Objeto"
 msgstr ""
 
-#: src/main.c:3318 src/pdf.c:240
+#: src/main.c:3300 src/pdf.c:240
 msgid "Tipo"
 msgstr ""
 
-#: src/main.c:3334
+#: src/main.c:3316
 msgid "Doble clic: marcar el objeto en el mapa y ver su información"
 msgstr ""
 
-#: src/main.c:3338
+#: src/main.c:3320
 msgid " Objetos en el mapa "
 msgstr ""
 
-#: src/main.c:3353
+#: src/main.c:3335
 msgid " Objeto "
 msgstr ""
 
-#: src/main.c:3396
+#: src/main.c:3378
 #, c-format
 msgid ""
 "Uso: uranographia [opciones]\n"
@@ -1387,104 +1388,104 @@ msgid ""
 "  --no-splash        abrir la ventana sin la presentación\n"
 msgstr ""
 
-#: src/main.c:3441
+#: src/main.c:3423
 #, c-format
 msgid "uranographia: %s no es una ficha de Uranographia\n"
 msgstr ""
 
-#: src/main.c:3443
+#: src/main.c:3425
 #, c-format
 msgid "%d mapa importado de %s\n"
 msgid_plural "%d mapas importados de %s\n"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/main.c:3464
+#: src/main.c:3446
 #, c-format
 msgid "uranographia: opción desconocida: %s\n"
 msgstr ""
 
-#: src/main.c:3471
+#: src/main.c:3453
 #, c-format
 msgid "uranographia: no hay un mapa «%s» (ver --list-maps)\n"
 msgstr ""
 
-#: src/main.c:3475
+#: src/main.c:3457
 #, c-format
 msgid "uranographia: no encuentro «%s»\n"
 msgstr ""
 
-#: src/main.c:3486
+#: src/main.c:3468
 #, c-format
 msgid "uranographia: estilo desconocido: %s (ver --list-styles)\n"
 msgstr ""
 
-#: src/main.c:3499
+#: src/main.c:3481
 #, c-format
 msgid "uranographia: falta --goto o --map\n"
 msgstr ""
 
-#: src/main.c:3528
+#: src/main.c:3510
 #, c-format
 msgid "uranographia: no pude escribir %s\n"
 msgstr ""
 
-#: src/main.c:3530
+#: src/main.c:3512
 #, c-format
 msgid "uranographia: indicá --pdf, --png o --save\n"
 msgstr ""
 
-#: src/main.c:3548
+#: src/main.c:3531
 msgid ""
 "Mapas estelares en la tradición de los grandes atlas impresos, y el cielo "
 "como lo ve una cámara, para preparar la observación y llevarla al telescopio."
 msgstr ""
 
-#: src/main.c:3551
+#: src/main.c:3534
 msgid "Cargando las estrellas y el cielo profundo…"
 msgstr ""
 
-#: src/main.c:3554
+#: src/main.c:3537
 #, c-format
 msgid ""
 "uranographia: no encuentro los datos del cielo en %s (definí "
 "URANOGRAPHIA_DATA)\n"
 msgstr ""
 
-#: src/main.c:3557
+#: src/main.c:3540
 #, c-format
 msgid ""
 "No encuentro los datos del cielo en %s.\n"
 "Definí URANOGRAPHIA_DATA con la carpeta de datos."
 msgstr ""
 
-#: src/main.c:3565
+#: src/main.c:3548
 #, c-format
 msgid "uranographia: no hay estilos en %s/styles\n"
 msgstr ""
 
-#: src/main.c:3567
+#: src/main.c:3550
 #, c-format
 msgid "%d estilos de atlas · estrellas hasta magnitud %.0f"
 msgstr ""
 
-#: src/main.c:3592
+#: src/main.c:3575
 #, c-format
 msgid "Leyendo los mapas guardados (%d)…"
 msgstr ""
 
-#: src/main.c:3601
+#: src/main.c:3584
 #, c-format
 msgid ""
 "uranographia: no hay pantalla (DISPLAY). Para generar mapas sin ventana: --"
 "pdf o --png.\n"
 msgstr ""
 
-#: src/main.c:3606
+#: src/main.c:3589
 msgid "Armando la ventana…"
 msgstr ""
 
-#: src/main.c:3615
+#: src/main.c:3598
 msgid "Dibujando las miniaturas…"
 msgstr ""
 
@@ -2250,55 +2251,38 @@ msgstr ""
 msgid "Estilo %s"
 msgstr ""
 
-#: src/vizier.c:29
-msgid "2MASS infrarrojo"
-msgstr ""
-
-#: src/vizier.c:33
+#: src/vizier.c:38
 msgid "WDS dobles"
 msgstr ""
 
-#: src/vizier.c:33 src/vizier.c:34
+#: src/vizier.c:38 src/vizier.c:39
 msgid "Dobles y variables"
 msgstr ""
 
-#: src/vizier.c:34
+#: src/vizier.c:39
 msgid "VSX variables"
 msgstr ""
 
-#: src/vizier.c:36 src/vizier.c:37
+#: src/vizier.c:41
 msgid "Galaxias"
 msgstr ""
 
-#: src/vizier.c:39
+#: src/vizier.c:43
 msgid "Sharpless HII"
 msgstr ""
 
-#: src/vizier.c:39 src/vizier.c:40 src/vizier.c:41 src/vizier.c:42
-#: src/vizier.c:43 src/vizier.c:44 src/vizier.c:45
+#: src/vizier.c:43 src/vizier.c:44 src/vizier.c:45 src/vizier.c:46
 msgid "Nebulosas y cúmulos"
 msgstr ""
 
-#: src/vizier.c:40
-msgid "LBN brillantes"
-msgstr ""
-
-#: src/vizier.c:41
-msgid "vdB reflexión"
-msgstr ""
-
-#: src/vizier.c:42
-msgid "LDN oscuras"
-msgstr ""
-
-#: src/vizier.c:43
+#: src/vizier.c:44
 msgid "Barnard oscuras"
 msgstr ""
 
-#: src/vizier.c:44
+#: src/vizier.c:45
 msgid "Planetarias (Strasbourg-ESO)"
 msgstr ""
 
-#: src/vizier.c:45
+#: src/vizier.c:46
 msgid "Cúmulos abiertos (Dias)"
 msgstr ""

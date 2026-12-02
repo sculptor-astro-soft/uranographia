@@ -1,4 +1,5 @@
-/* Online catalogues for SkyView: VizieR (CDS) queried for the field on the screen, kept in a folder, drawn on top. */
+/* Online catalogues for SkyView: VizieR (CDS and its mirrors) and the ESA Gaia archive, queried for the field on the
+ * screen, kept in a folder, drawn on top. */
 #ifndef URA_VIZIER_H
 #define URA_VIZIER_H
 
@@ -16,6 +17,7 @@ typedef struct {
     int max_rows;
     int shape;
     double r, g, b;
+    int esa;                         /* 1: asked first to the ESA Gaia archive (only Gaia DR3) */
 } CatDef;
 
 typedef struct {
@@ -28,6 +30,7 @@ typedef struct {
     int on;                          /* shown */
     int pending;                     /* being downloaded */
     int failed;                      /* the last query did not come */
+    const char *via;                 /* who answered it: "VizieR CfA", "ESA Gaia", "" (the copy kept) */
     double qra, qdec, qr;            /* what was asked for: centre and radius, degrees (qr 0 = nothing yet) */
     CatRow *rows; int n;
     char **cols; int ncols;          /* header of the table */

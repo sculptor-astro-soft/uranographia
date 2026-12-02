@@ -1,11 +1,16 @@
 /*
- * Online catalogues for SkyView, from VizieR (CDS, vizier.cds.unistra.fr).
+ * Online catalogues for SkyView, from VizieR (CDS) and, for Gaia, from the ESA Gaia archive.
  *
  * Each catalogue that is on is asked for the circle of the field on the screen (a little wider, so small moves need
  * nothing new), in the tab-separated ASU format, with the positions worked out by VizieR itself in J2000 degrees
  * (_RAJ2000, _DEJ2000) whatever the catalogue keeps. The columns are then taken by name from the header: a catalogue
  * without the expected magnitude or size column is still drawn, only without them. The answers are kept as files, so
  * a field visited again is drawn without the network.
+ *
+ * VizieR has mirrors (CDS in Strasbourg, CfA, IDIA, NAOJ, China-VO). A query goes to the one that answered last and,
+ * when it fails or answers something that is not a table, to the next ones; the CDS itself was out for weeks in
+ * November 2026. Gaia goes first to the ESA archive (TAP, ADQL), whose answer is rewritten as a VizieR table with the
+ * positions taken back to J2000 by the proper motion; the big mirrors also keep Gaia, and come after.
  *
  * Wide fields would bring millions of stars: each catalogue has a widest field (Gaia 1°, Tycho-2 20°), and a row
  * limit, brightest first.
@@ -21,28 +26,24 @@
 #include <string.h>
 #include <sys/wait.h>
 
+/* A short list, of what observers look for: positions and magnitudes, doubles, variables, galaxies, nebulae, clusters.
+ * (APASS, 2MASS, USNO-B1.0, UGC, LBN, vdB and LDN were dropped in December 2026: UCAC4 already carries the APASS
+ * magnitudes, and the others were for few.) */
 static const CatDef DEFS[] = {
     /* stars */
-    { "gaia",  "Gaia DR3",            N_("Estrellas"), "I/355/gaiadr3", "Gmag",  "Source",    NULL, 0, 1.0, 20000, CAT_STAR, 0.98, 0.78, 0.25 },
-    { "ucac4", "UCAC4",               N_("Estrellas"), "I/322A/out",    "f.mag", "UCAC4",     NULL, 0, 3.0, 20000, CAT_STAR, 0.40, 0.80, 1.00 },
-    { "apass", "APASS DR9",           N_("Estrellas"), "II/336/apass9", "Vmag",  NULL,        NULL, 0, 3.0, 20000, CAT_STAR, 0.55, 1.00, 0.55 },
-    { "tmass", N_("2MASS infrarrojo"),  N_("Estrellas"), "II/246/out",    "Jmag",  "2MASS",     NULL, 0, 1.5, 20000, CAT_STAR, 1.00, 0.45, 0.45 },
-    { "tyc2",  "Tycho-2",             N_("Estrellas"), "I/259/tyc2",    "VTmag", NULL,        NULL, 0, 20,  20000, CAT_STAR, 0.95, 0.95, 0.55 },
-    { "usnob", "USNO-B1.0",           N_("Estrellas"), "I/284/out",     "R1mag", "USNO-B1.0", NULL, 0, 1.0, 20000, CAT_STAR, 0.80, 0.60, 1.00 },
+    { "gaia",  "Gaia DR3",            N_("Estrellas"), "I/355/gaiadr3", "Gmag",  "Source",    NULL, 0, 1.0, 20000, CAT_STAR, 0.98, 0.78, 0.25, 1 },
+    { "ucac4", "UCAC4",               N_("Estrellas"), "I/322A/out",    "f.mag", "UCAC4",     NULL, 0, 3.0, 20000, CAT_STAR, 0.40, 0.80, 1.00, 0 },
+    { "tyc2",  "Tycho-2",             N_("Estrellas"), "I/259/tyc2",    "VTmag", NULL,        NULL, 0, 20,  20000, CAT_STAR, 0.95, 0.95, 0.55, 0 },
     /* doubles and variables */
-    { "wds",   N_("WDS dobles"),        N_("Dobles y variables"), "B/wds/wds", "mag1", "Disc",  NULL, 0, 20, 10000, CAT_DOUBLE, 0.35, 0.95, 0.95 },
-    { "vsx",   N_("VSX variables"),     N_("Dobles y variables"), "B/vsx/vsx", "max",  "Name",  NULL, 0, 10, 10000, CAT_VARIABLE, 1.00, 0.55, 0.90 },
+    { "wds",   N_("WDS dobles"),        N_("Dobles y variables"), "B/wds/wds", "mag1", "Disc",  NULL, 0, 20, 10000, CAT_DOUBLE, 0.35, 0.95, 0.95, 0 },
+    { "vsx",   N_("VSX variables"),     N_("Dobles y variables"), "B/vsx/vsx", "max",  "Name",  NULL, 0, 10, 10000, CAT_VARIABLE, 1.00, 0.55, 0.90, 0 },
     /* galaxies */
-    { "pgc",   "PGC HyperLEDA",     N_("Galaxias"), "VII/237/pgc",     NULL, "PGC", "logD25", 1, 10, 10000, CAT_GALAXY, 1.00, 0.55, 0.40 },
-    { "ugc",   "UGC",                 N_("Galaxias"), "VII/26D/catalog", NULL, "UGC", "MajAxis", 0, 30, 5000, CAT_GALAXY, 1.00, 0.70, 0.50 },
+    { "pgc",   "PGC HyperLEDA",     N_("Galaxias"), "VII/237/pgc",     NULL, "PGC", "logD25", 1, 10, 10000, CAT_GALAXY, 1.00, 0.55, 0.40, 0 },
     /* nebulae and clusters */
-    { "sh2",   N_("Sharpless HII"),    N_("Nebulosas y cúmulos"), "VII/20/catalog",   NULL, "Sh2",  "Diam",  0, 60, 2000, CAT_NEBULA, 0.45, 1.00, 0.55 },
-    { "lbn",   N_("LBN brillantes"),  N_("Nebulosas y cúmulos"), "VII/9/catalog",    NULL, NULL,   "Diam1", 0, 60, 2000, CAT_NEBULA, 0.60, 0.95, 0.70 },
-    { "vdb",   N_("vdB reflexión"),   N_("Nebulosas y cúmulos"), "VII/21/catalog",   NULL, "VdB",  NULL,    0, 60, 2000, CAT_NEBULA, 0.55, 0.75, 1.00 },
-    { "ldn",   N_("LDN oscuras"),     N_("Nebulosas y cúmulos"), "VII/7A/ldn",       NULL, "LDN",  "Area",  2, 60, 2000, CAT_DARK, 0.65, 0.65, 0.75 },
-    { "barn",  N_("Barnard oscuras"),           N_("Nebulosas y cúmulos"), "VII/220A/barnard", NULL, "Barn", "Diam",  0, 60, 2000, CAT_DARK, 0.75, 0.70, 0.60 },
-    { "pn",    N_("Planetarias (Strasbourg-ESO)"),       N_("Nebulosas y cúmulos"), "V/84/main",        NULL, "Name", NULL,    0, 60, 2000, CAT_PN, 0.40, 1.00, 0.85 },
-    { "ocl",   N_("Cúmulos abiertos (Dias)"),     N_("Nebulosas y cúmulos"), "B/ocl/clusters",   NULL, "Cluster", "Diam", 0, 60, 2000, CAT_CLUSTER, 1.00, 0.90, 0.35 },
+    { "sh2",   N_("Sharpless HII"),    N_("Nebulosas y cúmulos"), "VII/20/catalog",   NULL, "Sh2",  "Diam",  0, 60, 2000, CAT_NEBULA, 0.45, 1.00, 0.55, 0 },
+    { "barn",  N_("Barnard oscuras"),           N_("Nebulosas y cúmulos"), "VII/220A/barnard", NULL, "Barn", "Diam",  0, 60, 2000, CAT_DARK, 0.75, 0.70, 0.60, 0 },
+    { "pn",    N_("Planetarias (Strasbourg-ESO)"),       N_("Nebulosas y cúmulos"), "V/84/main",        NULL, "Name", NULL,    0, 60, 2000, CAT_PN, 0.40, 1.00, 0.85, 0 },
+    { "ocl",   N_("Cúmulos abiertos (Dias)"),     N_("Nebulosas y cúmulos"), "B/ocl/clusters",   NULL, "Cluster", "Diam", 0, 60, 2000, CAT_CLUSTER, 1.00, 0.90, 0.35, 0 },
 };
 #define NDEFS ((int)(sizeof DEFS / sizeof DEFS[0]))
 
@@ -75,19 +76,32 @@ static double num(const char *s) {
     return e == s ? NAN : v;
 }
 
-/* Header line, a line of units, a line of dashes, then the data; "#" lines are comments. */
+/*
+ * Header line, a line of units, a line of dashes, then the data; "#" lines are comments.
+ * Returns 1 for a table (maybe with no rows), 0 for a valid answer with nothing in the field (VizieR then writes only
+ * comments), -1 for anything else: an error page, a message that the catalogue is not on that mirror, a cut answer.
+ */
 static int load_table(int k, const char *path) {
-    const CatDef *d = &DEFS[k]; CatData *c = &data[k];
+    const CatDef *d = &DEFS[k]; CatData nt, *c = &nt;   /* read aside: a bad answer leaves what is shown */
+    memset(&nt, 0, sizeof nt);
     gchar *text; gsize len;
-    if (!g_file_get_contents(path, &text, &len, NULL)) return 0;
-    clear(c);
+    if (!g_file_get_contents(path, &text, &len, NULL)) return -1;
+    const char *t = text; while (*t == ' ' || *t == '\n' || *t == '\r' || *t == '\t') t++;
+    if (*t == '<' || !*t) { g_free(text); return -1; }   /* HTML, or nothing at all */
     gchar **lines = g_strsplit(text, "\n", -1);
     g_free(text);
-    int stage = 0, ira = -1, idec = -1, imag = -1, ilab = -1, isize = -1, cap = 0;
+    int stage = 0, ira = -1, idec = -1, imag = -1, ilab = -1, isize = -1, cap = 0, error = 0;
     for (int i = 0; lines[i]; i++) {
         char *l = lines[i];
         size_t n = strlen(l); if (n && l[n - 1] == '\r') l[n - 1] = 0;
-        if (!l[0] || l[0] == '#') { if (stage == 3) stage = 0; continue; }   /* a new table starts after comments */
+        if (l[0] == '#') {
+            /* VizieR reports errors in its comments ("#***", "#++++ ... not found") */
+            if (!c->cols && (!strncmp(l, "#***", 4) || strstr(l, "rror") || strstr(l, "not found") || strstr(l, "No catalogue")))
+                error = 1;
+            if (stage == 3) stage = 0;   /* a new table starts after comments */
+            continue;
+        }
+        if (!l[0]) { if (stage == 3) stage = 0; continue; }
         if (stage == 0) {
             if (c->cols) continue;   /* only the first table */
             c->cols = g_strsplit(l, "\t", -1);
@@ -122,28 +136,177 @@ static int load_table(int k, const char *path) {
         g_strfreev(f);
     }
     g_strfreev(lines);
-    return c->cols != NULL && ira >= 0;
+    int got = c->cols ? (ira >= 0 && idec >= 0 ? 1 : -1) : error ? -1 : 0;
+    if (got < 0) { clear(c); return got; }
+    CatData *o = &data[k];
+    clear(o);
+    o->rows = nt.rows; o->n = nt.n; o->cols = nt.cols; o->ncols = nt.ncols;
+    return got;
 }
 
-/* ---------- asking VizieR ---------- */
+/* ---------- the ESA Gaia archive: its CSV rewritten as a VizieR table ---------- */
 
-typedef struct { int k; double ra, dec, r; char path[800], tmp[820]; void (*changed)(void); } Job;
+/*
+ * source_id,ra,dec,phot_g_mean_mag,bp_rp,parallax,pmra,pmdec (epoch 2016.0) → the columns VizieR gives for I/355,
+ * with _RAJ2000/_DEJ2000 taken back 16 years by the proper motion, as VizieR does. Returns 0 if it is not that CSV.
+ */
+static int esa_to_tsv(const char *csv, const char *tsv) {
+    gchar *text; gsize len;
+    if (!g_file_get_contents(csv, &text, &len, NULL)) return 0;
+    gchar **lines = g_strsplit(text, "\n", -1);
+    g_free(text);
+    if (!lines[0] || strncmp(lines[0], "source_id,ra,dec", 16)) { g_strfreev(lines); return 0; }
+    FILE *f = g_fopen(tsv, "w");
+    if (!f) { g_strfreev(lines); return 0; }
+    fputs("#ESA Gaia archive, gaiadr3.gaia_source; _RAJ2000/_DEJ2000 at epoch J2000 by the proper motion\n", f);
+    fputs("_RAJ2000\t_DEJ2000\tSource\tGmag\tBP-RP\tPlx\tpmRA\tpmDE\tRA_ICRS\tDE_ICRS\n", f);
+    fputs("deg\tdeg\t\tmag\tmag\tmas\tmas/yr\tmas/yr\tdeg\tdeg\n", f);
+    fputs("----------\t----------\t-------------------\t-------\t-------\t--------\t---------\t---------\t-----------\t-----------\n", f);
+    for (int i = 1; lines[i]; i++) {
+        gchar **v = g_strsplit(g_strstrip(lines[i]), ",", -1);
+        if (g_strv_length(v) >= 8) {
+            double ra = num(v[1]), de = num(v[2]), pa = num(v[6]), pd = num(v[7]);
+            if (!isnan(ra) && !isnan(de)) {
+                double ra0 = ra, de0 = de;
+                if (!isnan(pa) && !isnan(pd)) {
+                    de0 = de - pd * 16.0 / 3.6e6;
+                    ra0 = ra - pa * 16.0 / 3.6e6 / fmax(1e-6, cos(de * M_PI / 180));
+                    ra0 = fmod(ra0 + 360, 360);
+                }
+                char a[32], b[32], c1[32], c2[32];
+                g_ascii_formatd(a, sizeof a, "%.7f", ra0); g_ascii_formatd(b, sizeof b, "%.7f", de0);
+                g_ascii_formatd(c1, sizeof c1, "%.8f", ra); g_ascii_formatd(c2, sizeof c2, "%.8f", de);
+                fprintf(f, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", a, b, v[0], v[3], v[4], v[5], v[6], v[7], c1, c2);
+            }
+        }
+        g_strfreev(v);
+    }
+    fclose(f);
+    g_strfreev(lines);
+    return 1;
+}
+
+/* ---------- asking ---------- */
+
+typedef struct { const char *name; char base[300]; } Server;
+static Server servers[8];
+static int nservers, last_good;   /* VizieR mirrors, and the one that answered last */
+static char esa_base[300];
+
+static void servers_init(void) {
+    if (nservers) return;
+    const char *env = getenv("URANOGRAPHIA_VIZIER");   /* other servers, comma separated, for tests */
+    if (env && *env) {
+        gchar **v = g_strsplit(env, ",", 8);
+        for (int i = 0; v[i] && nservers < 8; i++) {
+            servers[nservers].name = "test";
+            snprintf(servers[nservers++].base, sizeof servers[0].base, "%s", g_strstrip(v[i]));
+        }
+        g_strfreev(v);
+    } else {
+        static const char *const S[][2] = {
+            { "CDS",      "https://vizier.cds.unistra.fr/viz-bin/asu-tsv" },
+            { "CfA",      "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv" },
+            { "IDIA",     "https://vizier.idia.ac.za/viz-bin/asu-tsv" },
+            { "NAOJ",     "http://vizier.nao.ac.jp/viz-bin/asu-tsv" },
+            { "China-VO", "http://vizier.china-vo.org/viz-bin/asu-tsv" },
+        };
+        for (size_t i = 0; i < G_N_ELEMENTS(S); i++) {
+            servers[nservers].name = S[i][0];
+            snprintf(servers[nservers++].base, sizeof servers[0].base, "%s", S[i][1]);
+        }
+    }
+    const char *g = getenv("URANOGRAPHIA_GAIA");
+    snprintf(esa_base, sizeof esa_base, "%s", g && *g ? g : "https://gea.esac.esa.int/tap-server/tap/sync");
+}
+
+typedef struct {
+    int k; double ra, dec, r; char path[800], tmp[820]; void (*changed)(void);
+    int order[10], norder, at;   /* where to ask, in turn: -1 the ESA archive, otherwise a VizieR mirror */
+} Job;
+
+static void try_next(Job *j);
 
 static void on_table(GPid pid, gint status, gpointer ud) {
     Job *j = ud;
     g_spawn_close_pid(pid);
     CatData *c = &data[j->k];
-    c->pending = 0;
-    int ok = WIFEXITED(status) && WEXITSTATUS(status) == 0 && g_rename(j->tmp, j->path) == 0;
-    if (!ok) g_unlink(j->tmp);
-    if (ok && load_table(j->k, j->path)) { c->qra = j->ra; c->qdec = j->dec; c->qr = j->r; c->failed = 0; }
-    else { c->failed = 1; if (ok) g_unlink(j->path); }
+    int src = j->order[j->at], got = -1;
+    if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
+        if (src < 0) {   /* the ESA archive: rewrite its CSV */
+            char conv[840]; snprintf(conv, sizeof conv, "%s.tsv", j->tmp);
+            if (esa_to_tsv(j->tmp, conv)) g_rename(conv, j->tmp); else g_unlink(conv);
+        }
+        got = load_table(j->k, j->tmp);
+    }
+    if (got >= 0 && g_rename(j->tmp, j->path) == 0) {
+        c->qra = j->ra; c->qdec = j->dec; c->qr = j->r; c->failed = 0; c->pending = 0;
+        c->via = src < 0 ? "ESA Gaia" : servers[src].name;
+        if (src >= 0) last_good = src;
+        if (j->changed) j->changed();
+        g_free(j);
+        return;
+    }
+    g_unlink(j->tmp);
+    j->at++;
+    try_next(j);
+}
+
+static void try_next(Job *j) {
+    const CatDef *d = &DEFS[j->k]; CatData *c = &data[j->k];
+    char *curl = g_find_program_in_path("curl"), *wget = curl ? NULL : g_find_program_in_path("wget");
+    for (; j->at < j->norder && (curl || wget); j->at++) {
+        int src = j->order[j->at];
+        char url[2400];
+        if (src < 0) {
+            char q[700], ra[32], de[32], r[32];
+            g_ascii_formatd(ra, sizeof ra, "%.6f", j->ra); g_ascii_formatd(de, sizeof de, "%.6f", j->dec);
+            g_ascii_formatd(r, sizeof r, "%.5f", j->r);
+            snprintf(q, sizeof q, "SELECT TOP %d source_id, ra, dec, phot_g_mean_mag, bp_rp, parallax, pmra, pmdec "
+                     "FROM gaiadr3.gaia_source WHERE 1 = CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', %s, %s, %s)) "
+                     "AND phot_g_mean_mag < 19.5 ORDER BY phot_g_mean_mag", d->max_rows, ra, de, r);
+            char *e = g_uri_escape_string(q, NULL, FALSE);
+            snprintf(url, sizeof url, "%s?REQUEST=doQuery&LANG=ADQL&FORMAT=csv&QUERY=%s", esa_base, e);
+            g_free(e);
+        } else {
+            char *s = g_uri_escape_string(d->source, "/", FALSE);
+            char sort[64] = "", ra[32], de[32], r[32];
+            if (d->mag) { char *m = g_uri_escape_string(d->mag, NULL, FALSE); snprintf(sort, sizeof sort, "&-sort=%s", m); g_free(m); }
+            g_ascii_formatd(ra, sizeof ra, "%.6f", j->ra); g_ascii_formatd(de, sizeof de, "%+.6f", j->dec);
+            g_ascii_formatd(r, sizeof r, "%.5f", j->r);
+            char *dee = g_uri_escape_string(de, NULL, FALSE);   /* the sign: "+" would arrive as a space */
+            snprintf(url, sizeof url, "%s?-source=%s&-c=%s%%20%s&-c.rd=%s&-out.max=%d&-out.add=_RAJ2000,_DEJ2000&-oc.form=dec%s",
+                     servers[src].base, s, ra, dee, r, d->max_rows, sort);
+            g_free(s); g_free(dee);
+        }
+        gchar *argv[20]; int a = 0;
+        if (curl) {
+            argv[a++] = curl; argv[a++] = "-fsL"; argv[a++] = "--connect-timeout"; argv[a++] = "10"; argv[a++] = "--max-time"; argv[a++] = "90";
+            argv[a++] = "-o"; argv[a++] = j->tmp; argv[a++] = url;
+        } else {
+            argv[a++] = wget; argv[a++] = "-q"; argv[a++] = "-T"; argv[a++] = "45"; argv[a++] = "-t"; argv[a++] = "1";
+            argv[a++] = "-O"; argv[a++] = j->tmp; argv[a++] = url;
+        }
+        argv[a] = NULL;
+        GPid pid;
+        if (g_spawn_async(NULL, argv, NULL, G_SPAWN_DO_NOT_REAP_CHILD | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL,
+                          NULL, NULL, &pid, NULL)) {
+            c->pending = 1;
+            g_child_watch_add(pid, on_table, j);
+            g_free(curl); g_free(wget);
+            return;
+        }
+    }
+    /* nobody answered (or there is neither curl nor wget) */
+    g_free(curl); g_free(wget);
+    c->pending = 0; c->failed = 1;
     if (j->changed) j->changed();
     g_free(j);
 }
 
 static void ask(int k, double ra, double dec, double r, void (*changed)(void)) {
     const CatDef *d = &DEFS[k]; CatData *c = &data[k];
+    servers_init();
     /* centres and radii on a coarse grid, so a field visited again finds its file */
     double step = fmax(r / 4, 0.005);
     ra = round(ra / step) * step; dec = round(dec / step) * step;
@@ -154,34 +317,19 @@ static void ask(int k, double ra, double dec, double r, void (*changed)(void)) {
     snprintf(j->path, sizeof j->path, "%s/%09.4f_%+08.4f_%.4f.tsv", sub, ra, dec, r);
     snprintf(j->tmp, sizeof j->tmp, "%s.part", j->path);
     g_free(sub);
-    if (g_file_test(j->path, G_FILE_TEST_EXISTS) && load_table(k, j->path)) {
-        c->qra = ra; c->qdec = dec; c->qr = r; c->failed = 0;
-        g_free(j);
-        if (changed) changed();
-        return;
+    if (g_file_test(j->path, G_FILE_TEST_EXISTS)) {
+        int got = load_table(k, j->path);
+        if (got >= 0) {
+            c->qra = ra; c->qdec = dec; c->qr = r; c->failed = 0; c->via = "";
+            g_free(j);
+            if (changed) changed();
+            return;
+        }
+        g_unlink(j->path);
     }
-    const char *base = getenv("URANOGRAPHIA_VIZIER");   /* another server, for tests */
-    if (!base || !*base) base = "https://vizier.cds.unistra.fr/viz-bin/asu-tsv";
-    char *src = g_uri_escape_string(d->source, "/", FALSE);
-    char url[1400], sort[64] = "";
-    if (d->mag) { char *m = g_uri_escape_string(d->mag, NULL, FALSE); snprintf(sort, sizeof sort, "&-sort=%s", m); g_free(m); }
-    snprintf(url, sizeof url, "%s?-source=%s&-c=%.6f%%20%+.6f&-c.rd=%.5f&-out.max=%d&-out.add=_RAJ2000,_DEJ2000&-oc.form=dec%s",
-             base, src, ra, dec, r, d->max_rows, sort);
-    g_free(src);
-    char *curl = g_find_program_in_path("curl"), *wget = curl ? NULL : g_find_program_in_path("wget");
-    gchar *argv[16]; int a = 0;
-    if (curl) {
-        argv[a++] = curl; argv[a++] = "-fsL"; argv[a++] = "--connect-timeout"; argv[a++] = "20"; argv[a++] = "--max-time"; argv[a++] = "120";
-        argv[a++] = "-o"; argv[a++] = j->tmp; argv[a++] = url;
-    } else if (wget) {
-        argv[a++] = wget; argv[a++] = "-q"; argv[a++] = "-T"; argv[a++] = "60"; argv[a++] = "-O"; argv[a++] = j->tmp; argv[a++] = url;
-    } else { c->failed = 1; g_free(j); return; }
-    argv[a] = NULL;
-    GPid pid;
-    if (!g_spawn_async(NULL, argv, NULL, G_SPAWN_DO_NOT_REAP_CHILD | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL,
-                       NULL, NULL, &pid, NULL)) { c->failed = 1; g_free(j); }
-    else { c->pending = 1; g_child_watch_add(pid, on_table, j); }
-    g_free(curl); g_free(wget);
+    if (d->esa) j->order[j->norder++] = -1;
+    for (int i = 0; i < nservers; i++) j->order[j->norder++] = (last_good + i) % nservers;
+    try_next(j);
 }
 
 static double ang(double ra1, double de1, double ra2, double de2) {
