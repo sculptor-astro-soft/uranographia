@@ -17,7 +17,7 @@ APP  = uranographia
 
 all: $(APP) $(MO)
 
-$(APP): $(CORE) src/newmap.o src/starlib.o src/splash.o src/i18n.o src/skyimg.o src/vizier.o src/main.o
+$(APP): $(CORE) src/newmap.o src/starlib.o src/splash.o src/i18n.o src/app_icon.o src/skyimg.o src/vizier.o src/main.o
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 src/%.o: src/%.c src/*.h
@@ -53,6 +53,22 @@ install: $(APP)
 	  install -m 644 locale/$$l/LC_MESSAGES/uranographia.mo $(DESTDIR)$(LOCALEDIR)/$$l/LC_MESSAGES/; done
 	install -d $(DESTDIR)$(DATADIR)/fonts
 	install -m 644 data/fonts/* $(DESTDIR)$(DATADIR)/fonts/
+	$(MAKE) install-icon
+
+# The icon of the family (the constellation of Sculptor), shared by the five desktop apps:
+# uninstall leaves it, another app of the family may be using it
+ICON_SIZES = 16 22 24 32 48 64 128 256
+install-icon:
+	for s in $(ICON_SIZES); do install -d $(DESTDIR)$(PREFIX)/share/icons/hicolor/$${s}x$${s}/apps; \
+	  install -m 644 art/icon/sculptor-astro-soft-$$s.png $(DESTDIR)$(PREFIX)/share/icons/hicolor/$${s}x$${s}/apps/sculptor-astro-soft.png; done
+	install -d $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps
+	install -m 644 art/icon/sculptor-astro-soft.svg $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps/
+	if [ -z "$(DESTDIR)" ] && [ -f $(PREFIX)/share/icons/hicolor/index.theme ]; then \
+	  gtk-update-icon-cache -q $(PREFIX)/share/icons/hicolor || true; fi
+
+# Redraws art/icon and src/app_icon_img.h (needs rsvg-convert)
+icon:
+	python3 tools/app_icon.py art/icon && mv art/icon/app_icon_img.h src/
 
 uninstall:
 	rm -f $(DESTDIR)$(PREFIX)/bin/$(APP) $(DESTDIR)$(PREFIX)/share/applications/uranographia.desktop
@@ -63,7 +79,7 @@ clean:
 	rm -rf locale
 	rm -f src/*.o $(APP) tests/render_png tests/pdf_test
 
-.PHONY: pot update-po all check install uninstall clean
+.PHONY: icon install-icon pot update-po all check install uninstall clean
 
 tests/pdf_test: tests/pdf_test.c $(CORE)
 	$(CC) $(CFLAGS) -o $@ $^ $(LIBS)

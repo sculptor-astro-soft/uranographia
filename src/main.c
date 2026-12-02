@@ -26,6 +26,7 @@
 #include "skyimg.h"
 #include "vizier.h"
 #include "splash.h"
+#include "app_icon.h"
 #include "splash_img.h"
 #include "starlib.h"
 #include "i18n.h"
@@ -3114,9 +3115,6 @@ static void build_window(void) {
     gtk_window_set_title(GTK_WINDOW(A.win), APP_NAME);
     gtk_window_set_default_size(GTK_WINDOW(A.win), 1240, 780);
     gtk_window_set_wmclass(GTK_WINDOW(A.win), "uranographia", "Uranographia");
-    char *icon = g_build_filename(A.datadir, "icons", "uranographia.png", NULL);
-    gtk_window_set_icon_from_file(GTK_WINDOW(A.win), icon, NULL);
-    g_free(icon);
     g_signal_connect(A.win, "delete-event", G_CALLBACK(act_quit), NULL);
     g_signal_connect(A.win, "key-press-event", G_CALLBACK(on_win_key), NULL);
 
@@ -3534,6 +3532,7 @@ static int run_cli(int argc, char **argv, int *handled) {
 int main(int argc, char **argv) {
     i18n_init(LOCALEDIR);
     int have_display = gtk_init_check(&argc, &argv);
+    if (have_display) app_icon_init();
     find_datadir();
     const char *xdg = getenv("XDG_CONFIG_HOME");
     if (xdg && *xdg) snprintf(A.confdir, sizeof A.confdir, "%s/uranographia", xdg);
