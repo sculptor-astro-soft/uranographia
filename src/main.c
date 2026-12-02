@@ -18,6 +18,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include "sculptor_icons.h"
 #include "newmap.h"
 #include "pdf.h"
 #include "render.h"
@@ -195,7 +196,7 @@ static void say(const char *msg) {
 /* ---------- themes ---------- */
 
 static void apply_theme(void) {
-    if (A.toolbar) gtk_toolbar_set_style(GTK_TOOLBAR(A.toolbar), A.night ? GTK_TOOLBAR_TEXT : GTK_TOOLBAR_BOTH);
+    sculptor_toolbar_apply(A.toolbar, A.night);
     int n = 0;
     while (A.rc_default && A.rc_default[n]) n++;
     char **files = g_new0(char *, n + 3);
@@ -2416,29 +2417,9 @@ static void icon_orient(cairo_t *cr) {
 }
 
 static void register_icons(void) {
-    GtkIconFactory *f = gtk_icon_factory_new();
-    struct { const char *id; void (*draw)(cairo_t *); } I[] = { { "ura-mirror", icon_mirror }, { "ura-field", icon_field }, { "ura-night", icon_night }, { "ura-lock", icon_lock }, { "ura-rot-l", icon_rot_l }, { "ura-rot-r", icon_rot_r }, { "ura-orient", icon_orient } };
-    for (size_t i = 0; i < G_N_ELEMENTS(I); i++) {
-        GtkIconSet *set = gtk_icon_set_new();
-        int sizes[] = { 16, 24 };
-        for (int k = 0; k < 2; k++) {
-            cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, sizes[k], sizes[k]);
-            cairo_t *cr = cairo_create(s);
-            cairo_scale(cr, sizes[k] / 24.0, sizes[k] / 24.0);
-            I[i].draw(cr);
-            cairo_destroy(cr);
-            GdkPixbuf *pb = to_pixbuf(s);
-            GtkIconSource *src = gtk_icon_source_new();
-            gtk_icon_source_set_pixbuf(src, pb);
-            gtk_icon_source_set_size(src, sizes[k] == 16 ? GTK_ICON_SIZE_MENU : GTK_ICON_SIZE_SMALL_TOOLBAR);
-            gtk_icon_source_set_size_wildcarded(src, sizes[k] == 24);
-            gtk_icon_set_add_source(set, src);
-            gtk_icon_source_free(src); g_object_unref(pb); cairo_surface_destroy(s);
-        }
-        gtk_icon_factory_add(f, I[i].id, set);
-        gtk_icon_set_unref(set);
-    }
-    gtk_icon_factory_add_default(f);
+    static const SculptorIcon I[] = { { "ura-mirror", icon_mirror }, { "ura-field", icon_field }, { "ura-night", icon_night }, { "ura-lock", icon_lock },
+                                      { "ura-rot-l", icon_rot_l }, { "ura-rot-r", icon_rot_r }, { "ura-orient", icon_orient } };
+    sculptor_icons_add(I, (int)G_N_ELEMENTS(I));
 }
 
 /* ---------- window ---------- */
@@ -3160,8 +3141,7 @@ static void build_window(void) {
 
     GtkWidget *tb = gtk_ui_manager_get_widget(A.ui, "/Tools");
     A.toolbar = tb;
-    gtk_toolbar_set_style(GTK_TOOLBAR(tb), GTK_TOOLBAR_BOTH);
-    gtk_toolbar_set_icon_size(GTK_TOOLBAR(tb), GTK_ICON_SIZE_SMALL_TOOLBAR);
+    sculptor_toolbar_apply(tb, A.night);   /* 20 px, solo íconos: criterio de la familia */
     gtk_toolbar_set_show_arrow(GTK_TOOLBAR(tb), FALSE);
     /* the rotation dial, before the mirror */
     {
