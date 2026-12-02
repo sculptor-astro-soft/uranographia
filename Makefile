@@ -4,6 +4,17 @@ DATADIR ?= $(PREFIX)/share/uranographia
 LOCALEDIR ?= $(PREFIX)/share/locale
 CC      ?= cc
 CFLAGS  ?= -O2 -g
+# Sin los archivos de desarrollo de GTK 2, pkg-config no devuelve nada y el compilador se detiene en
+# «glib.h: No such file or directory». Se avisa antes, solo si se compila el programa.
+ifneq ($(if $(MAKECMDGOALS),$(filter all uranographia install install-icon check,$(MAKECMDGOALS)),si),)
+ifneq ($(shell pkg-config --exists gtk+-2.0 2>/dev/null && echo si),si)
+$(error Faltan pkg-config o los archivos de desarrollo de GTK 2 (gtk+-2.0). Debian/Ubuntu: sudo apt install build-essential pkg-config libgtk2.0-dev gettext ; Fedora: sudo dnf install gcc make pkgconf-pkg-config gtk2-devel gettext ; Slackware 15: vienen con gtk+2)
+endif
+ifeq ($(shell command -v msgfmt 2>/dev/null),)
+$(error Falta msgfmt para compilar las traducciones. Debian/Ubuntu: sudo apt install gettext ; Fedora: sudo dnf install gettext ; Slackware 15: paquete gettext-tools)
+endif
+endif
+
 CFLAGS  += -std=gnu99 -Wall -Wextra -Wno-misleading-indentation -Wno-format-truncation -DGLIB_DISABLE_DEPRECATION_WARNINGS $(shell pkg-config --cflags gtk+-2.0)
 CFLAGS  += -DGETTEXT_PACKAGE='"uranographia"' -DDATADIR='"$(DATADIR)"' -DLOCALEDIR='"$(LOCALEDIR)"'
 LIBS     = $(shell pkg-config --libs gtk+-2.0) -lm
