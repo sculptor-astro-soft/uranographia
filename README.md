@@ -107,6 +107,33 @@ make install                 # o: make install PREFIX=/usr
 
 En Slackware, `slackware/uranographia.SlackBuild` arma un paquete `.txz` para `installpkg`.
 
+### Debian y Ubuntu
+
+GTK 2 sigue en los repositorios (Debian 12 y 13, Ubuntu 22.04 y 24.04). Hacen falta el compilador, `pkg-config`,
+los archivos de desarrollo de GTK 2 (que traen también los de GLib, Cairo, Pango y Fontconfig) y `gettext`, que
+compila las traducciones:
+
+```sh
+sudo apt install build-essential pkg-config libgtk2.0-dev gettext curl git
+git clone https://github.com/sculptor-astro-soft/uranographia.git
+cd uranographia
+make
+make check
+sudo make install          # o ./uranographia sin instalar
+```
+
+`curl` (o `wget`) se usa para bajar estrellas de VizieR, imágenes de SkyView y la biblioteca de estrellas; sin él, el
+atlas anda igual con los catálogos que ya tenga.
+
+Si falta algo, `make` lo avisa antes de compilar y dice qué paquete instalar. Para comprobarlo a mano:
+
+```sh
+pkg-config --modversion gtk+-2.0      # tiene que decir 2.24.x
+msgfmt --version                      # viene con gettext
+```
+
+En Fedora: `sudo dnf install gcc make pkgconf-pkg-config gtk2-devel gettext curl`.
+
 ## Uso
 
 | Acción | Cómo |
