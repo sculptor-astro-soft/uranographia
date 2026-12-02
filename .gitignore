@@ -1,6 +1,7 @@
 *.o
-/uranographia
-/tests/render_png
-/pkg/
 *.txz
+/pkg/
 /tests/pdf_test
+/tests/render_png
+/uranographia
+locale/

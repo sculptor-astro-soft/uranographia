@@ -1,6 +1,7 @@
 #include "sky.h"
 #include "proj.h"
 #include "json.h"
+#include "i18n.h"
 #include <ctype.h>
 #include <dirent.h>
 #include <fcntl.h>
@@ -314,26 +315,26 @@ int sky_load(Sky *s, const char *dir) {
 /* ---------- names ---------- */
 
 static const char *CON_ES[][2] = {
-    {"And","Andrómeda"},{"Ant","Máquina Neumática"},{"Aps","Ave del Paraíso"},{"Aqr","Acuario"},{"Aql","Águila"},
-    {"Ara","Altar"},{"Ari","Aries"},{"Aur","Cochero"},{"Boo","Boyero"},{"Cae","Cincel"},{"Cam","Jirafa"},
-    {"Cnc","Cáncer"},{"CVn","Perros de Caza"},{"CMa","Can Mayor"},{"CMi","Can Menor"},{"Cap","Capricornio"},
-    {"Car","Quilla"},{"Cas","Casiopea"},{"Cen","Centauro"},{"Cep","Cefeo"},{"Cet","Ballena"},{"Cha","Camaleón"},
-    {"Cir","Compás"},{"Col","Paloma"},{"Com","Cabellera de Berenice"},{"CrA","Corona Austral"},{"CrB","Corona Boreal"},
-    {"Crv","Cuervo"},{"Crt","Copa"},{"Cru","Cruz del Sur"},{"Cyg","Cisne"},{"Del","Delfín"},{"Dor","Dorado"},
-    {"Dra","Dragón"},{"Equ","Caballito"},{"Eri","Erídano"},{"For","Horno"},{"Gem","Géminis"},{"Gru","Grulla"},
-    {"Her","Hércules"},{"Hor","Reloj"},{"Hya","Hidra"},{"Hyi","Hidra Macho"},{"Ind","Indio"},{"Lac","Lagarto"},
-    {"Leo","León"},{"LMi","León Menor"},{"Lep","Liebre"},{"Lib","Libra"},{"Lup","Lobo"},{"Lyn","Lince"},
-    {"Lyr","Lira"},{"Men","Mesa"},{"Mic","Microscopio"},{"Mon","Unicornio"},{"Mus","Mosca"},{"Nor","Escuadra"},
-    {"Oct","Octante"},{"Oph","Ofiuco"},{"Ori","Orión"},{"Pav","Pavo"},{"Peg","Pegaso"},{"Per","Perseo"},
-    {"Phe","Fénix"},{"Pic","Pintor"},{"Psc","Peces"},{"PsA","Pez Austral"},{"Pup","Popa"},{"Pyx","Brújula"},
-    {"Ret","Retículo"},{"Sge","Flecha"},{"Sgr","Sagitario"},{"Sco","Escorpio"},{"Scl","Escultor"},{"Sct","Escudo"},
-    {"Ser","Serpiente"},{"Sex","Sextante"},{"Tau","Tauro"},{"Tel","Telescopio"},{"Tri","Triángulo"},
-    {"TrA","Triángulo Austral"},{"Tuc","Tucán"},{"UMa","Osa Mayor"},{"UMi","Osa Menor"},{"Vel","Vela"},
-    {"Vir","Virgo"},{"Vol","Pez Volador"},{"Vul","Zorra"},
+    {"And",N_("Andrómeda")},{"Ant",N_("Máquina Neumática")},{"Aps",N_("Ave del Paraíso")},{"Aqr",N_("Acuario")},{"Aql",N_("Águila")},
+    {"Ara",N_("Altar")},{"Ari",N_("Aries")},{"Aur",N_("Cochero")},{"Boo",N_("Boyero")},{"Cae",N_("Cincel")},{"Cam",N_("Jirafa")},
+    {"Cnc",N_("Cáncer")},{"CVn",N_("Perros de Caza")},{"CMa",N_("Can Mayor")},{"CMi",N_("Can Menor")},{"Cap",N_("Capricornio")},
+    {"Car",N_("Quilla")},{"Cas",N_("Casiopea")},{"Cen",N_("Centauro")},{"Cep",N_("Cefeo")},{"Cet",N_("Ballena")},{"Cha",N_("Camaleón")},
+    {"Cir",N_("Compás")},{"Col",N_("Paloma")},{"Com",N_("Cabellera de Berenice")},{"CrA",N_("Corona Austral")},{"CrB",N_("Corona Boreal")},
+    {"Crv",N_("Cuervo")},{"Crt",N_("Copa")},{"Cru",N_("Cruz del Sur")},{"Cyg",N_("Cisne")},{"Del",N_("Delfín")},{"Dor",N_("Dorado")},
+    {"Dra",N_("Dragón")},{"Equ",N_("Caballito")},{"Eri",N_("Erídano")},{"For",N_("Horno")},{"Gem",N_("Géminis")},{"Gru",N_("Grulla")},
+    {"Her",N_("Hércules")},{"Hor",N_("Reloj")},{"Hya",N_("Hidra")},{"Hyi",N_("Hidra Macho")},{"Ind",N_("Indio")},{"Lac",N_("Lagarto")},
+    {"Leo",N_("León")},{"LMi",N_("León Menor")},{"Lep",N_("Liebre")},{"Lib",N_("Libra")},{"Lup",N_("Lobo")},{"Lyn",N_("Lince")},
+    {"Lyr",N_("Lira")},{"Men",N_("Mesa")},{"Mic",N_("Microscopio")},{"Mon",N_("Unicornio")},{"Mus",N_("Mosca")},{"Nor",N_("Escuadra")},
+    {"Oct",N_("Octante")},{"Oph",N_("Ofiuco")},{"Ori",N_("Orión")},{"Pav",N_("Pavo")},{"Peg",N_("Pegaso")},{"Per",N_("Perseo")},
+    {"Phe",N_("Fénix")},{"Pic",N_("Pintor")},{"Psc",N_("Peces")},{"PsA",N_("Pez Austral")},{"Pup",N_("Popa")},{"Pyx",N_("Brújula")},
+    {"Ret",N_("Retículo")},{"Sge",N_("Flecha")},{"Sgr",N_("Sagitario")},{"Sco",N_("Escorpio")},{"Scl",N_("Escultor")},{"Sct",N_("Escudo")},
+    {"Ser",N_("Serpiente")},{"Sex",N_("Sextante")},{"Tau",N_("Tauro")},{"Tel",N_("Telescopio")},{"Tri",N_("Triángulo")},
+    {"TrA",N_("Triángulo Austral")},{"Tuc",N_("Tucán")},{"UMa",N_("Osa Mayor")},{"UMi",N_("Osa Menor")},{"Vel",N_("Vela")},
+    {"Vir",N_("Virgo")},{"Vol",N_("Pez Volador")},{"Vul",N_("Zorra")},
 };
 
 const char *con_name_es(const char *id) {
-    for (size_t i = 0; i < sizeof CON_ES / sizeof CON_ES[0]; i++) if (!strcmp(CON_ES[i][0], id)) return CON_ES[i][1];
+    for (size_t i = 0; i < sizeof CON_ES / sizeof CON_ES[0]; i++) if (!strcmp(CON_ES[i][0], id)) return _(CON_ES[i][1]);
     return NULL;
 }
 

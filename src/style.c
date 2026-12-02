@@ -1,4 +1,5 @@
 #include "style.h"
+#include "i18n.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -128,8 +129,8 @@ const Palette *style_palette(const Style *s, const char *id) {
     return &s->pal[0];
 }
 void style_label(const Style *s, char *out, size_t n) {
-    if (s->authors[0]) snprintf(out, n, "Estilo %s (%s)", s->atlas, s->authors);
-    else snprintf(out, n, "Estilo %s", s->atlas);
+    if (s->authors[0]) snprintf(out, n, _("Estilo %s (%s)"), s->atlas, s->authors);
+    else snprintf(out, n, _("Estilo %s"), s->atlas);
 }
 
 const Palette *style_desk(const Style *s) {

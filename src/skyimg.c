@@ -10,6 +10,7 @@
  * budget; the others are read again from their file when they come back on the screen.
  */
 #include "skyimg.h"
+#include "i18n.h"
 #include <gdk-pixbuf/gdk-pixbuf.h>
 #include <glib.h>
 #include <glib/gstdio.h>
@@ -25,11 +26,11 @@ static const char *SURVEY_ID[SKYIMG_NSURVEYS] = {
     "CDS/P/SDSS9/color",
 };
 static const char *SURVEY_NAME[SKYIMG_NSURVEYS] = {
-    "DSS2 color", "DSS2 rojo", "DSS2 azul", "Pan-STARRS DR1 color (dec > −30°)", "2MASS infrarrojo color", "SDSS9 color (norte)",
+    "DSS2 color", N_("DSS2 rojo"), N_("DSS2 azul"), N_("Pan-STARRS DR1 color (dec > −30°)"), N_("2MASS infrarrojo color"), N_("SDSS9 color (norte)"),
 };
 
 const char *skyimg_survey_id(int i) { return SURVEY_ID[i < 0 || i >= SKYIMG_NSURVEYS ? 0 : i]; }
-const char *skyimg_survey_name(int i) { return SURVEY_NAME[i < 0 || i >= SKYIMG_NSURVEYS ? 0 : i]; }
+const char *skyimg_survey_name(int i) { return _(SURVEY_NAME[i < 0 || i >= SKYIMG_NSURVEYS ? 0 : i]); }
 int skyimg_survey_index(const char *id) {
     for (int i = 0; i < SKYIMG_NSURVEYS; i++) if (!strcmp(SURVEY_ID[i], id)) return i;
     return 0;

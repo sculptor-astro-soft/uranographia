@@ -1,5 +1,6 @@
 #include "pdf.h"
 #include "search.h"
+#include "i18n.h"
 #include <cairo-pdf.h>
 #include <math.h>
 #include <pango/pangocairo.h>
@@ -8,7 +9,7 @@
 #include <string.h>
 
 const PageSize PAGE_SIZES[] = {
-    { "A4", "a4", 297, 210 }, { "A3", "a3", 420, 297 }, { "A5", "a5", 210, 148 }, { "Carta", "letter", 279.4, 215.9 },
+    { "A4", "a4", 297, 210 }, { "A3", "a3", 420, 297 }, { "A5", "a5", 210, 148 }, { N_("Carta"), "letter", 279.4, 215.9 },
 };
 const int NPAGE_SIZES = sizeof PAGE_SIZES / sizeof PAGE_SIZES[0];
 
@@ -85,7 +86,7 @@ static void paint_page(Flow *f) {
 
 static void page_footer(Flow *f) {
     font(f, 6, 0, 0);
-    char s[160]; snprintf(s, sizeof s, "%s — página %d", f->job->map->name, f->page);
+    char s[160]; snprintf(s, sizeof s, _("%s — página %d"), f->job->map->name, f->page);
     text(f, f->pw - 12 * PT, f->ph - 12 * PT, s, f->ink2, 0, 1);
 }
 
@@ -135,27 +136,27 @@ static void references(Flow *f, double mm_per_deg, double mlim) {
     text(f, bx->x, f->y, r->name, f->ink, bx->w, 0);
     f->y += 6.3 * PT;
     font(f, 7, 0, 0);
-    if (j->parent) snprintf(s, sizeof s, "Submapa %d de %s", j->sub_index, j->parent->name);
-    else snprintf(s, sizeof s, "Estilo %s · %s", st->sigla, VER[j->version]);
+    if (j->parent) snprintf(s, sizeof s, _("Submapa %d de %s"), j->sub_index, j->parent->name);
+    else snprintf(s, sizeof s, _("Estilo %s · %s"), st->sigla, VER[j->version]);
     text(f, bx->x, f->y, s, f->accent, bx->w, 0);
     f->y += 4.2 * PT;
 
     fmt_ra(r->ra, a, sizeof a); fmt_dec(r->dec, b, sizeof b);
-    snprintf(s, sizeof s, "%s  %s", a, b); kv(f, "Centro", s);
-    snprintf(s, sizeof s, "%.1f° × %.1f°", r->fov, map_fov_h(r)); kv(f, "Campo", s);
-    snprintf(s, sizeof s, "%.1f mm/°", mm_per_deg); kv(f, "Escala", s);
-    snprintf(s, sizeof s, "%.1f", mlim); kv(f, "Mag. límite", s);
-    kv(f, "Proyección", "estereográfica");
-    kv(f, "Época", "J2000.0");
-    if (j->parent) { snprintf(s, sizeof s, "%s · %s", st->sigla, VER[j->version]); kv(f, "Estilo", s); }
+    snprintf(s, sizeof s, "%s  %s", a, b); kv(f, _("Centro"), s);
+    snprintf(s, sizeof s, "%.1f° × %.1f°", r->fov, map_fov_h(r)); kv(f, _("Campo"), s);
+    snprintf(s, sizeof s, "%.1f mm/°", mm_per_deg); kv(f, _("Escala"), s);
+    snprintf(s, sizeof s, "%.1f", mlim); kv(f, _("Mag. límite"), s);
+    kv(f, _("Proyección"), _("estereográfica"));
+    kv(f, _("Época"), "J2000.0");
+    if (j->parent) { snprintf(s, sizeof s, "%s · %s", st->sigla, VER[j->version]); kv(f, _("Estilo"), s); }
     if (r->con[0] || sky_constellation_at(sky, r->ra, r->dec)[0]) {
         const char *con = r->con[0] ? r->con : sky_constellation_at(sky, r->ra, r->dec);
         const char *es = con_name_es(con);
         snprintf(s, sizeof s, "%s%s%s", sky_con_name(sky, con), es ? " · " : "", es ? es : "");
-        kv(f, "Constelación", s);
+        kv(f, _("Constelación"), s);
     }
-    if (r->mirror) kv(f, "Orientación", "espejada (diagonal)");
-    kv(f, "Observador", r->observer[0] ? r->observer : "—");
+    if (r->mirror) kv(f, _("Orientación"), _("espejada (diagonal)"));
+    kv(f, _("Observador"), r->observer[0] ? r->observer : "—");
 
     /* magnitudes: one dot per magnitude, as drawn on the map */
     heading(f, "MAGNITUDES");
@@ -183,10 +184,10 @@ static void references(Flow *f, double mm_per_deg, double mlim) {
     f->y += rows * row_h;
 
     /* symbols, in two columns, drawn by the renderer itself */
-    heading(f, "SÍMBOLOS");
+    heading(f, _("SÍMBOLOS"));
     struct { const char *type, *name; } sym[] = {
-        { "G", "Galaxia" }, { "OCl", "Cúmulo abierto" }, { "GCl", "Cúmulo globular" }, { "PN", "Nebulosa planetaria" },
-        { "Neb", "Nebulosa difusa" }, { "Cl+N", "Cúmulo con nebulosa" }, { "var", "Estrella variable" }, { "sub", "Submapa" },
+        { "G", _("Galaxia") }, { "OCl", _("Cúmulo abierto") }, { "GCl", _("Cúmulo globular") }, { "PN", _("Nebulosa planetaria") },
+        { "Neb", _("Nebulosa difusa") }, { "Cl+N", _("Cúmulo con nebulosa") }, { "var", _("Estrella variable") }, { "sub", _("Submapa") },
     };
     int ns = 0;
     for (int i = 0; i < 8; i++) {
@@ -224,7 +225,7 @@ static void references(Flow *f, double mm_per_deg, double mlim) {
     int nd = 0;
     for (int i = 0; i < no; i++) if (objs[i].kind == 1) nd++;
     if (nd) {
-        heading(f, "OBJETOS (por brillo)");
+        heading(f, _("OBJETOS (por brillo)"));
         double rh = 2.9 * PT;
         int header = 1;
         for (int i = 0; i < no; i++) {
@@ -236,8 +237,8 @@ static void references(Flow *f, double mm_per_deg, double mlim) {
             double right = tb->x + tb->w, c_size = right, c_mag = right - 8 * PT, c_type = right - 24 * PT;
             if (header) {
                 font(f, 5.8, 1, 0);
-                text(f, tb->x, f->y, "Objeto", f->ink, 0, 0); text(f, c_type, f->y, "Tipo", f->ink, 0, 0);
-                text(f, c_mag, f->y, "Mag", f->ink, 0, 1); text(f, c_size, f->y, "Tam.", f->ink, 0, 1);
+                text(f, tb->x, f->y, _("Objeto"), f->ink, 0, 0); text(f, c_type, f->y, _("Tipo"), f->ink, 0, 0);
+                text(f, c_mag, f->y, _("Mag"), f->ink, 0, 1); text(f, c_size, f->y, _("Tam."), f->ink, 0, 1);
                 f->y += rh;
                 header = 0;
             }
@@ -266,8 +267,8 @@ static void references(Flow *f, double mm_per_deg, double mlim) {
 /* Data credits at the bottom of a column; returns the height they take. */
 static double credits(Flow *f, Box *b, int draw) {
     const char *lines[3] = {
-        "Datos: AT-HYG v3.2 y HYG v4.1 (CC BY-SA 4.0) · OpenNGC (CC BY-SA 4.0) · d3-celestial (BSD) · "
-        "Gaia DR3, ESA/Gaia/DPAC (CC BY-SA 3.0 IGO)",
+        _("Datos: AT-HYG v3.2 y HYG v4.1 (CC BY-SA 4.0) · OpenNGC (CC BY-SA 4.0) · d3-celestial (BSD) · "
+        "Gaia DR3, ESA/Gaia/DPAC (CC BY-SA 3.0 IGO)"),
         "Uranographia · Sculptor Astro Soft · GPL v3",
     };
     font(f, 5.4, 0, 0);

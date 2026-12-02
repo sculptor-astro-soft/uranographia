@@ -1,4 +1,5 @@
 #include "sheet.h"
+#include "i18n.h"
 #include <math.h>
 #include <pango/pangocairo.h>
 #include <stdio.h>
@@ -605,7 +606,7 @@ cairo_surface_t *style_thumbnail(const Style *st, int version, int night, int px
     render_chart(cr, px, px, &p, sample_sky(), st, pal, &o, px / 55.0, 7.0, NULL);
     static const char *VER[] = { "Desk", "Field", "Color" };
     tag(cr, st->sigla, 0, 0, 0, px, night);
-    tag(cr, night ? "Noche" : VER[version], 0, px, 1, px, night);
+    tag(cr, night ? _("Noche") : VER[version], 0, px, 1, px, night);
     cairo_destroy(cr);
     return s;
 }
