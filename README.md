@@ -62,11 +62,13 @@ pero sin salir de la hoja.
     catálogo siempre van delante; en visión nocturna la imagen se ve roja y tenue. Se bajan con `curl` o `wget` y
     se guardan en `~/.local/share/uranographia/images/`; en memoria quedan solo las que se ven.
   - **Panel derecho propio**: casillas para mostrar u ocultar estrellas, objetos, etiquetas, anotaciones, imágenes de
-    fondo, grilla, límites y Vía Láctea; y **catálogos en línea** de [VizieR](https://vizier.cds.unistra.fr)
-    agrupados por tema: estrellas (Gaia DR3, UCAC4, APASS, 2MASS, Tycho-2, USNO-B1), dobles y variables (WDS, VSX),
-    galaxias (PGC/HyperLEDA, UGC), nebulosas y cúmulos (Sharpless, LBN, van den Bergh, LDN, Barnard, planetarias,
-    cúmulos abiertos). Se piden para el campo que se ve cuando se acerca lo bastante (Gaia, menos de 1°), cada uno
-    con su símbolo y color; un clic en un objeto muestra sus datos. Las respuestas quedan en
+    fondo, grilla, límites y Vía Láctea; y **catálogos en línea** agrupados por tema: estrellas (Gaia DR3, UCAC4,
+    Tycho-2), dobles y variables (WDS, VSX), galaxias (PGC/HyperLEDA), nebulosas y cúmulos (Sharpless, Barnard,
+    planetarias, cúmulos abiertos). Salen de [VizieR](https://vizier.cds.unistra.fr): si el CDS no contesta se prueba
+    con sus espejos (CfA, IDIA, NAOJ, China-VO); Gaia se pide primero al
+    [archivo de la ESA](https://gea.esac.esa.int/archive/). Se piden para el campo que se ve cuando se acerca lo
+    bastante (Gaia, menos de 1°), cada uno con su símbolo y color; un clic en un objeto muestra sus datos y de dónde
+    vinieron. Las respuestas quedan en
     `~/.local/share/uranographia/catalogs/`.
   - **Campos de trabajo**: lo que se ve (centro, campo, giro, estilo, anotaciones e imágenes) se guarda con un
     nombre, para volver a él con la cámara.
@@ -77,7 +79,7 @@ pero sin salir de la hoja.
   (saltos de estrella). Se ponen con el botón derecho o con A, X, O, K, J, W. Quedan en el cielo, así que siguen al mapa cuando se
   espeja o se gira, y los textos siempre se leen derechos. Salen en el PDF, con o sin ellas, y viajan en la ficha
   exportada (campo `notes`).
-- **Repositorio de estrellas** (Ctrl+R): baja los paquetes de Gaia DR3 de la release `packs-v1` de uranographia-data
+- **Repositorio de estrellas** (Ctrl+R): baja los paquetes de Gaia DR3 de la release `packs-v1` de uranographia-catalogs
   con `curl` o `wget` y verifica la suma SHA-256. Si un mapa importado llega más hondo que las estrellas instaladas,
   la ventana avisa y ofrece bajar lo que falta.
 - **Mapas** agrupados por fecha, estilo, versión, magnitud, campo o constelación. Las miniaturas muestran el estilo
@@ -179,7 +181,7 @@ lotes. `--save` guarda el mapa generado entre las fichas.
 | Configuración | `~/.config/uranographia/desktop.ini` |
 
 Los paquetes de Gaia DR3 son los mismos de la app Android. Se bajan de la release `packs-v1` de
-[uranographia-data](https://github.com/sculptor-astro-soft/uranographia-data) y se copian a la carpeta de paquetes.
+[uranographia-catalogs](https://github.com/sculptor-astro-soft/uranographia-catalogs) y se copian a la carpeta de paquetes.
 El formato está descrito en `uranographia-catalogs/docs/FORMAT.md`.
 
 ## Licencias

@@ -3049,8 +3049,8 @@ static GtkWidget *build_sv_side(void) {
     g_object_set(ts, "xalign", 1.0, "foreground", "#777777", "scale", 0.85, NULL);
     gtk_tree_view_append_column(GTK_TREE_VIEW(tv), gtk_tree_view_column_new_with_attributes("", ts, "text", CT_STATUS, NULL));
     gtk_tree_view_expand_all(GTK_TREE_VIEW(tv));
-    gtk_widget_set_tooltip_text(tv, _("Catálogos de VizieR (CDS), bajados para el campo que se ve cuando se acerca lo bastante; "
-                                    "clic en un objeto para ver sus datos"));
+    gtk_widget_set_tooltip_text(tv, _("Catálogos de VizieR (el CDS o uno de sus espejos) y, para Gaia, del archivo de la ESA, "
+                                    "bajados para el campo que se ve cuando se acerca lo bastante; clic en un objeto para ver sus datos"));
     GtkWidget *sc = scrolled(tv);
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sc), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     gtk_box_pack_start(GTK_BOX(box), framed(_(" Catálogos en línea "), sc), TRUE, TRUE, 0);
@@ -3070,7 +3070,11 @@ static void show_cat_info(int k, int row) {
     const CatRow *r = &c->rows[row];
     GString *g = g_string_new(NULL);
     char *lab = g_markup_escape_text(r->label[0] ? r->label : _(d->name), -1), *cn = g_markup_escape_text(_(d->name), -1);
-    g_string_append_printf(g, "<big><b>%s</b></big>   <span foreground=\"#777777\">%s · VizieR %s</span>\n", lab, cn, d->source);
+    if (c->via && !strcmp(c->via, "ESA Gaia"))
+        g_string_append_printf(g, "<big><b>%s</b></big>   <span foreground=\"#777777\">%s · ESA Gaia archive</span>\n", lab, cn);
+    else
+        g_string_append_printf(g, "<big><b>%s</b></big>   <span foreground=\"#777777\">%s · VizieR%s%s %s</span>\n", lab, cn,
+                               c->via && *c->via ? " " : "", c->via ? c->via : "", d->source);
     g_free(lab); g_free(cn);
     char ra[32], de[32]; fmt_ra(r->ra, ra, sizeof ra); fmt_dec(r->dec, de, sizeof de);
     g_string_append_printf(g, _("<span foreground=\"#777777\">AR</span> %s   <span foreground=\"#777777\">Dec</span> %s"), ra, de);
