@@ -60,15 +60,22 @@ pero sin salir de la hoja.
     por [CDS hips2fits](https://alasky.cds.unistra.fr/hips-image-services/hips2fits) a la medida del campo y en la
     misma proyección, así que quedan justo debajo de las estrellas. Varias hacen un **mosaico**. Las estrellas del
     catálogo siempre van delante; en visión nocturna la imagen se ve roja y tenue. Se bajan con `curl` o `wget` y
-    se guardan en `~/.local/share/uranographia/images/`; en memoria quedan solo las que se ven.
+    se guardan en `~/.local/share/uranographia/images/`; en memoria quedan solo las que se ven. Al acercarse sobre una
+    imagen hasta que sus píxeles son el doble de los de la pantalla (unas tres vueltas de la rueda), se baja sola otra
+    más nítida de la vista, encima.
   - **Panel derecho propio**: casillas para mostrar u ocultar estrellas, objetos, etiquetas, anotaciones, imágenes de
     fondo, grilla, límites y Vía Láctea; y **catálogos en línea** agrupados por tema: estrellas (Gaia DR3, UCAC4,
     Tycho-2), dobles y variables (WDS, VSX), galaxias (PGC/HyperLEDA), nebulosas y cúmulos (Sharpless, Barnard,
     planetarias, cúmulos abiertos). Salen de [VizieR](https://vizier.cds.unistra.fr): si el CDS no contesta se prueba
     con sus espejos (CfA, IDIA, NAOJ, China-VO); Gaia se pide primero al
     [archivo de la ESA](https://gea.esac.esa.int/archive/). Se piden para el campo que se ve cuando se acerca lo
-    bastante (Gaia, menos de 1°), cada uno con su símbolo y color; un clic en un objeto muestra sus datos y de dónde
-    vinieron. Las respuestas quedan en
+    bastante (Gaia, menos de 1°), cada uno con su símbolo y color; un clic en un objeto muestra sus datos con nombres
+    claros (en una doble: separación y ángulo de posición de la primera a la última medida) y de dónde vinieron.
+    Los chicos (Sharpless, Barnard, planetarias, cúmulos abiertos) se guardan enteros solos la primera vez; WDS, VSX
+    (hasta mag 15) y PGC (galaxias de más de 0,3′) se guardan enteros con la flecha a su derecha, y desde ahí no
+    necesitan la red; Gaia y UCAC4 siempre por campo. Dobles y variables siguen la magnitud límite del mapa, y los
+    nombres largos de relevamientos («ASASSN-V J…», «Gaia DR3 …») no se escriben en el mapa, solo al hacer clic.
+    Las respuestas quedan en
     `~/.local/share/uranographia/catalogs/`.
   - **Campos de trabajo**: lo que se ve (centro, campo, giro, estilo, anotaciones e imágenes) se guarda con un
     nombre, para volver a él con la cámara.
@@ -76,7 +83,7 @@ pero sin salir de la hoja.
     con los datos del campo y el crédito de la imagen.
 - **Anotaciones** para otros observadores: texto, marca, círculo de ocular, **campo de CCD** (rectángulo de ancho ×
   alto con su ángulo de posición, calculado si se quiere desde el sensor y la focal), recta y camino con flecha
-  (saltos de estrella). Se ponen con el botón derecho o con A, X, O, K, J, W. Quedan en el cielo, así que siguen al mapa cuando se
+  (saltos de estrella). Se ponen con el botón derecho (cada acción con su ícono), con **Mapa → Agregar** (en el centro de la vista) o con A, X, O, K, J, W. Quedan en el cielo, así que siguen al mapa cuando se
   espeja o se gira, y los textos siempre se leen derechos. Salen en el PDF, con o sin ellas, y viajan en la ficha
   exportada (campo `notes`).
 - **Repositorio de estrellas** (Ctrl+R): baja los paquetes de Gaia DR3 de la release `packs-v1` de uranographia-catalogs
