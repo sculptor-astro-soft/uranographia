@@ -10,7 +10,9 @@ blue, each echoing the old work its app is named after.
     selenographia   the Moon at first quarter, terminator and craters (Hevelius' Selenographia)
     telescopium     a refractor cut lengthwise, its rays to the focus, and the Airy disc there in relief
                     (-b: the same refractor and the star test below it, inside focus, focus, outside focus;
-                     -c: a Cassegrain, with the shadow of its secondary and spider in the defocused figures)
+                     -c: a Cassegrain, with the shadow of its secondary and spider in the defocused figures;
+                     -d: the star test alone, the Airy disc in relief between the star inside and outside focus;
+                     -e: the same, with the two defocused figures lying on the plane of the relief)
 
 Usage: tools/splash_art.py [DATA_SKY_DIR] [OUT_DIR]   →  OUT_DIR/<app>.svg (then rsvg-convert makes the PNGs)
 """
@@ -877,7 +879,7 @@ def telescopium_c():
     save('telescopium-c', '\n'.join(out), '\n'.join(defs))
 
 
-def airy_relief(out, ox, oy, sc_xy, sc_z, rmax=3.4, n=48):
+def airy_relief(out, ox, oy, sc_xy, sc_z, rmax=3.4, n=48, squash=0.42):
     """The Airy pattern in relief, as a mesh seen obliquely, drawn back to front; the rings stand out as ridges.
     The height is the intensity to the power 0.35, so the faint rings show."""
     from scipy.special import j1
@@ -889,7 +891,7 @@ def airy_relief(out, ox, oy, sc_xy, sc_z, rmax=3.4, n=48):
     def P(i, j):
         u, v = i - n / 2, j - n / 2
         z = z_of(u, v) if math.hypot(u, v) <= n / 2 else 0
-        return ox + (u - v) * sc_xy, oy + (u + v) * sc_xy * 0.42 - z * sc_z, z
+        return ox + (u - v) * sc_xy, oy + (u + v) * sc_xy * squash - z * sc_z, z
     order = sorted(((i, j) for i in range(n) for j in range(n)), key=lambda q: q[0] + q[1])
     for i, j in order:
         if math.hypot(i + 0.5 - n / 2, j + 0.5 - n / 2) > n / 2:
@@ -942,8 +944,52 @@ def telescopium():
     save('telescopium', '\n'.join(out))
 
 
+def star_figure_tilted(cx, cy, rx, ry, gid, w020, w040, rmax, gamma):
+    """A defocused star lying on the plane of the relief: its profile as a gradient on an ellipse."""
+    rr, ii = star_profile(w020, w040, 0.0, rmax)
+    step = max(1, len(rr) // 200)
+    stops = ''.join(f'<stop offset="{rr[i] / rmax:.4f}" stop-color="{CREAM}" stop-opacity="{min(1, ii[i]) ** gamma:.3f}"/>'
+                    for i in range(0, len(rr), step))
+    k = ry / rx
+    defs = (f'<radialGradient id="{gid}" cx="{cx}" cy="{cy / k:.3f}" r="{rx}" gradientUnits="userSpaceOnUse" '
+            f'gradientTransform="scale(1 {k:.4f})">{stops}</radialGradient>')
+    out = [f'<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" fill="#05080f"/>',
+           f'<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" fill="url(#{gid})"/>',
+           f'<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" fill="none" stroke="{GOLD}" stroke-width="1.1"/>']
+    return defs, out
+
+
+def telescopium_d():
+    """The star test alone: the Airy disc in relief in the middle, and on each side the star out of focus, inside
+    and outside, as round figures (a little undercorrected, so they differ)."""
+    rnd = random.Random(29)
+    out, defs = [], []
+    for fx, w020, gid in ((C - 94, -4.0, "dintra"), (C + 94, 4.0, "dextra")):
+        d, o = star_figure(fx, C + 18, 32, gid, w020, 0.4, 0.0, 19.0, 0.9)
+        defs.append(d)
+        out += o
+    airy_relief(out, C, C + 32, 2.05, 100)
+    sky_stars(rnd, 44, [(C - 128, C - 20, C + 128, C + 60), (C - 70, C - 80, C + 70, C + 80)], out)
+    save('telescopium-d', '\n'.join(out), '\n'.join(defs))
+
+
+def telescopium_e():
+    """The star test alone, on one plane: the Airy disc in relief in the middle and the star inside and outside focus
+    lying flat on either side of it, in the same oblique view."""
+    rnd = random.Random(31)
+    out, defs = [], []
+    sq = 0.62
+    for fx, w020, gid in ((C - 90, -4.0, 'eintra'), (C + 90, 4.0, 'eextra')):
+        d, o = star_figure_tilted(fx, C + 44, 34, 34 * sq, gid, w020, 0.4, 19.0, 0.9)
+        defs.append(d)
+        out += o
+    airy_relief(out, C, C + 44, 1.75, 84, squash=sq * 0.71)
+    sky_stars(rnd, 50, [(C - 130, C - 80, C + 130, C + 70)], out)
+    save('telescopium-e', '\n'.join(out), '\n'.join(defs))
+
+
 if __name__ == '__main__':
     uranographia(); photometria(); astrographia(); heliographia(); selenographia(); telescopium()
-    photometria_b(); photometria_c(); astrographia_b(); astrographia_c(); telescopium_b(); telescopium_c()
+    photometria_b(); photometria_c(); astrographia_b(); astrographia_c(); telescopium_b(); telescopium_c(); telescopium_d(); telescopium_e()
     photometria_profile(); photometria_3d(); astrographia_sky(); astrographia_ring()
     print('medallions in', OUT)
