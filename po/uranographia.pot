@@ -1435,11 +1435,6 @@ msgstr ""
 msgid "uranographia: indicá --pdf, --png o --save\n"
 msgstr ""
 
-#: src/main.c:3531
-msgid ""
-"Mapas estelares en la tradición de los grandes atlas impresos, y el cielo "
-"como lo ve una cámara, para preparar la observación y llevarla al telescopio."
-msgstr ""
 
 #: src/main.c:3534
 msgid "Cargando las estrellas y el cielo profundo…"

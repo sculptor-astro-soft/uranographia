@@ -1558,14 +1558,6 @@ msgstr "uranographia : impossible d'écrire %s\n"
 msgid "uranographia: indicá --pdf, --png o --save\n"
 msgstr "uranographia : indiquez --pdf, --png ou --save\n"
 
-#: src/main.c:3531
-msgid ""
-"Mapas estelares en la tradición de los grandes atlas impresos, y el cielo "
-"como lo ve una cámara, para preparar la observación y llevarla al telescopio."
-msgstr ""
-"Des cartes célestes dans la tradition des grands atlas imprimés, et le ciel "
-"tel que le voit une caméra, pour préparer l'observation et l'emporter au "
-"télescope."
 
 #: src/main.c:3534
 msgid "Cargando las estrellas y el cielo profundo…"

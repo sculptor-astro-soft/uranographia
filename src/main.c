@@ -3527,9 +3527,7 @@ int main(int argc, char **argv) {
     if (argc > 1) splash = 0;   /* only plain starts show it */
     { int j = 1; for (int i = 1; i < argc; i++) if (strcmp(argv[i], "--no-splash")) argv[j++] = argv[i]; argc = j; argv[argc] = NULL; }
     if (splash) {
-        const SplashText st = { "Uranographia", "Old-school star charts for observing",
-            N_("Mapas estelares en la tradición de los grandes atlas impresos, y el cielo como lo ve una cámara, "
-            "para preparar la observación y llevarla al telescopio."), APP_VERSION };
+        const SplashText st = { "Uranographia", "Star charts and a sky viewer, with tools for observing", APP_VERSION };
         splash_show(splash_png, sizeof splash_png, &st);
         splash_step(0.1, _("Cargando las estrellas y el cielo profundo…"));
     }
