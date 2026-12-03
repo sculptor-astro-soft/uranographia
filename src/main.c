@@ -1885,7 +1885,7 @@ static void act_prefs(GtkAction *a, gpointer d) {
 static void act_about(GtkAction *a, gpointer d) {
     (void)a; (void)d;
     const char *authors[] = { "Sculptor Astro Soft", NULL };
-    gtk_show_about_dialog(GTK_WINDOW(A.win), "program-name", APP_NAME, "version", APP_VERSION,
+    gtk_show_about_dialog(GTK_WINDOW(A.win), "program-name", "Sculptor " APP_NAME, "version", APP_VERSION,
         "comments", _("Mapas estelares en la tradición de los atlas clásicos.\nEpoch Atlas · Classic star charts"),
         "copyright", "© 2026 Sculptor Astro Soft",
         "license", _("GNU General Public License, versión 3 o posterior.\n\n"
@@ -3394,7 +3394,7 @@ static void show_cat_info(int k, int row) {
 
 static void build_window(void) {
     A.win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-    gtk_window_set_title(GTK_WINDOW(A.win), APP_NAME);
+    gtk_window_set_title(GTK_WINDOW(A.win), "Sculptor " APP_NAME);
     gtk_window_set_default_size(GTK_WINDOW(A.win), 1240, 780);
     gtk_window_set_wmclass(GTK_WINDOW(A.win), "uranographia", "Uranographia");
     g_signal_connect(A.win, "delete-event", G_CALLBACK(act_quit), NULL);
