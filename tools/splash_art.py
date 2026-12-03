@@ -16,7 +16,9 @@ blue, each echoing the old work its app is named after.
                      -f: the star test as black-and-white photographs, inside focus, focus, outside focus;
                      -g: a wide Airy pattern in relief, in black and white, with the cone of rays behind it;
                      -h: the Airy pattern as a shaded grey surface, between the star inside and outside focus as
-                         black-and-white photographs)
+                         black-and-white photographs;
+                     -i: a double star just resolved, its two Airy patterns as one smooth shaded surface;
+                     -j: the same double as the eyepiece shows it, overexposed, in black and white)
 
 Usage: tools/splash_art.py [DATA_SKY_DIR] [OUT_DIR]   →  OUT_DIR/<app>.svg (then rsvg-convert makes the PNGs)
 """
@@ -1109,8 +1111,94 @@ def telescopium_h():
     save('telescopium-h', '\n'.join(out), '\n'.join(defs))
 
 
+def airy2(x, y, stars):
+    """Intensity of several Airy patterns (unobstructed) at (x, y), in λ/D: stars is a list of (x0, y0, brightness)."""
+    from scipy.special import j1
+    t = 0.0
+    for x0, y0, b in stars:
+        v = math.pi * max(math.hypot(x - x0, y - y0), 1e-6)
+        t += b * (2 * j1(v) / v) ** 2
+    return t
+
+
+BINARY = [(-0.95, 0.0, 1.0), (0.95, 0.0, 0.75)]     # a double just resolved: 1.9 λ/D apart, the companion fainter
+
+
+def binary_surface(out, ox, oy, rad, sc_z, rmax=6.0, nr=100, na=150, squash=0.45, stars=BINARY, gamma=0.5):
+    """A double star in relief: the two Airy patterns as one smooth, shaded grey surface (no wire lines), on a round
+    base of radius rad pixels that reaches rmax λ/D. The pair lies along the screen's horizontal."""
+    def z_of(u, v):                     # u along the pair, v across it, in λ/D
+        return airy2(u, v, stars) ** gamma
+
+    def P(r, a):
+        u, v = r * math.cos(a), r * math.sin(a)
+        return ox + u / rmax * rad, oy + v / rmax * rad * squash - z_of(u, v) * sc_z
+    L = (-0.45, 0.55, 0.70)              # the light: from the left and from in front
+    k = sc_z / rad * rmax                # height of the surface in λ/D units, for the normals
+    facets = []
+    for i in range(nr):
+        r0, r1 = rmax * (i / nr) ** 1.15, rmax * ((i + 1) / nr) ** 1.15
+        for m in range(na):
+            a0, a1 = 2 * math.pi * m / na, 2 * math.pi * (m + 1) / na
+            rc, ac = (r0 + r1) / 2, (a0 + a1) / 2
+            u, v = rc * math.cos(ac), rc * math.sin(ac)
+            h = 0.02
+            gx = (z_of(u + h, v) - z_of(u - h, v)) / (2 * h) * k
+            gy = (z_of(u, v + h) - z_of(u, v - h)) / (2 * h) * k
+            n = (-gx, -gy, 1.0)
+            nn = math.sqrt(n[0] ** 2 + n[1] ** 2 + 1)
+            lam = max(0.0, (n[0] * L[0] + n[1] * L[1] + n[2] * L[2]) / nn)
+            zc = z_of(u, v)
+            g = min(1.0, 0.07 + 0.28 * zc + 0.72 * lam ** 2.2)
+            facets.append((v, [P(r0, a0), P(r1, a0), P(r1, a1), P(r0, a1)], g))
+    for _, q, g in sorted(facets, key=lambda f: f[0]):      # far (small v, up the screen) first
+        c = int(255 * g)
+        col = f'#{c:02x}{c:02x}{c:02x}'
+        out.append(f'<path d="M{q[0][0]:.1f},{q[0][1]:.1f} L{q[1][0]:.1f},{q[1][1]:.1f} L{q[2][0]:.1f},{q[2][1]:.1f} '
+                   f'L{q[3][0]:.1f},{q[3][1]:.1f} Z" fill="{col}" stroke="{col}" stroke-width="0.4"/>')
+
+
+def png_data_uri(rows):
+    """A grey PNG (rows of 0–255) as a data: URI, written by hand (zlib only), so splash_art needs no imaging library."""
+    import base64, struct, zlib
+    h, w = len(rows), len(rows[0])
+    raw = b''.join(b'\x00' + bytes(r) for r in rows)
+    def chunk(t, d):
+        return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+    png = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 0, 0, 0, 0)) + \
+          chunk(b'IDAT', zlib.compress(raw, 9)) + chunk(b'IEND', b'')
+    return 'data:image/png;base64,' + base64.b64encode(png).decode()
+
+
+def telescopium_i():
+    """A double star in relief: two Airy patterns, just resolved, as one smooth grey surface reaching out over several
+    rings, like the plots of the textbooks."""
+    rnd = random.Random(47)
+    out = []
+    sky_stars(rnd, 40, [(C - 132, C - 40, C + 132, C + 132)], out)
+    binary_surface(out, C, C + 26, 120, 104)
+    save('telescopium-i', '\n'.join(out))
+
+
+def telescopium_j():
+    """A double star as the eyepiece shows it, in black and white: the two Airy discs overexposed, their rings crossing."""
+    import numpy as np
+    from scipy.special import j1
+    N, half = 528, 5.2                                     # pixels across (twice the drawing), and λ/D from the centre
+    y, x = (np.mgrid[0:N, 0:N] + 0.5) / N * 2 * half - half
+    img = np.zeros((N, N))
+    for x0, y0, b in BINARY:
+        v = np.pi * np.maximum(np.hypot(x - x0, y - y0), 1e-6)
+        img += b * (2 * j1(v) / v) ** 2
+    t = np.clip(img * 30.0, 0, 1) ** 0.6                     # overexposed like a photograph, the rings brought up
+    rows = (t * 255).astype(np.uint8).tolist()
+    out = [f'<rect x="{C - RI}" y="{C - RI}" width="{2 * RI}" height="{2 * RI}" fill="#000"/>',
+           f'<image x="{C - RI}" y="{C - RI}" width="{2 * RI}" height="{2 * RI}" href="{png_data_uri(rows)}"/>']
+    save('telescopium-j', '\n'.join(out))
+
+
 if __name__ == '__main__':
     uranographia(); photometria(); astrographia(); heliographia(); selenographia(); telescopium()
-    photometria_b(); photometria_c(); astrographia_b(); astrographia_c(); telescopium_b(); telescopium_c(); telescopium_d(); telescopium_e(); telescopium_f(); telescopium_g(); telescopium_h()
+    photometria_b(); photometria_c(); astrographia_b(); astrographia_c(); telescopium_b(); telescopium_c(); telescopium_d(); telescopium_e(); telescopium_f(); telescopium_g(); telescopium_h(); telescopium_i(); telescopium_j()
     photometria_profile(); photometria_3d(); astrographia_sky(); astrographia_ring()
     print('medallions in', OUT)
