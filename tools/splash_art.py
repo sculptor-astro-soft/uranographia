@@ -8,6 +8,8 @@ blue, each echoing the old work its app is named after.
     astrographia    a plate with its reticle, a moving object at three times, and its orbit behind
     heliographia    the Sun with its heliographic grid and groups of spots (the old projection drawings)
     selenographia   the Moon at first quarter, terminator and craters (Hevelius' Selenographia)
+    telescopium     a refractor cut lengthwise, the rays to the focus, and the star test: intra, Airy disc, extra
+                    (telescopium-b: the same with a Cassegrain, its obstruction and spider in the figures)
 
 Usage: tools/splash_art.py [DATA_SKY_DIR] [OUT_DIR]   →  OUT_DIR/<app>.svg (then rsvg-convert makes the PNGs)
 """
@@ -687,8 +689,197 @@ def astrographia_ring():
         out.append(f'<text x="{sx + (rr + 9) * math.cos(ang):.1f}" y="{sy + (rr + 9) * math.sin(ang) + 3:.1f}" fill="{CREAM}" font-family="serif" font-style="italic" font-size="9" text-anchor="middle">λ{i + 1}</text>')
     save('astrographia-anillo', '\n'.join(out))
 
+# ---------------------------------------------------------------- telescopium
+
+def star_profile(w020, w040, eps=0.0, rmax=4.5, n=1024, dp=128):
+    """Radial profile of the image of a star, by FFT of the pupil: defocus w020 and spherical w040 (waves, at the edge),
+    central obstruction eps. Returns radii in λ/D (0 – rmax) and the intensity, normalised to its own maximum."""
+    import numpy as np
+    if w020 == 0 and w040 == 0:                   # in focus and perfect: the (obstructed) Airy pattern, exactly
+        from scipy.special import j1
+        r = np.linspace(1e-6, rmax, 400)
+        v = np.pi * r
+        a = 2 * j1(v) / v - (eps * eps * 2 * j1(eps * v) / (eps * v) if eps > 0 else 0)
+        i = a * a
+        return list(r), list(i / i.max())
+    y, x = np.mgrid[-n // 2:n // 2, -n // 2:n // 2] / (dp / 2)
+    r2 = x * x + y * y
+    amp = ((r2 <= 1) & (r2 >= eps * eps)).astype(float)
+    field = amp * np.exp(2j * np.pi * (w020 * r2 + w040 * r2 * r2))
+    img = np.abs(np.fft.fftshift(np.fft.fft2(np.fft.ifftshift(field)))) ** 2
+    px = dp / n                                   # one pixel of the image, in λ/D
+    k = int(rmax / px) + 1
+    row = img[n // 2, n // 2:n // 2 + k]
+    col = img[n // 2:n // 2 + k, n // 2]
+    diag = 0.5 * (row + col)                      # two axes, to smooth the sampling
+    return [i * px for i in range(k)], list(diag / diag.max())
+
+
+def star_figure(cx, cy, r, gid, w020, w040, eps, rmax, gamma, spider=0):
+    """A star figure as an engraving: its radial profile as a gradient of cream on the dark plate, gold rim; the shadows
+    of the spider vanes across a defocused one."""
+    rr, ii = star_profile(w020, w040, eps, rmax)
+    step = max(1, len(rr) // 200)
+    stops = ''.join(f'<stop offset="{rr[i] / rmax:.4f}" stop-color="{CREAM}" stop-opacity="{min(1, ii[i]) ** gamma:.3f}"/>'
+                    for i in range(0, len(rr), step))
+    defs = f'<radialGradient id="{gid}" cx="{cx}" cy="{cy}" r="{r}" gradientUnits="userSpaceOnUse">{stops}</radialGradient>'
+    out = [f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="#05080f"/>', f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="url(#{gid})"/>']
+    for k in range(spider):   # the vanes, as dark lines through the disc
+        a = (45 + k * 180 / spider) * D
+        out.append(f'<line x1="{cx - 0.8 * r * math.cos(a):.1f}" y1="{cy - 0.8 * r * math.sin(a):.1f}" '
+                   f'x2="{cx + 0.8 * r * math.cos(a):.1f}" y2="{cy + 0.8 * r * math.sin(a):.1f}" stroke="#05080f" stroke-width="1.3"/>')
+    out.append(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{GOLD}" stroke-width="1.1"/>')
+    return defs, out
+
+
+def hatched_rect(x, y, w, h, cid):
+    """A wall of the tube cut lengthwise: outlined in gold, hatched at 45° as on a drawing in section."""
+    out = [f'<clipPath id="{cid}"><rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}"/></clipPath>',
+           f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" fill="{NIGHT}"/>', f'<g clip-path="url(#{cid})">']
+    t = -h
+    while t < w + h:
+        out.append(f'<line x1="{x + t:.1f}" y1="{y + h:.1f}" x2="{x + t + h:.1f}" y2="{y:.1f}" stroke="{GOLD2}" stroke-width="0.6"/>')
+        t += 2.6
+    out.append('</g>')
+    out.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" fill="none" stroke="{GOLD}" stroke-width="0.9"/>')
+    return out
+
+
+def sky_stars(rnd, n, avoid, out):
+    for _ in range(n):
+        a, rr = rnd.uniform(0, 2 * math.pi), math.sqrt(rnd.uniform(0.05, 1)) * (RI - 4)
+        x, y = C + rr * math.cos(a), C + rr * math.sin(a)
+        if any(x0 <= x <= x1 and y0 <= y <= y1 for x0, y0, x1, y1 in avoid):
+            continue
+        out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{rnd.choice([0.5, 0.7, 0.9, 1.1]):.1f}" fill="{CREAM}" fill-opacity="0.75"/>')
+
+
+def figure_row(out, defs, figs, planes, yfig, labels=('intra', 'focus', 'extra')):
+    """The three figures under the focus, each tied by a dotted leader to its place on the cone, and their names."""
+    for (fx, fr), (px, py), lab in zip(figs, planes, labels):
+        out.append(f'<line x1="{px:.1f}" y1="{py:.1f}" x2="{fx:.1f}" y2="{yfig - fr - 2:.1f}" stroke="{GOLD}" '
+                   f'stroke-width="0.7" stroke-dasharray="1.4 1.8"/>')
+        rmax = max(r for _, r in figs)
+        out.append(f'<text x="{fx:.1f}" y="{yfig + rmax + 12:.1f}" fill="{GOLD}" font-family="serif" font-style="italic" '
+                   f'font-size="10" text-anchor="middle">{lab}</text>')
+
+
+def telescopium():
+    """A refractor cut lengthwise: the doublet, the tube with its baffles and the drawtube, the rays to the focus and
+    past it; below, the star as the star test shows it: inside focus, the Airy disc at focus, outside focus. The
+    objective is a little undercorrected, so the two defocused figures differ as they do at the eyepiece."""
+    rnd = random.Random(17)
+    Y = C - 50                    # the axis
+    xl, xf = 58, 232              # the objective and the focus
+    ha = 21                       # half the aperture
+    out, defs = [], []
+
+    def cone(x):                  # half-height of the beam at x
+        return ha * abs(xf - x) / (xf - xl)
+    # the rays: in from the star, bent by the objective, through the focus and on
+    for h in (-ha + 1, -ha / 2, 0, ha / 2, ha - 1):
+        x2 = 292
+        y2 = Y + h * (xf - x2) / (xf - xl)
+        out.append(f'<polyline points="{C - RI:.1f},{Y + h:.1f} {xl + 2:.1f},{Y + h:.1f} {x2},{y2:.1f}" fill="none" '
+                   f'stroke="{CREAM}" stroke-width="{0.9 if h == 0 else 0.7}" stroke-opacity="0.85"/>')
+    # the tube in section, its baffles and the focuser
+    xt, xe, wt = xl - 8, 186, 4.2
+    out += hatched_rect(xt, Y - ha - 6 - wt, xe - xt, wt, 'wall1')
+    out += hatched_rect(xt, Y + ha + 6, xe - xt, wt, 'wall2')
+    for xb in (102, 140):         # knife-edge baffles, just clear of the beam
+        hb = cone(xb) + 3
+        for s in (-1, 1):
+            y0, y1 = Y + s * (ha + 6), Y + s * hb
+            out.append(f'<line x1="{xb}" y1="{y0:.1f}" x2="{xb}" y2="{y1:.1f}" stroke="{GOLD}" stroke-width="1.2"/>')
+    hd = cone(xe) + 5             # the drawtube, a little out of the tube
+    out += hatched_rect(xe - 26, Y - hd - 2.6, 40, 2.6, 'draw1')
+    out += hatched_rect(xe - 26, Y + hd, 40, 2.6, 'draw2')
+    for s in (-1, 1):             # the end plate of the tube, round the drawtube
+        out.append(f'<line x1="{xe:.1f}" y1="{Y + s * (ha + 6 + wt):.1f}" x2="{xe:.1f}" y2="{Y + s * (hd + 2.6):.1f}" '
+                   f'stroke="{GOLD}" stroke-width="1.8"/>')
+    # the objective: a cemented doublet, crown in front and flint behind, in its cell
+    e = ha + 4
+    crown = (f'M{xl - 2:.1f},{Y - e:.1f} Q{xl - 11:.1f},{Y:.1f} {xl - 2:.1f},{Y + e:.1f} L{xl + 1:.1f},{Y + e:.1f} '
+             f'Q{xl + 8:.1f},{Y:.1f} {xl + 1:.1f},{Y - e:.1f} Z')
+    flint = (f'M{xl + 1:.1f},{Y - e:.1f} Q{xl + 8:.1f},{Y:.1f} {xl + 1:.1f},{Y + e:.1f} L{xl + 5.5:.1f},{Y + e:.1f} '
+             f'Q{xl + 7:.1f},{Y:.1f} {xl + 5.5:.1f},{Y - e:.1f} Z')
+    out.append(f'<path d="{crown}" fill="{GOLD}" fill-opacity="0.22" stroke="{GOLD}" stroke-width="1"/>')
+    out.append(f'<path d="{flint}" fill="{GOLD}" fill-opacity="0.45" stroke="{GOLD}" stroke-width="1"/>')
+    for s in (-1, 1):
+        out.append(f'<rect x="{xl - 6:.1f}" y="{Y + s * (e + 1) - (3 if s < 0 else 0):.1f}" width="13" height="3" fill="{GOLD}"/>')
+    # the three planes on the beam: inside focus, focus, outside focus
+    planes = []
+    for xp in (xf - 30, xf, xf + 30):
+        hp = max(cone(xp), 0) + 5
+        out.append(f'<line x1="{xp}" y1="{Y - hp:.1f}" x2="{xp}" y2="{Y + hp:.1f}" stroke="{GOLD}" stroke-width="0.9"/>')
+        planes.append((xp, Y + hp))
+    out.append(star_shape(xf, Y, 3.6, 1.2, CREAM))
+    # the figures, as seen in an eyepiece: the defocused ones at ±4 waves, the Airy disc much enlarged
+    yfig = C + 50
+    figs = [(C - 66, 25), (C, 31), (C + 66, 25)]
+    for (fx, fr), w020, rmax, gam, gid in zip(figs, (-4.0, 0.0, 4.0), (19.0, 4.6, 19.0), (0.9, 0.45, 0.9), ('intra', 'airy', 'extra')):
+        d, o = star_figure(fx, yfig, fr, gid, w020, 0.4 if w020 else 0.0, 0.0, rmax, gam)
+        defs.append(d)
+        out += o
+    figure_row(out, defs, figs, planes, yfig)
+    sky_stars(rnd, 40, [(C - RI, Y - ha - 14, 300, Y + ha + 14), (C - 100, yfig - 34, C + 100, yfig + 44),
+                        (C - 100, Y, C + 100, yfig)], out)
+    save('telescopium', '\n'.join(out), '\n'.join(defs))
+
+
+def telescopium_b():
+    """A Cassegrain cut lengthwise: the secondary on its spider, the rays folded back through the hole of the primary;
+    below, its star test, with the shadow of the secondary and of the vanes in the defocused figures."""
+    rnd = random.Random(19)
+    Y = C - 46
+    xs, xp, xf = 96, 230, 266     # secondary, primary, focus behind the primary
+    ha, eps = 30, 0.33
+    out, defs = [], []
+    hs = ha * eps
+    # rays: in past the secondary, to the primary, back to the secondary, out through the hole to the focus
+    for h in (-ha + 2, -ha * 0.65, ha * 0.65, ha - 2):
+        # where the ray meets the secondary, on the way back to the focus
+        yb = Y + (h / ha) * hs * 0.85
+        out.append(f'<polyline points="{C - RI:.1f},{Y + h:.1f} {xp - 2 - 4 * (h / ha) ** 2:.1f},{Y + h:.1f} {xs + 1:.1f},{yb:.1f} {xf:.1f},{Y:.1f} '
+                   f'{xf + 22:.1f},{Y - (yb - Y) * 22 / (xf - xs):.1f}" fill="none" stroke="{CREAM}" stroke-width="0.7" stroke-opacity="0.85"/>')
+    # tube walls in section
+    wt = 4.2
+    out += hatched_rect(52, Y - ha - 5 - wt, xp + 8 - 52, wt, 'cwall1')
+    out += hatched_rect(52, Y + ha + 5, xp + 8 - 52, wt, 'cwall2')
+    # the primary, concave, with its hole, and its cell
+    hh = 7
+    for s in (-1, 1):
+        y0, y1 = Y + s * hh, Y + s * (ha + 4)
+        out.append(f'<path d="M{xp - 1.5 * (hh / ha) ** 2 * 4:.1f},{y0:.1f} Q{xp - 3:.1f},{(y0 + y1) / 2:.1f} {xp - 6:.1f},{y1:.1f} '
+                   f'L{xp + 2:.1f},{y1:.1f} L{xp + 2:.1f},{y0:.1f} Z" fill="{GOLD}" fill-opacity="0.35" stroke="{GOLD}" stroke-width="1"/>')
+        out.append(f'<line x1="{xp + 2:.1f}" y1="{Y + s * hh:.1f}" x2="{xp + 8:.1f}" y2="{Y + s * hh:.1f}" stroke="{GOLD}" stroke-width="1"/>')
+        out.append(f'<line x1="{xp + 8:.1f}" y1="{Y + s * hh:.1f}" x2="{xp + 8:.1f}" y2="{Y + s * (ha + 5 + wt):.1f}" stroke="{GOLD}" stroke-width="1.8"/>')
+    # the baffle tube through the hole, and the visual back
+    out += hatched_rect(xp - 34, Y - hh - 2.4, 50, 2.4, 'cbaf1')
+    out += hatched_rect(xp - 34, Y + hh, 50, 2.4, 'cbaf2')
+    # the secondary, convex, on the spider
+    out.append(f'<path d="M{xs:.1f},{Y - hs:.1f} Q{xs + 4:.1f},{Y:.1f} {xs:.1f},{Y + hs:.1f} L{xs - 4:.1f},{Y + hs:.1f} L{xs - 4:.1f},{Y - hs:.1f} Z" '
+               f'fill="{GOLD}" fill-opacity="0.4" stroke="{GOLD}" stroke-width="1"/>')
+    for s in (-1, 1):
+        out.append(f'<line x1="{xs - 6:.1f}" y1="{Y + s * hs:.1f}" x2="{xs - 6:.1f}" y2="{Y + s * (ha + 5):.1f}" stroke="{GOLD}" stroke-width="1.4"/>')
+    out.append(f'<rect x="{xs - 10:.1f}" y="{Y - hs:.1f}" width="6" height="{2 * hs:.1f}" fill="{GOLD}" fill-opacity="0.6"/>')
+    out.append(star_shape(xf, Y, 3.6, 1.2, CREAM))
+    yfig = C + 52
+    figs = [(C - 66, 25), (C, 31), (C + 66, 25)]
+    for (fx, fr), w020, rmax, gam, gid, sp in zip(figs, (-5.0, 0.0, 5.0), (23.0, 4.6, 23.0), (0.8, 0.42, 0.8),
+                                                  ('cintra', 'cairy', 'cextra'), (4, 0, 4)):
+        d, o = star_figure(fx, yfig, fr, gid, w020, 0.1 if w020 else 0.0, eps, rmax, gam, spider=sp)
+        defs.append(d)
+        out += o
+    planes = [(xf - 8, Y + 6), (xf, Y + 5), (xf + 8, Y + 6)]
+    figure_row(out, defs, figs, planes, yfig)
+    sky_stars(rnd, 40, [(C - RI, Y - ha - 14, 300, Y + ha + 14), (C - 100, yfig - 34, C + 100, yfig + 44),
+                        (C - 100, Y, C + 120, yfig)], out)
+    save('telescopium-b', '\n'.join(out), '\n'.join(defs))
+
+
 if __name__ == '__main__':
-    uranographia(); photometria(); astrographia(); heliographia(); selenographia()
-    photometria_b(); photometria_c(); astrographia_b(); astrographia_c()
+    uranographia(); photometria(); astrographia(); heliographia(); selenographia(); telescopium()
+    photometria_b(); photometria_c(); astrographia_b(); astrographia_c(); telescopium_b()
     photometria_profile(); photometria_3d(); astrographia_sky(); astrographia_ring()
     print('medallions in', OUT)
