@@ -8,8 +8,9 @@ blue, each echoing the old work its app is named after.
     astrographia    a plate with its reticle, a moving object at three times, and its orbit behind
     heliographia    the Sun with its heliographic grid and groups of spots (the old projection drawings)
     selenographia   the Moon at first quarter, terminator and craters (Hevelius' Selenographia)
-    telescopium     a refractor cut lengthwise, the rays to the focus, and the star test: intra, Airy disc, extra
-                    (telescopium-b: the same with a Cassegrain, its obstruction and spider in the figures)
+    telescopium     a refractor cut lengthwise, its rays to the focus, and the Airy disc there in relief
+                    (-b: the same refractor and the star test below it, inside focus, focus, outside focus;
+                     -c: a Cassegrain, with the shadow of its secondary and spider in the defocused figures)
 
 Usage: tools/splash_art.py [DATA_SKY_DIR] [OUT_DIR]   →  OUT_DIR/<app>.svg (then rsvg-convert makes the PNGs)
 """
@@ -754,17 +755,15 @@ def sky_stars(rnd, n, avoid, out):
         out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{rnd.choice([0.5, 0.7, 0.9, 1.1]):.1f}" fill="{CREAM}" fill-opacity="0.75"/>')
 
 
-def figure_row(out, defs, figs, planes, yfig, labels=('intra', 'focus', 'extra')):
-    """The three figures under the focus, each tied by a dotted leader to its place on the cone, and their names."""
-    for (fx, fr), (px, py), lab in zip(figs, planes, labels):
+def figure_row(out, figs, planes, yfig):
+    """The three figures under the focus, each tied by a dotted leader to its place on the cone (no words: the
+    medallions carry none)."""
+    for (fx, fr), (px, py) in zip(figs, planes):
         out.append(f'<line x1="{px:.1f}" y1="{py:.1f}" x2="{fx:.1f}" y2="{yfig - fr - 2:.1f}" stroke="{GOLD}" '
                    f'stroke-width="0.7" stroke-dasharray="1.4 1.8"/>')
-        rmax = max(r for _, r in figs)
-        out.append(f'<text x="{fx:.1f}" y="{yfig + rmax + 12:.1f}" fill="{GOLD}" font-family="serif" font-style="italic" '
-                   f'font-size="10" text-anchor="middle">{lab}</text>')
 
 
-def telescopium():
+def telescopium_b():
     """A refractor cut lengthwise: the doublet, the tube with its baffles and the drawtube, the rays to the focus and
     past it; below, the star as the star test shows it: inside focus, the Airy disc at focus, outside focus. The
     objective is a little undercorrected, so the two defocused figures differ as they do at the eyepiece."""
@@ -821,13 +820,13 @@ def telescopium():
         d, o = star_figure(fx, yfig, fr, gid, w020, 0.4 if w020 else 0.0, 0.0, rmax, gam)
         defs.append(d)
         out += o
-    figure_row(out, defs, figs, planes, yfig)
+    figure_row(out, figs, planes, yfig)
     sky_stars(rnd, 40, [(C - RI, Y - ha - 14, 300, Y + ha + 14), (C - 100, yfig - 34, C + 100, yfig + 44),
                         (C - 100, Y, C + 100, yfig)], out)
-    save('telescopium', '\n'.join(out), '\n'.join(defs))
+    save('telescopium-b', '\n'.join(out), '\n'.join(defs))
 
 
-def telescopium_b():
+def telescopium_c():
     """A Cassegrain cut lengthwise: the secondary on its spider, the rays folded back through the hole of the primary;
     below, its star test, with the shadow of the secondary and of the vanes in the defocused figures."""
     rnd = random.Random(19)
@@ -872,14 +871,79 @@ def telescopium_b():
         defs.append(d)
         out += o
     planes = [(xf - 8, Y + 6), (xf, Y + 5), (xf + 8, Y + 6)]
-    figure_row(out, defs, figs, planes, yfig)
+    figure_row(out, figs, planes, yfig)
     sky_stars(rnd, 40, [(C - RI, Y - ha - 14, 300, Y + ha + 14), (C - 100, yfig - 34, C + 100, yfig + 44),
                         (C - 100, Y, C + 120, yfig)], out)
-    save('telescopium-b', '\n'.join(out), '\n'.join(defs))
+    save('telescopium-c', '\n'.join(out), '\n'.join(defs))
+
+
+def airy_relief(out, ox, oy, sc_xy, sc_z, rmax=3.4, n=48):
+    """The Airy pattern in relief, as a mesh seen obliquely, drawn back to front; the rings stand out as ridges.
+    The height is the intensity to the power 0.35, so the faint rings show."""
+    from scipy.special import j1
+    def z_of(u, v):
+        r = math.hypot(u, v) * rmax / (n / 2)
+        x = math.pi * max(r, 1e-6)
+        return ((2 * j1(x) / x) ** 2) ** 0.35
+
+    def P(i, j):
+        u, v = i - n / 2, j - n / 2
+        z = z_of(u, v) if math.hypot(u, v) <= n / 2 else 0
+        return ox + (u - v) * sc_xy, oy + (u + v) * sc_xy * 0.42 - z * sc_z, z
+    order = sorted(((i, j) for i in range(n) for j in range(n)), key=lambda q: q[0] + q[1])
+    for i, j in order:
+        if math.hypot(i + 0.5 - n / 2, j + 0.5 - n / 2) > n / 2:
+            continue
+        q = [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)]
+        zc = sum(p[2] for p in q) / 4
+        d = 'M' + ' L'.join(f'{x:.1f},{y:.1f}' for x, y, _ in q) + ' Z'
+        col = CREAM if zc > 0.45 else GOLD
+        out.append(f'<path d="{d}" fill="{NIGHT}" fill-opacity="0.94" stroke="{col}" stroke-width="{0.45 + 0.5 * zc:.2f}" '
+                   f'stroke-opacity="{0.5 + 0.5 * min(1, zc * 1.4):.2f}"/>')
+
+
+def telescopium():
+    """The refractor and its rays above; below, the Airy disc at the focus in relief, with its rings as ridges."""
+    rnd = random.Random(23)
+    Y = C - 58
+    xl, xf = 62, 236
+    ha = 18
+    out = []
+
+    def cone(x):
+        return ha * abs(xf - x) / (xf - xl)
+    for h in (-ha + 1, -ha / 2, 0, ha / 2, ha - 1):
+        x2 = 290
+        out.append(f'<polyline points="{C - RI:.1f},{Y + h:.1f} {xl + 2:.1f},{Y + h:.1f} {x2},{Y + h * (xf - x2) / (xf - xl):.1f}" '
+                   f'fill="none" stroke="{CREAM}" stroke-width="0.7" stroke-opacity="0.85"/>')
+    xt, xe, wt = xl - 8, 190, 3.6
+    out += hatched_rect(xt, Y - ha - 5 - wt, xe - xt, wt, 'cw1')
+    out += hatched_rect(xt, Y + ha + 5, xe - xt, wt, 'cw2')
+    for xb in (106, 146):
+        hb = cone(xb) + 3
+        for sgn in (-1, 1):
+            out.append(f'<line x1="{xb}" y1="{Y + sgn * (ha + 5):.1f}" x2="{xb}" y2="{Y + sgn * hb:.1f}" stroke="{GOLD}" stroke-width="1.1"/>')
+    hd = cone(xe) + 4
+    out += hatched_rect(xe - 22, Y - hd - 2.4, 34, 2.4, 'cd1')
+    out += hatched_rect(xe - 22, Y + hd, 34, 2.4, 'cd2')
+    for sgn in (-1, 1):
+        out.append(f'<line x1="{xe}" y1="{Y + sgn * (ha + 5 + wt):.1f}" x2="{xe}" y2="{Y + sgn * (hd + 2.4):.1f}" stroke="{GOLD}" stroke-width="1.6"/>')
+    e = ha + 4
+    out.append(f'<path d="M{xl - 2},{Y - e} Q{xl - 10},{Y} {xl - 2},{Y + e} L{xl + 1},{Y + e} Q{xl + 7},{Y} {xl + 1},{Y - e} Z" '
+               f'fill="{GOLD}" fill-opacity="0.22" stroke="{GOLD}" stroke-width="1"/>')
+    out.append(f'<path d="M{xl + 1},{Y - e} Q{xl + 7},{Y} {xl + 1},{Y + e} L{xl + 5},{Y + e} Q{xl + 6.5},{Y} {xl + 5},{Y - e} Z" '
+               f'fill="{GOLD}" fill-opacity="0.45" stroke="{GOLD}" stroke-width="1"/>')
+    out.append(star_shape(xf, Y, 3.4, 1.1, CREAM))
+    # the relief, under the focus, tied to its peak by a dotted line
+    ox, oy = C, C + 66
+    out.append(f'<line x1="{xf}" y1="{Y + 5}" x2="{ox + 4}" y2="{oy - 96}" stroke="{GOLD}" stroke-width="0.7" stroke-dasharray="1.4 1.8"/>')
+    airy_relief(out, ox, oy, 3.0, 76)
+    sky_stars(rnd, 36, [(C - RI, Y - ha - 14, 300, Y + ha + 14), (C - 110, Y + 20, C + 110, C + 130)], out)
+    save('telescopium', '\n'.join(out))
 
 
 if __name__ == '__main__':
     uranographia(); photometria(); astrographia(); heliographia(); selenographia(); telescopium()
-    photometria_b(); photometria_c(); astrographia_b(); astrographia_c(); telescopium_b()
+    photometria_b(); photometria_c(); astrographia_b(); astrographia_c(); telescopium_b(); telescopium_c()
     photometria_profile(); photometria_3d(); astrographia_sky(); astrographia_ring()
     print('medallions in', OUT)
