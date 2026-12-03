@@ -1550,9 +1550,6 @@ msgstr "uranographia: could not write %s\n"
 msgid "uranographia: indicá --pdf, --png o --save\n"
 msgstr "uranographia: give --pdf, --png or --save\n"
 
-#: src/main.c:3531
-msgid "Cartografía estelar y visor del cielo, con herramientas para la observación"
-msgstr "Star charts and a sky viewer, with tools for observing"
 
 #: src/main.c:3534
 msgid "Cargando las estrellas y el cielo profundo…"

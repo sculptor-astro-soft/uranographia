@@ -1549,9 +1549,6 @@ msgstr "uranographia: não foi possível gravar %s\n"
 msgid "uranographia: indicá --pdf, --png o --save\n"
 msgstr "uranographia: indique --pdf, --png ou --save\n"
 
-#: src/main.c:3531
-msgid "Cartografía estelar y visor del cielo, con herramientas para la observación"
-msgstr "Cartografia estelar e visualizador do céu, com ferramentas para a observação"
 
 #: src/main.c:3534
 msgid "Cargando las estrellas y el cielo profundo…"
