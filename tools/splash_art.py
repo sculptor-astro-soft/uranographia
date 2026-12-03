@@ -14,7 +14,9 @@ blue, each echoing the old work its app is named after.
                      -d: the star test alone, the Airy disc in relief between the star inside and outside focus;
                      -e: the same, with the two defocused figures lying on the plane of the relief;
                      -f: the star test as black-and-white photographs, inside focus, focus, outside focus;
-                     -g: a wide Airy pattern in relief, in black and white, with the cone of rays behind it)
+                     -g: a wide Airy pattern in relief, in black and white, with the cone of rays behind it;
+                     -h: the Airy pattern as a shaded grey surface, between the star inside and outside focus as
+                         black-and-white photographs)
 
 Usage: tools/splash_art.py [DATA_SKY_DIR] [OUT_DIR]   →  OUT_DIR/<app>.svg (then rsvg-convert makes the PNGs)
 """
@@ -1057,8 +1059,58 @@ def telescopium_g():
     save('telescopium-g', '\n'.join(out))
 
 
+def airy_surface(out, ox, oy, sc_xy, sc_z, rmax=4.2, n=96, squash=0.42, nr=64, na=112):
+    """The Airy pattern as a shaded surface in grey tones, on a polar mesh (so its rim is round): each facet lit from
+    in front and to the left, brighter with height; no wire lines, like a rendered plot."""
+    from scipy.special import j1
+    R = n / 2                                  # radius of the surface, in the units of sc_xy
+
+    def z_of(r):
+        x = math.pi * max(r * rmax / R, 1e-6)
+        return ((2 * j1(x) / x) ** 2) ** 0.33
+
+    def P(r, a):
+        u, v = r * math.cos(a), r * math.sin(a)
+        return ox + (u - v) * sc_xy, oy + (u + v) * sc_xy * squash - z_of(r) * sc_z
+    lx, ly, lz = 0.62, 0.20, 0.76             # the light, from in front and to the left
+    hs = sc_z / (sc_xy * 2)
+    facets = []
+    for k in range(nr):
+        r0, r1 = R * (k / nr) ** 1.0, R * ((k + 1) / nr)
+        for m in range(na):
+            a0, a1 = 2 * math.pi * m / na, 2 * math.pi * (m + 1) / na
+            rc, ac = (r0 + r1) / 2, (a0 + a1) / 2
+            dzdr = (z_of(r1) - z_of(r0)) / (r1 - r0) * hs
+            nx, ny, nz = -dzdr * math.cos(ac), -dzdr * math.sin(ac), 1.0
+            nn = math.sqrt(nx * nx + ny * ny + nz * nz)
+            lam = max(0.0, (nx * lx + ny * ly + nz * lz) / nn)
+            zc = z_of(rc)
+            g = min(1.0, 0.06 + 0.30 * zc + 0.78 * lam ** 2)
+            depth = rc * (math.cos(ac) + math.sin(ac))
+            facets.append((depth, [P(r0, a0), P(r1, a0), P(r1, a1), P(r0, a1)], g))
+    for _, q, g in sorted(facets, key=lambda f: f[0]):
+        c = int(255 * g)
+        col = f'#{c:02x}{c:02x}{c:02x}'
+        d = 'M' + ' L'.join(f'{x:.2f},{y:.2f}' for x, y in q) + ' Z'
+        out.append(f'<path d="{d}" fill="{col}" stroke="{col}" stroke-width="0.4"/>')
+
+
+def telescopium_h():
+    """The Airy pattern as a shaded grey surface in the middle, and on each side the star inside and outside focus as
+    black-and-white photographs."""
+    rnd = random.Random(43)
+    out, defs = [], []
+    for fx, w020, gid in ((C - 96, -4.0, 'hintra'), (C + 96, 4.0, 'hextra')):
+        d, o = star_photo(fx, C + 16, 30, gid, w020, 0.4, 19.0, 0.9)
+        defs.append(d)
+        out += o
+    airy_surface(out, C, C + 40, 1.0, 92)
+    sky_stars(rnd, 44, [(C - 128, C - 24, C + 128, C + 56), (C - 70, C - 80, C + 70, C + 80)], out)
+    save('telescopium-h', '\n'.join(out), '\n'.join(defs))
+
+
 if __name__ == '__main__':
     uranographia(); photometria(); astrographia(); heliographia(); selenographia(); telescopium()
-    photometria_b(); photometria_c(); astrographia_b(); astrographia_c(); telescopium_b(); telescopium_c(); telescopium_d(); telescopium_e(); telescopium_f(); telescopium_g()
+    photometria_b(); photometria_c(); astrographia_b(); astrographia_c(); telescopium_b(); telescopium_c(); telescopium_d(); telescopium_e(); telescopium_f(); telescopium_g(); telescopium_h()
     photometria_profile(); photometria_3d(); astrographia_sky(); astrographia_ring()
     print('medallions in', OUT)
