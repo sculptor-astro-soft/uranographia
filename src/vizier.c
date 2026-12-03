@@ -30,20 +30,20 @@
  * (APASS, 2MASS, USNO-B1.0, UGC, LBN, vdB and LDN were dropped in December 2026: UCAC4 already carries the APASS
  * magnitudes, and the others were for few.) */
 static const CatDef DEFS[] = {
-    /* stars */
-    { "gaia",  "Gaia DR3",            N_("Estrellas"), "I/355/gaiadr3", "Gmag",  "Source",    NULL, 0, 1.0, 20000, CAT_STAR, 0.98, 0.78, 0.25, 1 },
-    { "ucac4", "UCAC4",               N_("Estrellas"), "I/322A/out",    "f.mag", "UCAC4",     NULL, 0, 3.0, 20000, CAT_STAR, 0.40, 0.80, 1.00, 0 },
-    { "tyc2",  "Tycho-2",             N_("Estrellas"), "I/259/tyc2",    "VTmag", NULL,        NULL, 0, 20,  20000, CAT_STAR, 0.95, 0.95, 0.55, 0 },
-    /* doubles and variables */
-    { "wds",   N_("WDS dobles"),        N_("Dobles y variables"), "B/wds/wds", "mag1", "Disc",  NULL, 0, 20, 10000, CAT_DOUBLE, 0.35, 0.95, 0.95, 0 },
-    { "vsx",   N_("VSX variables"),     N_("Dobles y variables"), "B/vsx/vsx", "max",  "Name",  NULL, 0, 10, 10000, CAT_VARIABLE, 1.00, 0.55, 0.90, 0 },
-    /* galaxies */
-    { "pgc",   "PGC HyperLEDA",     N_("Galaxias"), "VII/237/pgc",     NULL, "PGC", "logD25", 1, 10, 10000, CAT_GALAXY, 1.00, 0.55, 0.40, 0 },
-    /* nebulae and clusters */
-    { "sh2",   N_("Sharpless HII"),    N_("Nebulosas y cúmulos"), "VII/20/catalog",   NULL, "Sh2",  "Diam",  0, 60, 2000, CAT_NEBULA, 0.45, 1.00, 0.55, 0 },
-    { "barn",  N_("Barnard oscuras"),           N_("Nebulosas y cúmulos"), "VII/220A/barnard", NULL, "Barn", "Diam",  0, 60, 2000, CAT_DARK, 0.75, 0.70, 0.60, 0 },
-    { "pn",    N_("Planetarias (Strasbourg-ESO)"),       N_("Nebulosas y cúmulos"), "V/84/main",        NULL, "Name", NULL,    0, 60, 2000, CAT_PN, 0.40, 1.00, 0.85, 0 },
-    { "ocl",   N_("Cúmulos abiertos (Dias)"),     N_("Nebulosas y cúmulos"), "B/ocl/clusters",   NULL, "Cluster", "Diam", 0, 60, 2000, CAT_CLUSTER, 1.00, 0.90, 0.35, 0 },
+    /* stars: only by field (Gaia and UCAC4 are far too big to keep whole; Tycho-2 is in the star library already) */
+    { "gaia",  "Gaia DR3", N_("Estrellas"), "I/355/gaiadr3", "Gmag",  "Source", NULL, 0, 1.0, 30000, CAT_STAR, 0.98, 0.78, 0.25, 1, 0, "Gmag=<18", 0 },
+    { "ucac4", "UCAC4",    N_("Estrellas"), "I/322A/out",    "f.mag", "UCAC4",  NULL, 0, 1.5, 30000, CAT_STAR, 0.40, 0.80, 1.00, 0, 0, "f.mag=<16", 0 },
+    { "tyc2",  "Tycho-2",  N_("Estrellas"), "I/259/tyc2",    "VTmag", NULL,     NULL, 0, 20,  20000, CAT_STAR, 0.95, 0.95, 0.55, 0, 0, NULL, 0 },
+    /* doubles and variables: can be kept whole */
+    { "wds",   N_("WDS dobles"),    N_("Dobles y variables"), "B/wds/wds", "mag1", "Disc", NULL, 0, 20, 10000, CAT_DOUBLE,   0.35, 0.95, 0.95, 0, 2, NULL, 15 },
+    { "vsx",   N_("VSX variables"), N_("Dobles y variables"), "B/vsx/vsx", "max",  "Name", NULL, 0, 10, 10000, CAT_VARIABLE, 1.00, 0.55, 0.90, 0, 2, "max=<15", 40 },
+    /* galaxies: can be kept whole (those of more than 0.3′) */
+    { "pgc",   "PGC HyperLEDA", N_("Galaxias"), "VII/237/pgc", NULL, "PGC", "logD25", 1, 10, 10000, CAT_GALAXY, 1.00, 0.55, 0.40, 0, 2, "logD25=>0.5", 35 },
+    /* nebulae and clusters: small, kept whole by themselves */
+    { "sh2",   N_("Sharpless HII"),                N_("Nebulosas y cúmulos"), "VII/20/catalog",   NULL, "Sh2",     "Diam", 0, 60, 2000, CAT_NEBULA,  0.45, 1.00, 0.55, 0, 1, NULL, 1 },
+    { "barn",  N_("Barnard oscuras"),              N_("Nebulosas y cúmulos"), "VII/220A/barnard", NULL, "Barn",    "Diam", 0, 60, 2000, CAT_DARK,    0.75, 0.70, 0.60, 0, 1, NULL, 1 },
+    { "pn",    N_("Planetarias (Strasbourg-ESO)"), N_("Nebulosas y cúmulos"), "V/84/main",        NULL, "Name",    NULL,   0, 60, 2000, CAT_PN,      0.40, 1.00, 0.85, 0, 1, NULL, 1 },
+    { "ocl",   N_("Cúmulos abiertos (Dias)"),      N_("Nebulosas y cúmulos"), "B/ocl/clusters",   NULL, "Cluster", "Diam", 0, 60, 2000, CAT_CLUSTER, 1.00, 0.90, 0.35, 0, 1, NULL, 1 },
 };
 #define NDEFS ((int)(sizeof DEFS / sizeof DEFS[0]))
 
@@ -79,7 +79,8 @@ static double num(const char *s) {
 /*
  * Header line, a line of units, a line of dashes, then the data; "#" lines are comments.
  * Returns 1 for a table (maybe with no rows), 0 for a valid answer with nothing in the field (VizieR then writes only
- * comments), -1 for anything else: an error page, a message that the catalogue is not on that mirror, a cut answer.
+ * comments, which describe the table), -1 for anything else: an error page, comments without the table (the mirror
+ * does not keep that catalogue), a cut answer.
  */
 static int load_table(int k, const char *path) {
     const CatDef *d = &DEFS[k]; CatData nt, *c = &nt;   /* read aside: a bad answer leaves what is shown */
@@ -90,7 +91,7 @@ static int load_table(int k, const char *path) {
     if (*t == '<' || !*t) { g_free(text); return -1; }   /* HTML, or nothing at all */
     gchar **lines = g_strsplit(text, "\n", -1);
     g_free(text);
-    int stage = 0, ira = -1, idec = -1, imag = -1, ilab = -1, isize = -1, cap = 0, error = 0;
+    int stage = 0, ira = -1, idec = -1, imag = -1, ilab = -1, isize = -1, cap = 0, error = 0, meta = 0;
     for (int i = 0; lines[i]; i++) {
         char *l = lines[i];
         size_t n = strlen(l); if (n && l[n - 1] == '\r') l[n - 1] = 0;
@@ -98,6 +99,7 @@ static int load_table(int k, const char *path) {
             /* VizieR reports errors in its comments ("#***", "#++++ ... not found") */
             if (!c->cols && (!strncmp(l, "#***", 4) || strstr(l, "rror") || strstr(l, "not found") || strstr(l, "No catalogue")))
                 error = 1;
+            if (!strncmp(l, "#Name:", 6) || !strncmp(l, "#Table", 6) || !strncmp(l, "#Column", 7)) meta = 1;
             if (stage == 3) stage = 0;   /* a new table starts after comments */
             continue;
         }
@@ -136,7 +138,8 @@ static int load_table(int k, const char *path) {
         g_strfreev(f);
     }
     g_strfreev(lines);
-    int got = c->cols ? (ira >= 0 && idec >= 0 ? 1 : -1) : error ? -1 : 0;
+    /* only comments: empty when they describe the table (the mirror has it), otherwise the mirror lacks it */
+    int got = c->cols ? (ira >= 0 && idec >= 0 ? 1 : -1) : error || !meta ? -1 : 0;
     if (got < 0) { clear(c); return got; }
     CatData *o = &data[k];
     clear(o);
@@ -186,9 +189,10 @@ static int esa_to_tsv(const char *csv, const char *tsv) {
     return 1;
 }
 
+
 /* ---------- asking ---------- */
 
-typedef struct { const char *name; char base[300]; } Server;
+typedef struct { const char *name; char base[300]; double down_until; } Server;
 static Server servers[8];
 static int nservers, last_good;   /* VizieR mirrors, and the one that answered last */
 static char esa_base[300];
@@ -220,29 +224,59 @@ static void servers_init(void) {
     snprintf(esa_base, sizeof esa_base, "%s", g && *g ? g : "https://gea.esac.esa.int/tap-server/tap/sync");
 }
 
+static double now_s(void) { return g_get_monotonic_time() / 1e6; }
+
 typedef struct {
-    int k; double ra, dec, r; char path[800], tmp[820]; void (*changed)(void);
+    int k, whole; double ra, dec, r; char path[800], tmp[820]; void (*changed)(void);
     int order[10], norder, at;   /* where to ask, in turn: -1 the ESA archive, otherwise a VizieR mirror */
+    guint poll;                  /* the whole catalogue: watching the file grow */
 } Job;
 
+/* Where to ask: the ESA archive first for Gaia; then the mirrors from the one that answered last, those that did not
+ * answer in the last minutes at the end. */
+static void plan(Job *j) {
+    const CatDef *d = &DEFS[j->k];
+    servers_init();
+    j->norder = 0;
+    if (d->esa && !j->whole) j->order[j->norder++] = -1;
+    double t = now_s();
+    for (int pass = 0; pass < 2; pass++)
+        for (int i = 0; i < nservers; i++) {
+            int s = (last_good + i) % nservers;
+            if ((servers[s].down_until > t) == pass) j->order[j->norder++] = s;
+        }
+}
+
 static void try_next(Job *j);
+static void loaded_whole(int k);
+
+static gboolean poll_size(gpointer ud) {
+    Job *j = ud;
+    GStatBuf st;
+    data[j->k].saving_bytes = g_stat(j->tmp, &st) == 0 ? (long long)st.st_size : 0;
+    if (j->changed) j->changed();
+    return TRUE;
+}
 
 static void on_table(GPid pid, gint status, gpointer ud) {
     Job *j = ud;
     g_spawn_close_pid(pid);
+    if (j->poll) { g_source_remove(j->poll); j->poll = 0; }
     CatData *c = &data[j->k];
     int src = j->order[j->at], got = -1;
-    if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
+    int ok = WIFEXITED(status) && WEXITSTATUS(status) == 0;
+    if (ok) {
         if (src < 0) {   /* the ESA archive: rewrite its CSV */
             char conv[840]; snprintf(conv, sizeof conv, "%s.tsv", j->tmp);
             if (esa_to_tsv(j->tmp, conv)) g_rename(conv, j->tmp); else g_unlink(conv);
         }
         got = load_table(j->k, j->tmp);
-    }
+    } else if (src >= 0) servers[src].down_until = now_s() + 300;   /* did not answer: last, for five minutes */
     if (got >= 0 && g_rename(j->tmp, j->path) == 0) {
-        c->qra = j->ra; c->qdec = j->dec; c->qr = j->r; c->failed = 0; c->pending = 0;
-        c->via = src < 0 ? "ESA Gaia" : servers[src].name;
-        if (src >= 0) last_good = src;
+        c->via = src < 0 ? "ESA Gaia" : servers[src].name; c->asking = NULL;
+        if (src >= 0) { last_good = src; servers[src].down_until = 0; }
+        if (j->whole) { c->saving = 0; c->save_failed = 0; loaded_whole(j->k); }
+        else { c->qra = j->ra; c->qdec = j->dec; c->qr = j->r; c->failed = 0; c->pending = 0; }
         if (j->changed) j->changed();
         g_free(j);
         return;
@@ -262,36 +296,57 @@ static void try_next(Job *j) {
             char q[700], ra[32], de[32], r[32];
             g_ascii_formatd(ra, sizeof ra, "%.6f", j->ra); g_ascii_formatd(de, sizeof de, "%.6f", j->dec);
             g_ascii_formatd(r, sizeof r, "%.5f", j->r);
+            /* no ORDER BY: sorting a wide field of the Milky Way takes longer than the archive allows */
             snprintf(q, sizeof q, "SELECT TOP %d source_id, ra, dec, phot_g_mean_mag, bp_rp, parallax, pmra, pmdec "
                      "FROM gaiadr3.gaia_source WHERE 1 = CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', %s, %s, %s)) "
-                     "AND phot_g_mean_mag < 19.5 ORDER BY phot_g_mean_mag", d->max_rows, ra, de, r);
+                     "AND phot_g_mean_mag < 18", d->max_rows, ra, de, r);
             char *e = g_uri_escape_string(q, NULL, FALSE);
             snprintf(url, sizeof url, "%s?REQUEST=doQuery&LANG=ADQL&FORMAT=csv&QUERY=%s", esa_base, e);
             g_free(e);
         } else {
             char *s = g_uri_escape_string(d->source, "/", FALSE);
-            char sort[64] = "", ra[32], de[32], r[32];
-            if (d->mag) { char *m = g_uri_escape_string(d->mag, NULL, FALSE); snprintf(sort, sizeof sort, "&-sort=%s", m); g_free(m); }
-            g_ascii_formatd(ra, sizeof ra, "%.6f", j->ra); g_ascii_formatd(de, sizeof de, "%+.6f", j->dec);
-            g_ascii_formatd(r, sizeof r, "%.5f", j->r);
-            char *dee = g_uri_escape_string(de, NULL, FALSE);   /* the sign: "+" would arrive as a space */
-            snprintf(url, sizeof url, "%s?-source=%s&-c=%s%%20%s&-c.rd=%s&-out.max=%d&-out.add=_RAJ2000,_DEJ2000&-oc.form=dec%s",
-                     servers[src].base, s, ra, dee, r, d->max_rows, sort);
-            g_free(s); g_free(dee);
+            char extra[160] = "";
+            if (d->filter) {   /* "max=<15": the name as it is, the value escaped */
+                const char *eq = strchr(d->filter, '=');
+                char *v = g_uri_escape_string(eq + 1, NULL, FALSE);
+                snprintf(extra, sizeof extra, "&%.*s=%s", (int)(eq - d->filter), d->filter, v);
+                g_free(v);
+            }
+            if (j->whole)
+                snprintf(url, sizeof url, "%s?-source=%s&-out.max=unlimited&-out.add=_RAJ2000,_DEJ2000&-oc.form=dec%s",
+                         servers[src].base, s, extra);
+            else {
+                char sort[64] = "", ra[32], de[32], r[32];
+                /* the brightest first, except for the star catalogues: sorting millions of rows is too slow; their
+                 * magnitude limit does that job */
+                if (d->mag && d->shape != CAT_STAR) {
+                    char *m = g_uri_escape_string(d->mag, NULL, FALSE); snprintf(sort, sizeof sort, "&-sort=%s", m); g_free(m);
+                }
+                g_ascii_formatd(ra, sizeof ra, "%.6f", j->ra); g_ascii_formatd(de, sizeof de, "%+.6f", j->dec);
+                g_ascii_formatd(r, sizeof r, "%.5f", j->r);
+                char *dee = g_uri_escape_string(de, NULL, FALSE);   /* the sign: "+" would arrive as a space */
+                snprintf(url, sizeof url, "%s?-source=%s&-c=%s%%20%s&-c.rd=%s&-out.max=%d&-out.add=_RAJ2000,_DEJ2000&-oc.form=dec%s%s",
+                         servers[src].base, s, ra, dee, r, d->max_rows, sort, extra);
+                g_free(dee);
+            }
+            g_free(s);
         }
+        const char *tmax = j->whole ? "3600" : "60";
         gchar *argv[20]; int a = 0;
         if (curl) {
-            argv[a++] = curl; argv[a++] = "-fsL"; argv[a++] = "--connect-timeout"; argv[a++] = "10"; argv[a++] = "--max-time"; argv[a++] = "90";
+            argv[a++] = curl; argv[a++] = "-fsL"; argv[a++] = "--connect-timeout"; argv[a++] = "8"; argv[a++] = "--max-time"; argv[a++] = (gchar *)tmax;
             argv[a++] = "-o"; argv[a++] = j->tmp; argv[a++] = url;
         } else {
-            argv[a++] = wget; argv[a++] = "-q"; argv[a++] = "-T"; argv[a++] = "45"; argv[a++] = "-t"; argv[a++] = "1";
+            argv[a++] = wget; argv[a++] = "-q"; argv[a++] = "-T"; argv[a++] = j->whole ? "120" : "30"; argv[a++] = "-t"; argv[a++] = "1";
             argv[a++] = "-O"; argv[a++] = j->tmp; argv[a++] = url;
         }
         argv[a] = NULL;
         GPid pid;
         if (g_spawn_async(NULL, argv, NULL, G_SPAWN_DO_NOT_REAP_CHILD | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL,
                           NULL, NULL, &pid, NULL)) {
-            c->pending = 1;
+            if (j->whole) { c->saving = 1; c->saving_bytes = 0; j->poll = g_timeout_add(1000, poll_size, j); }
+            else c->pending = 1;
+            c->asking = src < 0 ? "ESA Gaia" : servers[src].name;   /* who is being asked, for the panel */
             g_child_watch_add(pid, on_table, j);
             g_free(curl); g_free(wget);
             return;
@@ -299,15 +354,22 @@ static void try_next(Job *j) {
     }
     /* nobody answered (or there is neither curl nor wget) */
     g_free(curl); g_free(wget);
-    c->pending = 0; c->failed = 1;
+    if (j->whole) { c->saving = 0; c->save_failed = 1; }
+    else { c->pending = 0; c->failed = 1; }
+    c->asking = NULL;
     if (j->changed) j->changed();
     g_free(j);
 }
 
+/* Fields are asked on a coarse grid of centres and radii, so a field visited again finds its file. */
+static double quant_r(double r) {
+    double q = pow(2, ceil(log2(r) * 2) / 2);   /* steps of √2 */
+    return q;
+}
+
 static void ask(int k, double ra, double dec, double r, void (*changed)(void)) {
     const CatDef *d = &DEFS[k]; CatData *c = &data[k];
-    servers_init();
-    /* centres and radii on a coarse grid, so a field visited again finds its file */
+    r = quant_r(r);
     double step = fmax(r / 4, 0.005);
     ra = round(ra / step) * step; dec = round(dec / step) * step;
     Job *j = g_new0(Job, 1);
@@ -327,9 +389,70 @@ static void ask(int k, double ra, double dec, double r, void (*changed)(void)) {
         }
         g_unlink(j->path);
     }
-    if (d->esa) j->order[j->norder++] = -1;
-    for (int i = 0; i < nservers; i++) j->order[j->norder++] = (last_good + i) % nservers;
+    plan(j);
     try_next(j);
+}
+
+/* ---------- the whole catalogue on disk ---------- */
+
+static char *whole_path(int k) {
+    char *sub = g_build_filename(dir, DEFS[k].id, NULL);
+    g_mkdir_with_parents(sub, 0755);
+    char *p = g_build_filename(sub, "all.tsv", NULL);
+    g_free(sub);
+    return p;
+}
+
+static int by_dec(const void *a, const void *b) {
+    double x = ((const CatRow *)a)->dec, y = ((const CatRow *)b)->dec;
+    return x < y ? -1 : x > y;
+}
+
+/* The rows just read are the whole catalogue: sorted by declination, they cover the sky. */
+static void loaded_whole(int k) {
+    CatData *c = &data[k];
+    qsort(c->rows, (size_t)c->n, sizeof(CatRow), by_dec);
+    c->saved = 1; c->qra = 0; c->qdec = 0; c->qr = 360; c->failed = 0; c->pending = 0;
+}
+
+static int load_whole(int k) {
+    char *p = whole_path(k);
+    int got = g_file_test(p, G_FILE_TEST_EXISTS) ? load_table(k, p) : -1;
+    g_free(p);
+    if (got < 0) return 0;
+    loaded_whole(k);
+    data[k].via = "";
+    return 1;
+}
+
+void vizier_save_whole(int k, void (*changed)(void)) {
+    CatData *c = &data[k];
+    if (c->saving || c->saved || !DEFS[k].whole) return;
+    Job *j = g_new0(Job, 1);
+    j->k = k; j->whole = 1; j->changed = changed;
+    char *p = whole_path(k);
+    snprintf(j->path, sizeof j->path, "%s", p);
+    snprintf(j->tmp, sizeof j->tmp, "%s.part", p);
+    g_free(p);
+    plan(j);
+    try_next(j);
+    if (changed) changed();
+}
+
+void vizier_forget_whole(int k) {
+    CatData *c = &data[k];
+    char *p = whole_path(k);
+    g_unlink(p);
+    g_free(p);
+    if (c->saved) { clear(c); c->saved = 0; c->qr = 0; }
+}
+
+long long vizier_whole_bytes(int k) {
+    char *p = whole_path(k);
+    GStatBuf st;
+    long long n = g_stat(p, &st) == 0 ? (long long)st.st_size : 0;
+    g_free(p);
+    return n;
 }
 
 static double ang(double ra1, double de1, double ra2, double de2) {
@@ -341,6 +464,12 @@ void vizier_update(double ra, double dec, double radius, void (*changed)(void)) 
     for (int k = 0; k < NDEFS; k++) {
         CatData *c = &data[k];
         if (!c->on || c->pending) continue;
+        if (c->saved) continue;
+        if (DEFS[k].whole && load_whole(k)) { if (changed) changed(); continue; }   /* kept on disk */
+        if (DEFS[k].whole == 1) {   /* small: it is downloaded whole, once */
+            if (!c->saving && !c->save_failed) vizier_save_whole(k, changed);
+            if (!c->save_failed) continue;
+        }
         if (2 * radius > DEFS[k].max_fov * 1.42) continue;   /* too wide for this one: the panel says so */
         if (c->qr > 0 && ang(ra, dec, c->qra, c->qdec) + radius <= c->qr) continue;   /* already covered */
         double r = fmin(radius * 1.5, DEFS[k].max_fov * 0.75);
@@ -350,7 +479,6 @@ void vizier_update(double ra, double dec, double radius, void (*changed)(void)) 
 }
 
 /* ---------- drawing ---------- */
-
 static void symbol(cairo_t *cr, int shape, double x, double y, double rad, double mm) {
     cairo_new_path(cr);
     switch (shape) {
@@ -385,7 +513,30 @@ static void symbol(cairo_t *cr, int shape, double x, double y, double rad, doubl
     }
 }
 
-void vizier_draw(cairo_t *cr, const Proj *p, double w, double h, double mm, int labels, int night) {
+/* The rows to look at for the view: all of them, or for a whole catalogue (sorted by dec) those in its band of
+ * declination. *cra, *cdec, *cr: the circle of the view. */
+static void window(const CatData *c, const Proj *p, double w, double h, int *i0, int *i1, double *cra, double *cdec, double *cr) {
+    *i0 = 0; *i1 = c->n;
+    double ra0, de0, ra1, de1;
+    proj_inv(p, w / 2, h / 2, &ra0, &de0);
+    proj_inv(p, 0, 0, &ra1, &de1);
+    *cra = ra0; *cdec = de0; *cr = ang(ra0, de0, ra1, de1) * 1.05 + 0.05;
+    if (!c->saved || *cr > 60) { *cr = 360; return; }
+    double lo = de0 - *cr, hi = de0 + *cr;
+    int a = 0, b = c->n;
+    while (a < b) { int m = (a + b) / 2; if (c->rows[m].dec < lo) a = m + 1; else b = m; }
+    *i0 = a;
+    b = c->n;
+    while (a < b) { int m = (a + b) / 2; if (c->rows[m].dec <= hi) a = m + 1; else b = m; }
+    *i1 = a;
+}
+
+/* Long survey names ("ASASSN-V J053924.57-022044.2", "Gaia DR3 3216…") would cover the field: those only on a click. */
+static double last_maglim = 99;
+static int short_label(const char *s) { return g_utf8_strlen(s, -1) <= 14; }
+
+void vizier_draw(cairo_t *cr, const Proj *p, double w, double h, double mm, int labels, int night, double maglim) {
+    last_maglim = maglim;
     PangoLayout *ly = pango_cairo_create_layout(cr);
     PangoFontDescription *fd = pango_font_description_from_string("Sans");
     pango_font_description_set_absolute_size(fd, 2.1 * mm * PANGO_SCALE);
@@ -396,12 +547,24 @@ void vizier_draw(cairo_t *cr, const Proj *p, double w, double h, double mm, int 
         if (!c->on || !c->n) continue;
         if (night) cairo_set_source_rgb(cr, 0.55 + 0.3 * (k % 2), 0, 0); else cairo_set_source_rgb(cr, d->r, d->g, d->b);
         cairo_set_line_width(cr, fmax(0.8, 0.14 * mm));
-        /* a scale of sizes from the brightest to the faintest of what came */
+        int i0, i1; double vra, vdec, vr;
+        window(c, p, w, h, &i0, &i1, &vra, &vdec, &vr);
+        /* doubles and variables follow the map's magnitude limit (VSX alone brings hundreds of faint survey variables);
+         * the star catalogues are there to go deeper than the map, their own query limits them */
+        int starlike = d->shape == CAT_DOUBLE || d->shape == CAT_VARIABLE;
+        /* a scale of sizes from the brightest to the faintest of what is in view */
         double m0 = 99, m1 = -99;
-        for (int i = 0; i < c->n; i++) if (!isnan(c->rows[i].mag)) { m0 = fmin(m0, c->rows[i].mag); m1 = fmax(m1, c->rows[i].mag); }
-        int nlab = 0;
-        for (int i = 0; i < c->n; i++) {
+        for (int i = i0; i < i1; i++) {
             const CatRow *r = &c->rows[i];
+            if (isnan(r->mag) || (starlike && r->mag > maglim)) continue;
+            if (vr < 360 && ang(r->ra, r->dec, vra, vdec) > vr) continue;
+            m0 = fmin(m0, r->mag); m1 = fmax(m1, r->mag);
+        }
+        int nlab = 0;
+        for (int i = i0; i < i1; i++) {
+            const CatRow *r = &c->rows[i];
+            if (starlike && !isnan(r->mag) && r->mag > maglim) continue;
+            if (vr < 360 && fabs(r->dec - vdec) > vr) continue;
             double x, y;
             if (proj_xy(p, r->ra, r->dec, &x, &y) < 0.1 || x < -20 || y < -20 || x > w + 20 || y > h + 20) continue;
             double rad;
@@ -410,7 +573,7 @@ void vizier_draw(cairo_t *cr, const Proj *p, double w, double h, double mm, int 
             else rad = 0.9 * mm;
             symbol(cr, d->shape, x, y, rad, mm);
             c->shown++;
-            if (labels && r->label[0] && nlab < 300) {
+            if (labels && r->label[0] && nlab < 300 && short_label(r->label)) {
                 pango_layout_set_text(ly, r->label, -1);
                 cairo_move_to(cr, x + rad + 0.6 * mm, y - 1.1 * mm);
                 pango_cairo_show_layout(cr, ly);
@@ -426,11 +589,23 @@ int vizier_pick(const Proj *p, double x, double y, double tol, int *row) {
     for (int k = 0; k < NDEFS; k++) {
         CatData *c = &data[k];
         if (!c->on) continue;
-        for (int i = 0; i < c->n; i++) {
+        int i0 = 0, i1 = c->n;
+        if (c->saved) {   /* only the band of declination around the point */
+            double ra, dec; proj_inv(p, x, y, &ra, &dec);
+            double tdeg = tol / fmax(1e-9, p->scale) / D2R * 2 + 0.01;
+            int a = 0, b = c->n;
+            while (a < b) { int m = (a + b) / 2; if (c->rows[m].dec < dec - tdeg) a = m + 1; else b = m; }
+            i0 = a; b = c->n;
+            while (a < b) { int m = (a + b) / 2; if (c->rows[m].dec <= dec + tdeg) a = m + 1; else b = m; }
+            i1 = a;
+        }
+        int hide = DEFS[k].shape == CAT_DOUBLE || DEFS[k].shape == CAT_VARIABLE;   /* what the drawing leaves out */
+        for (int i = i0; i < i1; i++) {
             double px, py;
+            if (hide && !isnan(c->rows[i].mag) && c->rows[i].mag > last_maglim) continue;
             if (proj_xy(p, c->rows[i].ra, c->rows[i].dec, &px, &py) < 0.1) continue;
-            double d = hypot(px - x, py - y);
-            if (d < bd) { bd = d; best = k; *row = i; }
+            double dd = hypot(px - x, py - y);
+            if (dd < bd) { bd = dd; best = k; *row = i; }
         }
     }
     return best;

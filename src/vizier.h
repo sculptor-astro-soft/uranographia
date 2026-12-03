@@ -18,6 +18,9 @@ typedef struct {
     int shape;
     double r, g, b;
     int esa;                         /* 1: asked first to the ESA Gaia archive (only Gaia DR3) */
+    int whole;                       /* 0 only by field; 1 kept whole by itself (small); 2 can be kept whole on asking */
+    const char *filter;              /* VizieR constraint for the whole copy ("max=<14"), or NULL */
+    int whole_mb;                    /* rough size of the whole copy, MB */
 } CatDef;
 
 typedef struct {
@@ -30,11 +33,16 @@ typedef struct {
     int on;                          /* shown */
     int pending;                     /* being downloaded */
     int failed;                      /* the last query did not come */
-    const char *via;                 /* who answered it: "VizieR CfA", "ESA Gaia", "" (the copy kept) */
+    const char *via;                 /* who answered it: "CfA", "ESA Gaia", "" (the copy kept) */
+    const char *asking;              /* who is being asked now */
     double qra, qdec, qr;            /* what was asked for: centre and radius, degrees (qr 0 = nothing yet) */
     CatRow *rows; int n;
     char **cols; int ncols;          /* header of the table */
     int shown;                       /* drawn on the screen last time */
+    int saved;                       /* 0 by field; 1 the whole catalogue is on disk (and in rows, sorted by dec) */
+    int saving;                      /* the whole catalogue is being downloaded */
+    long long saving_bytes;          /* how much has come */
+    int save_failed;
 } CatData;
 
 int vizier_count(void);
@@ -43,6 +51,11 @@ CatData *vizier_data(int i);
 
 void vizier_set_dir(const char *dir);
 
+/* The whole catalogue, kept on disk: downloaded once, then the fields need no network. */
+void vizier_save_whole(int k, void (*changed)(void));
+void vizier_forget_whole(int k);   /* deletes the copy; back to asking by field */
+long long vizier_whole_bytes(int k);   /* size of the copy on disk, 0 if none */
+
 /*
  * The field on the screen changed (centre, radius of its circle, in degrees): asks VizieR again for the catalogues that
  * are on and do not cover it yet, as long as the field is no wider than each one allows. changed is called on the main
@@ -50,8 +63,9 @@ void vizier_set_dir(const char *dir);
  */
 void vizier_update(double ra, double dec, double radius, void (*changed)(void));
 
-/* Draws the catalogues that are on. labels: their names too. night: in red. */
-void vizier_draw(cairo_t *cr, const Proj *p, double w, double h, double mm, int labels, int night);
+/* Draws the catalogues that are on. labels: their names too. night: in red. maglim: doubles and variables fainter
+ * than this are left out. */
+void vizier_draw(cairo_t *cr, const Proj *p, double w, double h, double mm, int labels, int night, double maglim);
 
 /* The catalogue object nearest to (x, y) within tol pixels: returns its catalogue (and row in *row), or -1. */
 int vizier_pick(const Proj *p, double x, double y, double tol, int *row);
