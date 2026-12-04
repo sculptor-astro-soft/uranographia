@@ -18,6 +18,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include "about.h"
 #include "sculptor_icons.h"
 #include "newmap.h"
 #include "pdf.h"
@@ -1884,16 +1885,14 @@ static void act_prefs(GtkAction *a, gpointer d) {
 
 static void act_about(GtkAction *a, gpointer d) {
     (void)a; (void)d;
-    const char *authors[] = { "Sculptor Astro Soft", NULL };
-    gtk_show_about_dialog(GTK_WINDOW(A.win), "program-name", "Sculptor " APP_NAME, "version", APP_VERSION,
-        "comments", _("Mapas estelares en la tradición de los atlas clásicos.\nEpoch Atlas · Classic star charts"),
-        "copyright", "© 2026 Sculptor Astro Soft",
-        "license", _("GNU General Public License, versión 3 o posterior.\n\n"
-                   "Datos: AT-HYG v3.2 y HYG v4.1 (CC BY-SA 4.0), OpenNGC (CC BY-SA 4.0), d3-celestial (BSD),\n"
-                   "Gaia DR3, ESA/Gaia/DPAC (CC BY-SA 3.0 IGO).\n\n"
-                   "Los estilos emulan las convenciones gráficas de atlas clásicos, sin afiliación con sus autores ni editoriales."),
-        "website", "https://github.com/sculptor-astro-soft/uranographia",
-        "authors", authors, NULL);
+    const AboutText t = { "uranographia", "Uranographia", APP_VERSION,
+        "Star charts and a sky viewer, with tools for observing",
+        _("Mapas estelares en la tradición de los atlas clásicos, y el cielo como lo ve una cámara.\n"
+                 "\n"
+                 "Datos: AT-HYG v3.2 y HYG v4.1 (CC BY-SA 4.0), OpenNGC (CC BY-SA 4.0), d3-celestial (BSD), Gaia DR3, "
+                 "ESA/Gaia/DPAC (CC BY-SA 3.0 IGO). Los estilos emulan las convenciones gráficas de atlas clásicos, "
+                 "sin afiliación con sus autores ni editoriales.") };
+    about_show(GTK_WINDOW(A.win), &t, NULL, NULL, NULL);
 }
 
 /* Layers and mirror belong to the map; night vision to the application. */

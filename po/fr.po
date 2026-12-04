@@ -2582,3 +2582,42 @@ msgstr "Planétaires (Strasbourg-ESO)"
 #: src/vizier.c:46
 msgid "Cúmulos abiertos (Dias)"
 msgstr "Amas ouverts (Dias)"
+
+#: src/about.c
+#, c-format
+msgid "Acerca de %s"
+msgstr "À propos de %s"
+
+#: src/about.c
+#, c-format
+msgid "versión %s"
+msgstr "version %s"
+
+#: src/about.c
+msgid "Desarrollo"
+msgstr "Développement"
+
+#: src/about.c
+msgid "Código fuente"
+msgstr "Code source"
+
+#: src/about.c
+msgid "Apoyá el desarrollo"
+msgstr "Soutenir le développement"
+
+#: src/about.c
+msgid "Es software libre (GPL v3 o posterior): gratis, y lo seguirá siendo. Si te resulta útil, podés apoyar su desarrollo con una contribución voluntaria."
+msgstr "C'est un logiciel libre (GPL v3 ou ultérieure) : gratuit, et il le restera. S'il vous est utile, vous pouvez soutenir son développement par une contribution volontaire."
+
+#: src/about.c
+msgid "Contribuir con PayPal"
+msgstr "Contribuer avec PayPal"
+
+#: src/about.c
+#, c-format
+msgid "Los programas de %s"
+msgstr "Les programmes de %s"
+
+#: src/about.c
+msgid "Mapas estelares en la tradición de los atlas clásicos, y el cielo como lo ve una cámara.\n\nDatos: AT-HYG v3.2 y HYG v4.1 (CC BY-SA 4.0), OpenNGC (CC BY-SA 4.0), d3-celestial (BSD), Gaia DR3, ESA/Gaia/DPAC (CC BY-SA 3.0 IGO). Los estilos emulan las convenciones gráficas de atlas clásicos, sin afiliación con sus autores ni editoriales."
+msgstr "Cartes célestes dans la tradition des atlas classiques, et le ciel tel que le voit une caméra.\n\nDonnées : AT-HYG v3.2 et HYG v4.1 (CC BY-SA 4.0), OpenNGC (CC BY-SA 4.0), d3-celestial (BSD), Gaia DR3, ESA/Gaia/DPAC (CC BY-SA 3.0 IGO). Les styles imitent les conventions graphiques des atlas classiques, sans affiliation avec leurs auteurs ni leurs éditeurs."
