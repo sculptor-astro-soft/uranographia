@@ -28,7 +28,7 @@ APP  = uranographia
 
 all: $(APP) $(MO)
 
-$(APP): $(CORE) src/newmap.o src/starlib.o src/splash.o src/i18n.o src/app_icon.o src/sculptor_icons.o src/skyimg.o src/vizier.o src/main.o
+$(APP): $(CORE) src/newmap.o src/starlib.o src/splash.o src/i18n.o src/app_icon.o src/about.o src/sculptor_icons.o src/skyimg.o src/vizier.o src/main.o
 	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 src/%.o: src/%.c src/*.h
