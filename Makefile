@@ -51,6 +51,9 @@ tests/render_png: tests/render_png.c $(CORE)
 check: tests/render_png
 	./tests/render_png data sa2k desk 83.8 -5.4 40 /tmp/ura-check.png
 
+# El mismo nombre que en las demás apps de la familia
+test: check
+
 install: $(APP)
 	install -d $(DESTDIR)$(PREFIX)/bin $(DESTDIR)$(DATADIR)/sky $(DESTDIR)$(DATADIR)/styles $(DESTDIR)$(DATADIR)/themes \
 	  $(DESTDIR)$(DATADIR)/icons $(DESTDIR)$(PREFIX)/share/applications
@@ -89,7 +92,7 @@ clean:
 	rm -rf locale
 	rm -f src/*.o $(APP) tests/render_png tests/pdf_test
 
-.PHONY: icon install-icon pot update-po all check install uninstall clean
+.PHONY: icon install-icon pot update-po all check test install uninstall clean
 
 tests/pdf_test: tests/pdf_test.c $(CORE)
 	$(CC) $(CFLAGS) -o $@ $^ $(LIBS)

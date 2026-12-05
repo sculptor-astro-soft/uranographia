@@ -1,15 +1,17 @@
 # Uranographia
 
-**Uranographia** (*Epoch Atlas · Classic star charts*) para el escritorio Unix: mapas estelares en la tradición de
-los atlas impresos, parte de [Sculptor Astro Soft](https://github.com/sculptor-astro-soft). Es la versión de escritorio
-de [Uranographia para Android](https://github.com/sculptor-astro-soft/uranographia-android). Usa los mismos datos y
-los mismos estilos.
+*Star charts and a sky viewer, with tools for observing*
 
-No es un planetario. El mapa se mueve, se acerca y se gira como una carta de papel, y la información de cada objeto
-aparece en la ficha del costado.
+**Uranographia** es un atlas de mapas estelares en la tradición de los atlas impresos (*Epoch Atlas · Classic star
+charts*), para el escritorio (Linux y otros Unix). No es un planetario: el mapa se mueve, se acerca y se gira como
+una carta de papel, y la información de cada objeto aparece en la ficha del costado.
 
-Está escrito en C con GTK2 y Cairo, sin otras dependencias. Compila tal cual en Slackware 15.0 (GTK 2.24, Cairo 1.16)
-y en cualquier Linux o BSD que tenga GTK 2.24.
+Es parte de la suite [Sculptor Observatorium](https://github.com/sculptor-astro-soft/observatorium) de Sculptor Astro
+Soft, que reúne los programas de escritorio. Es la versión de escritorio de [Uranographia para
+Android](https://github.com/sculptor-astro-soft/uranographia-android), con los mismos datos y los mismos estilos.
+Está escrita en C con GTK2 y Cairo, sin otras dependencias.
+
+**Página oficial:** [sculptor-astro.net/escritorio/uranographia.html](https://sculptor-astro.net/escritorio/uranographia.html)
 
 ## Qué hace (versión 0.2)
 
@@ -99,49 +101,57 @@ pero sin salir de la hoja.
 - Una **presentación** breve al abrir, con el avance de la carga (se apaga en Preferencias o con `--no-splash`).
 - Línea de comandos para generar mapas y PDF sin abrir la ventana.
 
-## Compilar
+## Instalar
 
-Hace falta GTK 2.24 con sus encabezados. Slackware 15.0 ya lo trae instalado.
+### Con la suite
 
-```
-make
-./uranographia
-```
-
-Para instalar en `/usr/local`, o en otra carpeta con `PREFIX=`:
-
-```
-make install                 # o: make install PREFIX=/usr
-```
-
-En Slackware, `slackware/uranographia.SlackBuild` arma un paquete `.txz` para `installpkg`.
-
-### Debian y Ubuntu
-
-GTK 2 sigue en los repositorios (Debian 12 y 13, Ubuntu 22.04 y 24.04). Hacen falta el compilador, `pkg-config`,
-los archivos de desarrollo de GTK 2 (que traen también los de GLib, Cairo, Pango y Fontconfig) y `gettext`, que
-compila las traducciones:
+Uranographia se puede instalar sola o junto con las demás apps con el instalador de
+[Sculptor Observatorium](https://github.com/sculptor-astro-soft/observatorium):
 
 ```sh
-sudo apt install build-essential pkg-config libgtk2.0-dev gettext curl git
+git clone https://github.com/sculptor-astro-soft/observatorium.git
+cd observatorium
+./install.sh uranographia          # solo Uranographia; sin nombres, todas las apps
+```
+
+### Compilar desde el código
+
+```sh
+make            # el programa
+make test       # las pruebas (dibujan mapas de prueba; necesitan GTK)
+make install    # en /usr/local; PREFIX=/usr para /usr, DESTDIR para armar paquetes
+```
+
+Hace falta GTK 2.24 (con Cairo y Pango), gettext (`msgfmt`) y un compilador de C99.
+`curl` (o `wget`) se usa para bajar estrellas de VizieR, imágenes de SkyView y la biblioteca de
+estrellas; sin él, el atlas anda igual con los catálogos que ya tenga.
+
+**Slackware 15.0** (también de 32 bits): en una instalación completa está todo.
+
+**Debian y Ubuntu:** GTK 2 sigue en los repositorios (Debian 12 y 13, Ubuntu 22.04 y 24.04).
+
+```sh
+sudo apt install build-essential pkg-config libgtk2.0-dev gettext git curl
 git clone https://github.com/sculptor-astro-soft/uranographia.git
 cd uranographia
 make
-make check
+make test
 sudo make install          # o ./uranographia sin instalar
 ```
 
-`curl` (o `wget`) se usa para bajar estrellas de VizieR, imágenes de SkyView y la biblioteca de estrellas; sin él, el
-atlas anda igual con los catálogos que ya tenga.
+**Fedora:** `sudo dnf install gcc make pkgconf-pkg-config gtk2-devel gettext git curl`
 
-Si falta algo, `make` lo avisa antes de compilar y dice qué paquete instalar. Para comprobarlo a mano:
+**Otros Unix:** NetBSD, FreeBSD y OpenBSD, con GTK 2 de pkgsrc o de ports y GNU make (`gmake`, porque el
+Makefile usa `$(shell …)`).
+
+**Si falta algo**, `make` lo avisa antes de compilar y dice qué paquete instalar. Para comprobarlo a mano:
 
 ```sh
 pkg-config --modversion gtk+-2.0      # tiene que decir 2.24.x
 msgfmt --version                      # viene con gettext
 ```
 
-En Fedora: `sudo dnf install gcc make pkgconf-pkg-config gtk2-devel gettext curl`.
+`make check` sigue andando: es lo mismo que `make test`.
 
 ## Uso
 
@@ -191,9 +201,22 @@ Los paquetes de Gaia DR3 son los mismos de la app Android. Se bajan de la releas
 [uranographia-catalogs](https://github.com/sculptor-astro-soft/uranographia-catalogs) y se copian a la carpeta de paquetes.
 El formato está descrito en `uranographia-catalogs/docs/FORMAT.md`.
 
-## Licencias
+## Créditos
 
-El código es **GPL v3 o posterior** (ver `LICENSE`).
+- Fuentes de la presentación: Marcellus SC y EB Garamond (SIL Open Font License, en `data/fonts`).
+- Módulos comunes de la familia (iguales en todas las apps): `splash` (la presentación), `i18n` (los idiomas),
+  `app_icon` (el ícono) y `sculptor_icons` (la barra de herramientas).
+- El lector JSON (`src/json`) nació acá y lo usan también otras apps de la familia.
+
+## Autor
+
+**MSc. Santiago Roland**, astrónomo, [Sculptor Astro Soft](https://sculptor-astro.net).
+
+Para el desarrollo de esta aplicación se utilizó la asistencia de herramientas de inteligencia artificial.
+
+## Licencia
+
+GNU General Public License, versión 3 o posterior (ver [`LICENSE`](LICENSE)). © 2026 Santiago Roland, Sculptor Astro Soft.
 
 Los datos derivados mantienen sus licencias:
 
