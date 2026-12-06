@@ -68,6 +68,7 @@ install: $(APP)
 	install -d $(DESTDIR)$(DATADIR)/fonts
 	install -m 644 data/fonts/* $(DESTDIR)$(DATADIR)/fonts/
 	$(MAKE) install-icon
+	install -m 755 uninstall.sh $(DESTDIR)$(DATADIR)/uninstall.sh
 
 # The icon of Uranographia: the drawing of its splash medallion (art/icon, made by `make icon`)
 ICON_SIZES = 16 22 24 32 48 64 128 256
@@ -85,10 +86,10 @@ install-icon:
 icon:
 	python3 tools/app_icon.py art/splash/uranographia.svg uranographia art/icon && mv art/icon/app_icon_img.h src/
 
+# Lo instalado, sin preguntar y sin tocar los archivos del usuario (para eso, ./uninstall.sh).
+# Con un PREFIX en la carpeta personal, deja la carpeta de datos si también tiene archivos del usuario.
 uninstall:
-	rm -f $(DESTDIR)$(PREFIX)/bin/$(APP) $(DESTDIR)$(PREFIX)/share/applications/uranographia.desktop
-	for l in $(LINGUAS); do rm -f $(DESTDIR)$(LOCALEDIR)/$$l/LC_MESSAGES/uranographia.mo; done
-	rm -rf $(DESTDIR)$(DATADIR)
+	sh uninstall.sh --prefix $(DESTDIR)$(PREFIX) --keep-data --yes
 
 clean:
 	rm -rf locale
