@@ -5,7 +5,7 @@ blue, each echoing the old work its app is named after.
 
     uranographia    a star chart (Bode's Uranographia): Orion and its neighbours, real stars and figures
     photometria     a frame of stars with the aperture rings, and the light curve they give
-    astrographia    a plate with its reticle, a moving object at three times, and its orbit behind
+    astrometria    a plate with its reticle, a moving object at three times, and its orbit behind
     heliographia    the Sun with its heliographic grid and groups of spots (the old projection drawings)
     selenographia   the Moon at first quarter, terminator and craters (Hevelius' Selenographia)
     telescopium     a refractor cut lengthwise, its rays to the focus, and the Airy disc there in relief
@@ -209,9 +209,9 @@ def photometria():
     save('photometria', '\n'.join(out), defs)
 
 
-# ---------------------------------------------------------------- astrographia
+# ---------------------------------------------------------------- astrometria
 
-def astrographia():
+def astrometria():
     rnd = random.Random(11)
     out = []
     # behind: the Sun, the Earth's orbit and the object's ellipse
@@ -261,7 +261,7 @@ def astrographia():
         g.append(f'<line x1="{px - l}" y1="{py + i * 9}" x2="{px + l}" y2="{py + i * 9}" stroke="{GOLD}" stroke-width="0.7"/>')
     g.append('</g>')
     out += g
-    save('astrographia', '\n'.join(out))
+    save('astrometria', '\n'.join(out))
 
 
 # ---------------------------------------------------------------- heliographia
@@ -455,9 +455,9 @@ def photometria_c():
     save('photometria-c', '\n'.join(out), defs)
 
 
-# ---------------------------------------------------------------- astrographia, other designs
+# ---------------------------------------------------------------- astrometria, other designs
 
-def astrographia_b():
+def astrometria_b():
     """A plate of the Carte du Ciel: the réseau ruled on it, and the stars as three exposures, as the astrographs took them."""
     rnd = random.Random(41)
     out = []
@@ -483,10 +483,10 @@ def astrographia_b():
     out.append(f'<line x1="{mx - 16:.1f}" y1="{my:.1f}" x2="{mx + 16:.1f}" y2="{my:.1f}" stroke="{GOLD}" stroke-width="0.8"/>')
     out.append(f'<line x1="{mx:.1f}" y1="{my - 16:.1f}" x2="{mx:.1f}" y2="{my + 16:.1f}" stroke="{GOLD}" stroke-width="0.8"/>')
     out.append(f'<text x="{C}" y="{y0 + pw + 15}" fill="{GOLD}" font-family="serif" font-size="10" letter-spacing="2" text-anchor="middle">ZONE −17°</text>')
-    save('astrographia-b', '\n'.join(out))
+    save('astrometria-b', '\n'.join(out))
 
 
-def astrographia_c():
+def astrometria_c():
     """Gauss's method: the Earth at three dates, the lines of sight, and the orbit they give."""
     out = []
     sx, sy = C, C + 18
@@ -520,7 +520,7 @@ def astrographia_c():
     for _ in range(45):
         aa, rr = rnd.uniform(0, 2 * math.pi), rnd.uniform(20, RI - 4)
         out.append(f'<circle cx="{C + rr * math.cos(aa):.1f}" cy="{C + rr * math.sin(aa):.1f}" r="{rnd.choice([0.5, 0.7, 0.9]):.1f}" fill="{CREAM}" fill-opacity="0.7"/>')
-    save('astrographia-c', '\n'.join(out))
+    save('astrometria-c', '\n'.join(out))
 
 
 # ---------------------------------------------------------------- the PSF, side to side and in relief
@@ -631,7 +631,7 @@ def orbit_core(out, sx, sy, re, a, e, w, earth, obj, labels=True):
     return pairs
 
 
-def astrographia_sky():
+def astrometria_sky():
     """The orbit, and in a corner the sky where the object was seen: its track on the α, δ grid."""
     out = []
     pairs = orbit_core(out, C - 22, C + 26, 50, 92, 0.30, 0, [235, 265, 295], [245, 268, 291])
@@ -658,10 +658,10 @@ def astrographia_sky():
     px, py, qx, qy = pairs[2]
     out += g
     out.append(f'<line x1="{qx:.1f}" y1="{qy:.1f}" x2="{ix - ir * 0.7:.1f}" y2="{iy + ir * 0.7:.1f}" stroke="{GOLD}" stroke-width="0.6" stroke-dasharray="1.5 2"/>')
-    save('astrographia-cielo', '\n'.join(out))
+    save('astrometria-cielo', '\n'.join(out))
 
 
-def astrographia_ring():
+def astrometria_ring():
     """The orbit inside a ring of ecliptic longitude: each line of sight read on the scale, as on an armillary."""
     out = []
     sx, sy = C, C + 6
@@ -688,7 +688,7 @@ def astrographia_ring():
                (hx - 6 * math.cos(ang) - 3 * math.sin(ang), hy - 6 * math.sin(ang) + 3 * math.cos(ang))]
         out.append(f'<polygon points="{" ".join(f"{x:.1f},{y:.1f}" for x, y in tri)}" fill="{CREAM}"/>')
         out.append(f'<text x="{sx + (rr + 9) * math.cos(ang):.1f}" y="{sy + (rr + 9) * math.sin(ang) + 3:.1f}" fill="{CREAM}" font-family="serif" font-style="italic" font-size="9" text-anchor="middle">λ{i + 1}</text>')
-    save('astrographia-anillo', '\n'.join(out))
+    save('astrometria-anillo', '\n'.join(out))
 
 # ---------------------------------------------------------------- telescopium
 
@@ -943,7 +943,7 @@ def telescopium():
 
 
 if __name__ == '__main__':
-    uranographia(); photometria(); astrographia(); heliographia(); selenographia(); telescopium()
-    photometria_b(); photometria_c(); astrographia_b(); astrographia_c(); telescopium_b(); telescopium_c()
-    photometria_profile(); photometria_3d(); astrographia_sky(); astrographia_ring()
+    uranographia(); photometria(); astrometria(); heliographia(); selenographia(); telescopium()
+    photometria_b(); photometria_c(); astrometria_b(); astrometria_c(); telescopium_b(); telescopium_c()
+    photometria_profile(); photometria_3d(); astrometria_sky(); astrometria_ring()
     print('medallions in', OUT)
