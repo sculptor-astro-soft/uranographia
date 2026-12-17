@@ -1,4 +1,5 @@
 #include "starlib.h"
+#include "../core/sas_compat.h"
 #include "json.h"
 #include "i18n.h"
 #include <signal.h>
@@ -51,6 +52,21 @@ static char **fetch_argv(const char *url, const char *path) {
     return g_strdupv((char **)a);
 }
 
+
+/* Starts a download without waiting. On Windows without a console window (g_spawn opens one for curl). */
+static gboolean spawn_quiet(char **argv, GPid *pid) {
+#ifdef _WIN32
+    void *proc = NULL; int errfd = -1;
+    if (sas_spawn_hidden(argv, &proc, &errfd) != 0) return FALSE;
+    if (errfd >= 0) close(errfd);
+    *pid = proc;
+    return TRUE;
+#else
+    return g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD | G_SPAWN_STDOUT_TO_DEV_NULL |
+                         G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, pid, NULL);
+#endif
+}
+
 /* The list of packs: from the release when online, otherwise the copy kept from the last time. */
 static void read_manifest(Lib *L) {
     char path[1024], tmp[1100];
@@ -60,8 +76,13 @@ static void read_manifest(Lib *L) {
     char **argv = fetch_argv(STARLIB_RELEASE "manifest.json", tmp);
     if (argv) {
         int status = -1;
-        if (g_spawn_sync(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL,
-                         NULL, NULL, NULL, NULL, &status, NULL) && status == 0) rename(tmp, path);
+#ifdef _WIN32
+        int ran = (status = sas_run(argv)) >= 0;   /* without a console window */
+#else
+        int ran = g_spawn_sync(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL,
+                               NULL, NULL, NULL, NULL, &status, NULL);
+#endif
+        if (ran && status == 0) rename(tmp, path);
         else unlink(tmp);
         g_strfreev(argv);
     }
@@ -207,11 +228,8 @@ static void next_download(Lib *L) {
     char url[512]; snprintf(url, sizeof url, "%s%s", STARLIB_RELEASE, p->file);
     char **argv = fetch_argv(url, L->part);
     if (!argv) { gtk_label_set_text(GTK_LABEL(L->msg), _("Hace falta curl o wget para bajar los paquetes.")); L->nqueue = 0; return; }
-    GError *e = NULL;
-    if (!g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD | G_SPAWN_STDOUT_TO_DEV_NULL |
-                       G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, &L->pid, &e)) {
-        gtk_label_set_text(GTK_LABEL(L->msg), e ? e->message : _("No pude empezar la descarga."));
-        if (e) g_error_free(e);
+    if (!spawn_quiet(argv, &L->pid)) {
+        gtk_label_set_text(GTK_LABEL(L->msg), _("No pude empezar la descarga."));
         g_strfreev(argv);
         L->nqueue = 0;
         return;
@@ -265,7 +283,11 @@ static void on_cancel(GtkButton *b, Lib *L) {
     (void)b;
     if (!L->busy) return;
     L->busy = 0; L->nqueue = 0;
+#ifdef _WIN32
+    if (L->pid) sas_terminate(L->pid);
+#else
     if (L->pid) kill(L->pid, SIGTERM);
+#endif
     unlink(L->part);
     gtk_label_set_text(GTK_LABEL(L->msg), _("Descarga cancelada."));
     gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(L->bar), 0);

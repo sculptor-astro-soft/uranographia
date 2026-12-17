@@ -16,6 +16,8 @@
  * limit, brightest first.
  */
 #include "vizier.h"
+#include "../core/sas_compat.h"
+#include <unistd.h>
 #include "i18n.h"
 #include <glib.h>
 #include <glib/gstdio.h>
@@ -192,6 +194,20 @@ static int esa_to_tsv(const char *csv, const char *tsv) {
 
 /* ---------- asking ---------- */
 
+/* Starts a download without waiting. On Windows without a console window (g_spawn opens one for curl). */
+static gboolean spawn_quiet(char **argv, GPid *pid) {
+#ifdef _WIN32
+    void *proc = NULL; int errfd = -1;
+    if (sas_spawn_hidden(argv, &proc, &errfd) != 0) return FALSE;
+    if (errfd >= 0) close(errfd);
+    *pid = proc;
+    return TRUE;
+#else
+    return g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD | G_SPAWN_STDOUT_TO_DEV_NULL |
+                         G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, pid, NULL);
+#endif
+}
+
 typedef struct { const char *name; char base[300]; double down_until; } Server;
 static Server servers[8];
 static int nservers, last_good;   /* VizieR mirrors, and the one that answered last */
@@ -268,11 +284,11 @@ static void on_table(GPid pid, gint status, gpointer ud) {
     if (ok) {
         if (src < 0) {   /* the ESA archive: rewrite its CSV */
             char conv[840]; snprintf(conv, sizeof conv, "%s.tsv", j->tmp);
-            if (esa_to_tsv(j->tmp, conv)) g_rename(conv, j->tmp); else g_unlink(conv);
+            if (esa_to_tsv(j->tmp, conv)) rename(conv, j->tmp); else g_unlink(conv);
         }
         got = load_table(j->k, j->tmp);
     } else if (src >= 0) servers[src].down_until = now_s() + 300;   /* did not answer: last, for five minutes */
-    if (got >= 0 && g_rename(j->tmp, j->path) == 0) {
+    if (got >= 0 && rename(j->tmp, j->path) == 0) {
         c->via = src < 0 ? "ESA Gaia" : servers[src].name; c->asking = NULL;
         if (src >= 0) { last_good = src; servers[src].down_until = 0; }
         if (j->whole) { c->saving = 0; c->save_failed = 0; loaded_whole(j->k); }
@@ -342,8 +358,7 @@ static void try_next(Job *j) {
         }
         argv[a] = NULL;
         GPid pid;
-        if (g_spawn_async(NULL, argv, NULL, G_SPAWN_DO_NOT_REAP_CHILD | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL,
-                          NULL, NULL, &pid, NULL)) {
+        if (spawn_quiet(argv, &pid)) {
             if (j->whole) { c->saving = 1; c->saving_bytes = 0; j->poll = g_timeout_add(1000, poll_size, j); }
             else c->pending = 1;
             c->asking = src < 0 ? "ESA Gaia" : servers[src].name;   /* who is being asked, for the panel */

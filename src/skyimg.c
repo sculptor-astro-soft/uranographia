@@ -10,6 +10,8 @@
  * budget; the others are read again from their file when they come back on the screen.
  */
 #include "skyimg.h"
+#include "../core/sas_compat.h"
+#include <unistd.h>
 #include "i18n.h"
 #include <gdk-pixbuf/gdk-pixbuf.h>
 #include <glib.h>
@@ -267,7 +269,7 @@ static void on_fetch_done(GPid pid, gint status, gpointer d) {
         GdkPixbufFormat *f = gdk_pixbuf_get_file_info(j->tmp, NULL, NULL);
         ok = f != NULL;
     }
-    if (ok) ok = g_rename(j->tmp, j->final_) == 0;
+    if (ok) ok = rename(j->tmp, j->final_) == 0;   /* rename: on Windows sas_compat replaces an old file */
     else g_unlink(j->tmp);
     j->done(j->file, ok, j->ud);
     g_free(j);
@@ -277,6 +279,21 @@ static void survey_tag(const char *id, char *o, size_t n) {
     size_t k = 0;
     for (const char *p = id; *p && k + 1 < n; p++) o[k++] = (*p == '/' || *p == ' ') ? '_' : *p;
     o[k] = 0;
+}
+
+
+/* Starts a download without waiting. On Windows without a console window (g_spawn opens one for curl). */
+static gboolean spawn_quiet(char **argv, GPid *pid) {
+#ifdef _WIN32
+    void *proc = NULL; int errfd = -1;
+    if (sas_spawn_hidden(argv, &proc, &errfd) != 0) return FALSE;
+    if (errfd >= 0) close(errfd);
+    *pid = proc;
+    return TRUE;
+#else
+    return g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD | G_SPAWN_STDOUT_TO_DEV_NULL |
+                         G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, pid, NULL);
+#endif
 }
 
 int skyimg_request(SkyImage *im, const char *survey, double ra, double dec, double fov, int w, int h,
@@ -312,8 +329,7 @@ int skyimg_request(SkyImage *im, const char *survey, double ra, double dec, doub
     } else { g_free(j); return -1; }
     argv[a] = NULL;
     GPid pid;
-    int ok = g_spawn_async(NULL, argv, NULL, G_SPAWN_DO_NOT_REAP_CHILD | G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL,
-                           NULL, NULL, &pid, NULL);
+    int ok = spawn_quiet(argv, &pid);
     g_free(curl); g_free(wget);
     if (!ok) { g_free(j); return -1; }
     g_child_watch_add(pid, on_fetch_done, j);
