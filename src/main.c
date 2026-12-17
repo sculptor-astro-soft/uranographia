@@ -203,6 +203,12 @@ static void say(const char *msg) {
 
 static void apply_theme(void) {
     sculptor_toolbar_apply(A.toolbar, A.night);
+#ifdef _WIN32
+    /* The MS-Windows theme draws entries, lists, buttons and the toolbar with Windows itself and ignores the
+     * colours of the rc files: night vision came out half white. With them on, the plain Raleigh theme, which
+     * takes them; the Windows look again when they are off. */
+    g_object_set(gtk_settings_get_default(), "gtk-theme-name", A.night || A.theme == 1 ? "Raleigh" : "MS-Windows", NULL);
+#endif
     int n = 0;
     while (A.rc_default && A.rc_default[n]) n++;
     char **files = g_new0(char *, n + 3);
