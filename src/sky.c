@@ -1,4 +1,5 @@
 #include "sky.h"
+#include "../core/sas_compat.h"
 #include "proj.h"
 #include "json.h"
 #include "i18n.h"
@@ -187,6 +188,28 @@ static void load_outlines(Sky *s, const char *path) {
 
 /* ---------- mapped star files ---------- */
 
+#ifdef _WIN32
+/* Windows has no mmap: its own file mappings do the same (a pack of hundreds of MB is not read whole). */
+#include <windows.h>
+static int map_file(const char *path, const unsigned char **buf, size_t *len) {
+    wchar_t w[1024];
+    if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, w, 1024)) return -1;
+    HANDLE f = CreateFileW(w, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f == INVALID_HANDLE_VALUE) return -1;
+    LARGE_INTEGER sz;
+    if (!GetFileSizeEx(f, &sz) || sz.QuadPart < 24 || (unsigned long long)sz.QuadPart > (size_t)-1) { CloseHandle(f); return -1; }
+    HANDLE m = CreateFileMappingW(f, NULL, PAGE_READONLY, 0, 0, NULL);
+    CloseHandle(f);
+    if (!m) return -1;
+    void *v = MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0);
+    CloseHandle(m);   /* the view keeps the mapping */
+    if (!v) return -1;
+    *buf = v; *len = (size_t)sz.QuadPart;
+    return 0;
+}
+static void unmap_file(const void *buf, size_t len) { (void)len; UnmapViewOfFile(buf); }
+#else
+static void unmap_file(const void *buf, size_t len) { munmap((void *)buf, len); }
 static int map_file(const char *path, const unsigned char **buf, size_t *len) {
     int fd = open(path, O_RDONLY);
     if (fd < 0) return -1;
@@ -198,6 +221,7 @@ static int map_file(const char *path, const unsigned char **buf, size_t *len) {
     *buf = m; *len = (size_t)st.st_size;
     return 0;
 }
+#endif
 
 static int rd_i32(const unsigned char *b) { return (int)((unsigned)b[0] | (unsigned)b[1] << 8 | (unsigned)b[2] << 16 | (unsigned)b[3] << 24); }
 static unsigned rd_u16(const unsigned char *b) { return (unsigned)b[0] | (unsigned)b[1] << 8; }
@@ -216,7 +240,7 @@ static int open_deep(StarFile *f, const char *path) {
 static int open_pack(StarFile *f, const char *path, const char *name) {
     memset(f, 0, sizeof *f);
     if (map_file(path, &f->buf, &f->len) < 0) return -1;
-    if (memcmp(f->buf, "UAST", 4) || rd_u16(f->buf + 4) != 2) { munmap((void *)f->buf, f->len); return -1; }
+    if (memcmp(f->buf, "UAST", 4) || rd_u16(f->buf + 4) != 2) { unmap_file(f->buf, f->len); return -1; }
     f->pack = 1; f->cell = (int)rd_u16(f->buf + 6);
     f->lo = rd_f32(f->buf + 8); f->hi = rd_f32(f->buf + 12);
     f->ncells = rd_i32(f->buf + 16);
@@ -267,7 +291,7 @@ static int cmp_pack(const void *a, const void *b) {
 }
 
 void sky_load_packs(Sky *s) {
-    for (int i = 0; i < s->npacks; i++) munmap((void *)s->packs[i].buf, s->packs[i].len);
+    for (int i = 0; i < s->npacks; i++) unmap_file(s->packs[i].buf, s->packs[i].len);
     s->npacks = 0;
     DIR *d = opendir(s->packdir);
     if (!d) return;
@@ -305,9 +329,8 @@ int sky_load(Sky *s, const char *dir) {
     load_named(s, PATH("names.csv"));
     s->has_deep = open_deep(&s->deep, PATH("deep.bin")) == 0;
 #undef PATH
-    const char *xdg = getenv("XDG_DATA_HOME");
-    if (xdg && *xdg) snprintf(s->packdir, sizeof s->packdir, "%s/uranographia/packs", xdg);
-    else snprintf(s->packdir, sizeof s->packdir, "%s/.local/share/uranographia/packs", getenv("HOME") ? getenv("HOME") : ".");
+    char base[700];   /* $XDG_DATA_HOME or ~/.local/share; on Windows %LOCALAPPDATA% */
+    snprintf(s->packdir, sizeof s->packdir, "%s/uranographia/packs", sas_user_data_dir(base, sizeof base));
     sky_load_packs(s);
     return 0;
 }

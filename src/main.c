@@ -28,6 +28,7 @@
 #include "skyimg.h"
 #include "vizier.h"
 #include "splash.h"
+#include "../core/sas_compat.h"
 #include "app_icon.h"
 #include "splash_img.h"
 #include "starlib.h"
@@ -3657,7 +3658,13 @@ static int has_data(const char *dir) {
 static void find_datadir(void) {
     const char *env = getenv("URANOGRAPHIA_DATA");
     if (env && has_data(env)) { snprintf(A.datadir, sizeof A.datadir, "%s", env); return; }
-    char exe[1024]; ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
+    char exe[1024];
+#ifdef _WIN32
+    ssize_t n = -1;   /* Windows: share\uranographia next to bin\, below */
+#else
+    ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
+    if (n <= 0) n = readlink("/proc/curproc/exe", exe, sizeof exe - 1);
+#endif
     if (n > 0) {
         exe[n] = 0;
         char *dir = g_path_get_dirname(exe);
@@ -3674,6 +3681,8 @@ static void find_datadir(void) {
         }
         g_free(dir);
     }
+    char top[400];   /* Windows: share\uranographia, next to bin\ */
+    if (sas_prog_dir(top, sizeof top)) { snprintf(A.datadir, sizeof A.datadir, "%s\\share\\uranographia", top); return; }
     snprintf(A.datadir, sizeof A.datadir, "%s", DATADIR);
 }
 
@@ -3819,13 +3828,13 @@ static int run_cli(int argc, char **argv, int *handled) {
 }
 
 int main(int argc, char **argv) {
+    sas_crash_handler("uranographia");   /* Windows: if it falls, it says where */
+    sas_args_utf8(&argc, &argv);         /* Windows: file names with accents, in UTF-8 */
     i18n_init(LOCALEDIR);
     int have_display = gtk_init_check(&argc, &argv);
     if (have_display) app_icon_init();
     find_datadir();
-    const char *xdg = getenv("XDG_CONFIG_HOME");
-    if (xdg && *xdg) snprintf(A.confdir, sizeof A.confdir, "%s/uranographia", xdg);
-    else snprintf(A.confdir, sizeof A.confdir, "%s/.config/uranographia", getenv("HOME") ? getenv("HOME") : ".");
+    { char base[400]; snprintf(A.confdir, sizeof A.confdir, "%s/uranographia", sas_user_config_dir(base, sizeof base)); }
     for (int i = 0; i < 5; i++) A.sv_show[i] = 1;   /* SkyView shows everything until told otherwise */
     load_settings();
     int splash = have_display && !A.no_splash;

@@ -1,10 +1,23 @@
-/* Renders one chart to PNG: render_png <data> <style> <palette> <ra> <dec> <fov> <out.png> [mirror] */
+/* Renders one chart to PNG: render_png <data> <style> <palette> <ra> <dec> <fov> <out.png> [mirror]
+ * Without arguments (pruebas.cmd on Windows): Orion in the SA2K style, from the program's data, into the temporary
+ * folder; it fails if the data cannot be read or nothing is drawn. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
 #include <string.h>
 #include "../src/render.h"
+#include "../core/sas_compat.h"
 int main(int argc, char **argv) {
+    char data[600], out[700];
+    char *def[] = { argv[0], data, "sa2k", "desk", "83.8", "-5.4", "40", out, NULL };
+    if (argc == 1) {
+        char top[500], tmp[500];
+        if (sas_prog_dir(top, sizeof top)) snprintf(data, sizeof data, "%s/share/uranographia", top);
+        else snprintf(data, sizeof data, "data");
+        snprintf(out, sizeof out, "%s/uranographia-prueba.png", sas_tmp_dir(tmp, sizeof tmp));
+        argv = def; argc = 8;
+        printf("render_png: %s -> %s\n", data, out);
+    }
     if (argc < 8) return 2;
     Sky sky; if (sky_load(&sky, argv[1])) { fprintf(stderr, "no data\n"); return 1; }
     char path[512]; snprintf(path, sizeof path, "%s/styles/%s.json", argv[1], argv[2]);
@@ -23,6 +36,8 @@ int main(int argc, char **argv) {
     DrawnList dl = {0};
     render_chart(cr, W, H, &p, &sky, &st, pal, &o, mm, mlim, &dl);
     printf("mlim %.2f drawn %d faint %ld\n", mlim, dl.n, dl.faint);
-    cairo_surface_write_to_png(s, argv[7]);
+    if (cairo_surface_write_to_png(s, argv[7]) != CAIRO_STATUS_SUCCESS) { fprintf(stderr, "cannot write %s\n", argv[7]); return 1; }
+    if (dl.n < 100) { fprintf(stderr, "FALLA: only %d objects drawn\n", dl.n); return 1; }
+    printf("OK\n");
     return 0;
 }
