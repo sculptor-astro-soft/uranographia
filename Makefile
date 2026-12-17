@@ -8,16 +8,21 @@ CFLAGS  ?= -O2 -g
 # «glib.h: No such file or directory». Se avisa antes, solo si se compila el programa.
 ifneq ($(if $(MAKECMDGOALS),$(filter all uranographia install install-icon check,$(MAKECMDGOALS)),si),)
 ifneq ($(shell pkg-config --exists gtk+-2.0 2>/dev/null && echo si),si)
-$(error Faltan pkg-config o los archivos de desarrollo de GTK 2 (gtk+-2.0). Debian/Ubuntu: sudo apt install build-essential pkg-config libgtk2.0-dev gettext ; Fedora: sudo dnf install gcc make pkgconf-pkg-config gtk2-devel gettext ; Slackware 15: vienen con gtk+2)
+$(error Faltan pkg-config o los archivos de desarrollo de GTK 2 (gtk+-2.0). Debian/Ubuntu: sudo apt install build-essential pkg-config libgtk2.0-dev gettext ; Fedora: sudo dnf install gcc make pkgconf-pkg-config gtk2-devel gettext ; FreeBSD: pkg install gtk2 pkgconf gettext-tools gmake ; Slackware 15: vienen con gtk+2)
 endif
 ifeq ($(shell command -v msgfmt 2>/dev/null),)
-$(error Falta msgfmt para compilar las traducciones. Debian/Ubuntu: sudo apt install gettext ; Fedora: sudo dnf install gettext ; Slackware 15: paquete gettext-tools)
+$(error Falta msgfmt para compilar las traducciones. Debian/Ubuntu: sudo apt install gettext ; Fedora: sudo dnf install gettext ; FreeBSD: pkg install gettext-tools ; Slackware 15: paquete gettext-tools)
 endif
 endif
 
 CFLAGS  += -std=gnu99 -Wall -Wextra -Wno-misleading-indentation -Wno-format-truncation -DGLIB_DISABLE_DEPRECATION_WARNINGS $(shell pkg-config --cflags gtk+-2.0)
 CFLAGS  += -DGETTEXT_PACKAGE='"uranographia"' -DDATADIR='"$(DATADIR)"' -DLOCALEDIR='"$(LOCALEDIR)"'
 LIBS     = $(shell pkg-config --libs gtk+-2.0) -lm
+
+# FreeBSD y los otros BSD: gettext está en los paquetes (LOCALBASE), no en el sistema
+include tools/sas-bsd.mk
+CFLAGS  += $(SAS_CPPFLAGS)
+LIBS    += $(SAS_LIBS)
 
 # Languages: the text in the sources is Spanish; po/<lang>.po translates it (see po/README)
 LINGUAS = en fr pt
@@ -31,7 +36,7 @@ all: $(APP) $(MO)
 GUI  = src/newmap.o src/starlib.o src/splash.o src/i18n.o src/app_icon.o src/about.o src/sculptor_icons.o src/skyimg.o src/vizier.o src/main.o
 
 $(APP): $(CORE) $(GUI)
-	$(CC) $(LDFLAGS) -o $@ $^ $(LIBS)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 src/%.o: src/%.c src/*.h
 	$(CC) $(CFLAGS) -c -o $@ $<
@@ -52,6 +57,7 @@ tests/render_png: tests/render_png.c $(CORE)
 
 check: tests/render_png
 	./tests/render_png data sa2k desk 83.8 -5.4 40 /tmp/ura-check.png
+	@echo "Pruebas: todo bien (sin fallas)"
 
 # El mismo nombre que en las demás apps de la familia
 test: check
