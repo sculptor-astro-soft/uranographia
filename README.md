@@ -141,7 +141,18 @@ sudo make install          # o ./uranographia sin instalar
 
 **Fedora:** `sudo dnf install gcc make pkgconf-pkg-config gtk2-devel gettext git curl`
 
-**Otros Unix:** NetBSD, FreeBSD y OpenBSD, con GTK 2 de pkgsrc o de ports y GNU make (`gmake`, porque el
+**FreeBSD** (y GhostBSD), con GNU make. `curl` hace falta para las descargas: FreeBSD no trae `curl` ni `wget`.
+
+```sh
+pkg install gtk2 pkgconf gettext-tools gmake git curl
+git clone https://github.com/sculptor-astro-soft/uranographia.git
+cd uranographia
+gmake
+gmake test
+gmake install              # en /usr/local (como root, o con sudo o doas)
+```
+
+**Otros BSD:** NetBSD, OpenBSD y DragonFly, con GTK 2 de pkgsrc o de ports y GNU make (`gmake`, porque el
 Makefile usa `$(shell …)`).
 
 **Si falta algo**, `make` lo avisa antes de compilar y dice qué paquete instalar. Para comprobarlo a mano:
@@ -162,7 +173,7 @@ msgfmt --version                      # viene con gettext
 
 Borra **solo Uranographia**: el programa, sus datos, las traducciones, la entrada del menú, el ícono y la documentación.
 Después **pregunta si se borran también tus archivos de Uranographia** (`~/.local/share/uranographia`, `~/.config/uranographia`,
-`~/.cache/uranographia`); por omisión se conservan. Si hace falta, pide `sudo` solo; los archivos que borra son los del
+`~/.cache/uranographia`); por omisión se conservan. Si hace falta, pide `sudo` (o `doas`) solo; los archivos que borra son los del
 usuario que lo llamó.
 
 **Nunca toca lo que comparten todas las apps** (`~/.config/sculptor-astro-soft`: el idioma y el perfil del
