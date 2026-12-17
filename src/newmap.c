@@ -3,6 +3,7 @@
 #include "search.h"
 #include "sheet.h"
 #include "i18n.h"
+#include "maps.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -30,6 +31,7 @@ typedef struct {
     int has_target; Target target;
     int updating;
     int name_touched;
+    const MapRecipe *parent;   /* a submap: its centre inside this chart, its field no wider */
 } Dlg;
 
 /* Radio buttons in the order shown: plate, portrait, landscape, square. */
@@ -74,8 +76,21 @@ static double fov_for(Dlg *d, const Target *t) {
 }
 
 static void pick(Dlg *d, const Target *t) {
+    char s[512], c[96];
+    if (d->parent && !map_contains_sheet(d->parent, t->ra, t->dec)) {   /* a submap lies inside its chart */
+        char *a = g_markup_escape_text(t->label, -1), *b = g_markup_escape_text(d->parent->name, -1);
+        snprintf(s, sizeof s, _("<b>%s</b> queda fuera de «%s»: un submapa tiene que estar dentro de su mapa."), a, b);
+        if (d->has_target) {
+            char *p = g_markup_escape_text(d->target.label, -1);
+            size_t n = strlen(s);
+            snprintf(s + n, sizeof s - n, _(" El centro sigue en <b>%s</b>."), p);
+            g_free(p);
+        }
+        g_free(a); g_free(b);
+        gtk_label_set_markup(GTK_LABEL(d->target_lab), s);
+        return;
+    }
     d->target = *t; d->has_target = 1;
-    char s[256], c[96];
     coord_text(t->ra, t->dec, c, sizeof c);
     const char *con = sky_constellation_at(d->env->sky, t->ra, t->dec);
     snprintf(s, sizeof s, "<b>%s</b>  ·  %s%s%s", t->label, c, con[0] ? "  ·  " : "", con[0] ? sky_con_name(d->env->sky, con) : "");
@@ -152,6 +167,7 @@ int newmap_dialog(GtkWindow *win, const NewMapEnv *env, int mode, MapRecipe *r, 
                   int nsubs, double ra, double dec, const char *query) {
     Dlg D; memset(&D, 0, sizeof D); Dlg *d = &D;
     d->env = env;
+    d->parent = parent;
     const char *title = mode == 0 ? _("Nuevo mapa") : (mode == 1 ? _("Propiedades del mapa") : _("Nuevo submapa"));
     d->dlg = gtk_dialog_new_with_buttons(title, win, GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT,
         _("Cancelar"), GTK_RESPONSE_CANCEL, mode == 1 ? "A_plicar" : _("_Crear"), GTK_RESPONSE_OK, NULL);
@@ -195,6 +211,8 @@ int newmap_dialog(GtkWindow *win, const NewMapEnv *env, int mode, MapRecipe *r, 
     ROW("", sw);
     d->target_lab = gtk_label_new("—");
     gtk_misc_set_alignment(GTK_MISC(d->target_lab), 0, 0.5);
+    gtk_label_set_line_wrap(GTK_LABEL(d->target_lab), TRUE);   /* the warning for a submap outside its chart is long */
+    gtk_widget_set_size_request(d->target_lab, 440, -1);
     ROW(_("Centro:"), d->target_lab);
     d->name = gtk_entry_new();
     gtk_entry_set_activates_default(GTK_ENTRY(d->name), TRUE);
@@ -216,6 +234,12 @@ int newmap_dialog(GtkWindow *win, const NewMapEnv *env, int mode, MapRecipe *r, 
     GtkWidget *fb = gtk_hbox_new(FALSE, 6);
     d->fov = gtk_spin_button_new_with_range(FOV_MIN, FOV_MAX, 0.5);
     gtk_spin_button_set_digits(GTK_SPIN_BUTTON(d->fov), 1);
+    if (parent) {   /* a submap goes deeper, never wider than its chart */
+        gtk_spin_button_set_range(GTK_SPIN_BUTTON(d->fov), fmin(FOV_MIN, parent->fov), fmin(FOV_MAX, parent->fov));
+        char tip[200];
+        snprintf(tip, sizeof tip, _("Un submapa no puede ser más ancho que su mapa principal (%.1f°)"), parent->fov);
+        gtk_widget_set_tooltip_text(d->fov, tip);
+    }
     d->size_lab = gtk_label_new("");
     gtk_box_pack_start(GTK_BOX(fb), d->fov, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(fb), gtk_label_new(_("° de ancho")), FALSE, FALSE, 0);
