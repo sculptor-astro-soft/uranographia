@@ -36,7 +36,8 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq gcc-mingw-w64-i686 g++-mingw-w64-i686 mingw-w64-tools autoconf automake \
-            libtool gettext autopoint pkg-config zip nsis ca-certificates
+            libtool gettext autopoint pkg-config zip nsis ca-certificates \
+            libglib2.0-dev-bin libgtk2.0-dev   # glib-mkenums y las demás herramientas de GLib y GTK que usa la compilación
           pip install --user --break-system-packages meson ninja
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
