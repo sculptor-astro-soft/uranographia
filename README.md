@@ -1,10 +1,12 @@
 # Uranographia
 
+<img src="docs/banner.png" alt="Uranographia: la pantalla con la que arranca" width="600">
+
 *Star charts and a sky viewer, with tools for observing*
 
 **Uranographia** es un atlas de mapas estelares en la tradición de los atlas impresos (*Epoch Atlas · Classic star
-charts*), para el escritorio (Linux, otros Unix y Windows). No es un planetario: el mapa se mueve, se acerca y se gira como
-una carta de papel, y la información de cada objeto aparece en la ficha del costado.
+charts*), para el escritorio (GNU/Linux, BSD y Windows). No es un planetario: el mapa se mueve, se acerca y se gira
+como una carta de papel, y la información de cada objeto aparece en la ficha del costado.
 
 Es parte de la suite [Sculptor Observatorium](https://github.com/sculptor-astro-soft/observatorium) de Sculptor Astro
 Soft, que reúne los programas de escritorio. Es la versión de escritorio de [Uranographia para
@@ -103,18 +105,13 @@ pero sin salir de la hoja.
 
 ## Instalar
 
-### Con la suite
+| Sistema | Cómo |
+|---|---|
+| **Windows** 7, 8, 8.1, 10 y 11 | [**Bajar el instalador**](https://github.com/sculptor-astro-soft/uranographia/releases/download/windows/uranographia-win7-setup.exe) y abrirlo ([más abajo](#windows-7-8-81-10-y-11)) |
+| **GNU/Linux**: Slackware, Debian, Ubuntu, Fedora… | [con la suite](#con-la-suite) (`./install.sh uranographia`) o [compilando](#gnulinux) |
+| **BSD**: FreeBSD (y GhostBSD), NetBSD | [con la suite](#con-la-suite) o [compilando con `gmake`](#bsd) |
 
-Uranographia se puede instalar sola o junto con las demás apps con el instalador de
-[Sculptor Observatorium](https://github.com/sculptor-astro-soft/observatorium):
-
-```sh
-git clone https://github.com/sculptor-astro-soft/observatorium.git
-cd observatorium
-./install.sh uranographia          # solo Uranographia; sin nombres, todas las apps
-```
-
-### Windows
+### Windows 7, 8, 8.1, 10 y 11
 
 Para **Windows 7 en adelante** (7, 8, 8.1, 10 y 11, de 32 o 64 bits) hay un instalador, que se arma solo con cada
 cambio que entra a `main`:
@@ -137,6 +134,20 @@ Para compilarlo desde Linux, con MinGW-w64: `make windows WINROOT=…`, con la p
 [README de Windows de la suite](https://github.com/sculptor-astro-soft/observatorium/tree/main/windows)). El
 instalador sale de [`windows/uranographia.nsi`](windows/uranographia.nsi) con NSIS (`makensis`, que corre en Linux).
 
+Para instalar varias apps de una vez, el instalador de toda la suite (se eligen cuáles):
+[**SculptorObservatorium-win7-setup.exe**](https://github.com/sculptor-astro-soft/observatorium/releases/download/windows/SculptorObservatorium-win7-setup.exe).
+
+### Con la suite
+
+Uranographia se puede instalar sola o junto con las demás apps con el instalador de
+[Sculptor Observatorium](https://github.com/sculptor-astro-soft/observatorium):
+
+```sh
+git clone https://github.com/sculptor-astro-soft/observatorium.git
+cd observatorium
+./install.sh uranographia          # solo Uranographia; sin nombres, todas las apps
+```
+
 ### Compilar desde el código
 
 ```sh
@@ -148,6 +159,17 @@ make install    # en /usr/local; PREFIX=/usr para /usr, DESTDIR para armar paque
 Hace falta GTK 2.24 (con Cairo y Pango), gettext (`msgfmt`) y un compilador de C99.
 `curl` (o `wget`) se usa para bajar estrellas de VizieR, imágenes de SkyView y la biblioteca de
 estrellas; sin él, el atlas anda igual con los catálogos que ya tenga.
+
+**Si falta algo**, `make` lo avisa antes de compilar y dice qué paquete instalar. Para comprobarlo a mano:
+
+```sh
+pkg-config --modversion gtk+-2.0      # tiene que decir 2.24.x
+msgfmt --version                      # viene con gettext
+```
+
+`make check` sigue andando: es lo mismo que `make test`.
+
+#### GNU/Linux
 
 **Slackware 15.0** (también de 32 bits): en una instalación completa está todo.
 
@@ -164,6 +186,8 @@ sudo make install          # o ./uranographia sin instalar
 
 **Fedora:** `sudo dnf install gcc make pkgconf-pkg-config gtk2-devel gettext git curl`
 
+#### BSD
+
 **FreeBSD** (y GhostBSD), con GNU make. `curl` hace falta para las descargas: FreeBSD no trae `curl` ni `wget`.
 
 ```sh
@@ -175,17 +199,20 @@ gmake test
 gmake install              # en /usr/local (como root, o con sudo o doas)
 ```
 
-**Otros BSD:** NetBSD, OpenBSD y DragonFly, con GTK 2 de pkgsrc o de ports y GNU make (`gmake`, porque el
-Makefile usa `$(shell …)`).
-
-**Si falta algo**, `make` lo avisa antes de compilar y dice qué paquete instalar. Para comprobarlo a mano:
+**NetBSD**, con los paquetes de pkgsrc (`pkgin`) y GNU make. GTK y gettext quedan en `/usr/pkg`, y el
+Makefile los busca ahí solo:
 
 ```sh
-pkg-config --modversion gtk+-2.0      # tiene que decir 2.24.x
-msgfmt --version                      # viene con gettext
+pkgin install gtk2+ pkg-config gettext-tools gmake git curl
+git clone https://github.com/sculptor-astro-soft/uranographia.git
+cd uranographia
+gmake
+gmake test
+gmake install              # en /usr/local, como root (su, sudo o doas)
 ```
 
-`make check` sigue andando: es lo mismo que `make test`.
+**OpenBSD y DragonFly:** lo mismo, con GTK 2 de sus paquetes (en OpenBSD, `pkg_add gtk+2 gettext-tools gmake git`) y
+`gmake`.
 
 ### Desinstalar
 
