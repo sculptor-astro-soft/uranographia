@@ -3,7 +3,7 @@
 *Star charts and a sky viewer, with tools for observing*
 
 **Uranographia** es un atlas de mapas estelares en la tradición de los atlas impresos (*Epoch Atlas · Classic star
-charts*), para el escritorio (Linux y otros Unix). No es un planetario: el mapa se mueve, se acerca y se gira como
+charts*), para el escritorio (Linux, otros Unix y Windows). No es un planetario: el mapa se mueve, se acerca y se gira como
 una carta de papel, y la información de cada objeto aparece en la ficha del costado.
 
 Es parte de la suite [Sculptor Observatorium](https://github.com/sculptor-astro-soft/observatorium) de Sculptor Astro
@@ -113,6 +113,29 @@ git clone https://github.com/sculptor-astro-soft/observatorium.git
 cd observatorium
 ./install.sh uranographia          # solo Uranographia; sin nombres, todas las apps
 ```
+
+### Windows
+
+Para **Windows 7 en adelante** (7, 8, 8.1, 10 y 11, de 32 o 64 bits) hay un instalador, que se arma solo con cada
+cambio que entra a `main`:
+
+- **[Instalador](https://github.com/sculptor-astro-soft/uranographia/releases/download/windows/uranographia-win7-setup.exe)**
+  (`uranographia-win7-setup.exe`): instala en `C:\Program Files\Sculptor Observatorium\Uranographia`, con un
+  acceso en el menú Inicio (carpeta «Sculptor Observatorium») y en el escritorio. Pide permiso de administrador.
+- **[Zip portable](https://github.com/sculptor-astro-soft/uranographia/releases/download/windows/uranographia-win7-i686.zip)**
+  (`uranographia-win7-i686.zip`): se descomprime en cualquier lugar, también un pendrive, y se abre
+  `bin\uranographia.exe`. No instala nada.
+
+Los dos están en la release [`windows`](https://github.com/sculptor-astro-soft/uranographia/releases/tag/windows),
+con el commit del que salieron. Traen todo lo que hace falta: GTK 2, las fuentes y `curl.exe` para las descargas.
+
+Se desinstala desde **Agregar o quitar programas**. Pregunta si se borran también tus mapas, campos y paquetes de
+estrellas (`%LOCALAPPDATA%\uranographia`); por omisión se conservan, como en Linux.
+
+Para compilarlo desde Linux, con MinGW-w64: `make windows WINROOT=…`, con la pila de GTK 2 para Windows que arma
+`observatorium/windows/build-deps.sh`; el zip lo arma `observatorium/windows/make-app.sh uranographia` (ver el
+[README de Windows de la suite](https://github.com/sculptor-astro-soft/observatorium/tree/main/windows)). El
+instalador sale de [`windows/uranographia.nsi`](windows/uranographia.nsi) con NSIS (`makensis`, que corre en Linux).
 
 ### Compilar desde el código
 
@@ -225,11 +248,17 @@ lotes. `--save` guarda el mapa generado entre las fichas.
 | Fichas (mapas guardados) | `~/.local/share/uranographia/maps.json` (mismo formato que en Android) |
 | Campos de trabajo de SkyView | `~/.local/share/uranographia/fields.json`, y lo último en pantalla en `skyview.json` |
 | Imágenes del cielo | `~/.local/share/uranographia/images/` (JPEG de hips2fits, se pueden borrar) |
+| Catálogos en línea de SkyView | `~/.local/share/uranographia/catalogs/` (los campos consultados y los catálogos guardados enteros) |
 | Configuración | `~/.config/uranographia/desktop.ini` |
+
+En **Windows**, todo eso queda en `%LOCALAPPDATA%\uranographia` (los datos del cielo, en `share\uranographia`
+junto a la carpeta del programa).
 
 Los paquetes de Gaia DR3 son los mismos de la app Android. Se bajan de la release `packs-v1` de
 [uranographia-catalogs](https://github.com/sculptor-astro-soft/uranographia-catalogs) y se copian a la carpeta de paquetes.
 El formato está descrito en `uranographia-catalogs/docs/FORMAT.md`.
+
+El idioma se elige una vez para todas las apps de la suite y se guarda en `~/.config/sculptor-astro-soft/`.
 
 ## Créditos
 
