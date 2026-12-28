@@ -948,8 +948,10 @@ static void act_props(GtkAction *a, gpointer d) {
     (void)a; (void)d;
     MapRecipe *r = cur_map();
     if (!r || is_locked()) return;
-    MapRecipe c = *r; NewMapEnv e = env();
-    if (!newmap_dialog(GTK_WINDOW(A.win), &e, 1, &c, NULL, 0, 0, 0, NULL)) return;
+    MapRecipe c = *r, parent; NewMapEnv e = env();
+    const MapRecipe *pp = r->parent_id ? maps_get(&A.maps, r->parent_id) : NULL;   /* a submap stays inside its chart */
+    if (pp) parent = *pp;
+    if (!newmap_dialog(GTK_WINDOW(A.win), &e, 1, &c, pp ? &parent : NULL, 0, 0, 0, NULL)) return;
     maps_put(&A.maps, &c);
     remember_observer(&c);
     reset_view();
