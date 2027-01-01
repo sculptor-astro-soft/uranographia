@@ -107,35 +107,28 @@ pero sin salir de la hoja.
 
 | Sistema | Cómo |
 |---|---|
-| **Windows** 7, 8, 8.1, 10 y 11 | [**Bajar el instalador**](https://github.com/sculptor-astro-soft/uranographia/releases/download/windows/uranographia-win7-setup.exe) y abrirlo ([más abajo](#windows-7-8-81-10-y-11)) |
+| **Windows** 7, 8, 8.1, 10 y 11 | el instalador se consigue en [sculptor-astro.net](https://sculptor-astro.net/escritorio/uranographia.html), o [compilando](#windows-7-8-81-10-y-11) |
 | **GNU/Linux**: Slackware, Debian, Ubuntu, Fedora… | [con la suite](#con-la-suite) (`./install.sh uranographia`) o [compilando](#gnulinux) |
 | **BSD**: FreeBSD (y GhostBSD), NetBSD | [con la suite](#con-la-suite) o [compilando con `gmake`](#bsd) |
 
 ### Windows 7, 8, 8.1, 10 y 11
 
-Para **Windows 7 en adelante** (7, 8, 8.1, 10 y 11, de 32 o 64 bits) hay un instalador, que se arma solo con cada
-cambio que entra a `main`:
-
-- **[Instalador](https://github.com/sculptor-astro-soft/uranographia/releases/download/windows/uranographia-win7-setup.exe)**
-  (`uranographia-win7-setup.exe`): instala en `C:\Program Files\Sculptor Observatorium\Uranographia`, con un
-  acceso en el menú Inicio (carpeta «Sculptor Observatorium») y en el escritorio. Pide permiso de administrador.
-- **[Zip portable](https://github.com/sculptor-astro-soft/uranographia/releases/download/windows/uranographia-win7-i686.zip)**
-  (`uranographia-win7-i686.zip`): se descomprime en cualquier lugar, también un pendrive, y se abre
-  `bin\uranographia.exe`. No instala nada.
-
-Los dos están en la release [`windows`](https://github.com/sculptor-astro-soft/uranographia/releases/tag/windows),
-con el commit del que salieron. Traen todo lo que hace falta: GTK 2, las fuentes y `curl.exe` para las descargas.
+Para **Windows 7 en adelante** (7, 8, 8.1, 10 y 11, de 32 o 64 bits) hay un instalador que trae todo lo necesario
+(GTK 2, las fuentes y `curl.exe` para las descargas). Se consigue en la
+[página de Uranographia](https://sculptor-astro.net/escritorio/uranographia.html) del sitio; este repositorio no
+publica ejecutables para Windows. Instala en `C:\Program Files\Sculptor Observatorium\Uranographia`, con un acceso
+en el menú Inicio (carpeta «Sculptor Observatorium») y en el escritorio, y pide permiso de administrador.
 
 Se desinstala desde **Agregar o quitar programas**. Pregunta si se borran también tus mapas, campos y paquetes de
 estrellas (`%LOCALAPPDATA%\uranographia`); por omisión se conservan, como en Linux.
 
-Para compilarlo desde Linux, con MinGW-w64: `make windows WINROOT=…`, con la pila de GTK 2 para Windows que arma
-`observatorium/windows/build-deps.sh`; el zip lo arma `observatorium/windows/make-app.sh uranographia` (ver el
+El código para Windows es el mismo de este repositorio. Para compilarlo desde Linux, con MinGW-w64:
+`make windows WINROOT=…`, con la pila de GTK 2 para Windows que arma `observatorium/windows/build-deps.sh`; el zip lo
+arma `observatorium/windows/make-app.sh uranographia` (ver el
 [README de Windows de la suite](https://github.com/sculptor-astro-soft/observatorium/tree/main/windows)). El
 instalador sale de [`windows/uranographia.nsi`](windows/uranographia.nsi) con NSIS (`makensis`, que corre en Linux).
-
-Para instalar varias apps de una vez, el instalador de toda la suite (se eligen cuáles):
-[**SculptorObservatorium-win7-setup.exe**](https://github.com/sculptor-astro-soft/observatorium/releases/download/windows/SculptorObservatorium-win7-setup.exe).
+La acción [`windows.yml`](.github/workflows/windows.yml) hace lo mismo con cada cambio, solo para comprobar que
+compila; no publica nada.
 
 ### Con la suite
 
