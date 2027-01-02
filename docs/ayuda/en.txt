@@ -1,0 +1,61 @@
+# Uranographia user guide
+
+## Overview
+
+Uranographia draws star charts of a region of the sky in the style of the classic printed atlases. Each chart is kept as a card and can be enlarged, rotated and annotated like a sheet on the table, without leaving its edges. The SkyView mode, on the other hand, moves freely across the whole sky as a camera would record it.
+
+## New chart
+
+**File → New chart** (`Ctrl+N`) asks for the centre of the chart, which can be a constellation, an object or a pair of coordinates; the orientation of the sheet; the field; the limiting magnitude, automatic or chosen; the style and its version; the layers to draw and the observer's name. You can also type the name of an object in the «New chart» field of the toolbar and press `Enter`.
+
+The chart is kept as a card in the left panel, with its thumbnail and data. Cards can be grouped by date, style, version, magnitude, field or constellation.
+
+## Styles and layers
+
+**View → Style** offers the styles of eight classic atlases, each in a desk version (**Desk**, black on white), a field version (**Field**, white on black) and, where the original atlas had one, a colour version. `F` switches between the field version and the previous one; `D` and `C` choose the desk and colour versions.
+
+**View → Layers** controls what is drawn: constellation figures and boundaries, the Milky Way, the coordinate grid, coordinates on the border, the ecliptic and the galactic equator. `t` and `T` make stars smaller or larger, and `e` and `E` change their density.
+
+## Moving around the chart
+
+The arrow keys move the sheet; `+`, `−` and the mouse wheel change the magnification, and `H` or `0` show the whole sheet. Dragging with the mouse moves the chart and `Shift` plus drag rotates it. `[` and `]` rotate by 15 degrees, `N` and `S` put north or south up and `M` flips the chart east to west, as a star diagonal does.
+
+`L` turns on the lock, which prevents accidental changes to the chart during observation. A click on a star or an object shows its data.
+
+## Sub-charts
+
+A sub-chart is a deeper chart of part of the main chart. It is created with the right mouse button, option «New sub-chart here», or with `U`. It appears framed on the main chart and opens with a double click.
+
+## Annotations
+
+Annotations are added with the right button, with **Chart → Add** or with their keys: text (`A`), mark (`X`), eyepiece circle (`O`), CCD field (`K`), line (`J`) and path with an arrow (`W`). They stay fixed on the sky, so they follow the chart when it is rotated or flipped, and they are included in the PDF and in the exported card.
+
+## SkyView
+
+`F2` switches between the charts and the SkyView mode, which shows the whole sky in the projection of a camera. In SkyView, images from photographic surveys can be overlaid (right button or `B`), as well as online catalogues of stars, double stars, variables, galaxies and nebulae, chosen in the right panel. Images and catalogues are downloaded only on request and kept for use offline.
+
+What is shown in SkyView can be saved as a work field, with its framing, annotations and images.
+
+## Stars
+
+The program includes stars down to magnitude 11. **Catalogues → Star repository** downloads additional packs from the Gaia catalogue to reach fainter stars, and checks each file before using it.
+
+## Export and exchange
+
+**File → Export PDF** (`Ctrl+P`) produces the chart for printing, with its legend, data and list of objects. **Export PNG image** saves the chart as an image. **Export card** (`Ctrl+S`) and **Import cards** (`Ctrl+O`) exchange charts with other users and with the Celestial Maps app for Android.
+
+## Display
+
+`V` or `F12` turn on night vision, which makes the whole window red; `P` or `F11` full screen, left with `Esc`.
+
+## Keys
+
+`F1` shows the full list of keys and mouse actions.
+
+## Location of files
+
+Charts, images and downloaded catalogues are stored in the user's folder: on GNU/Linux and BSD, in `~/.local/share/uranographia`; on Windows, in `%LOCALAPPDATA%\uranographia`.
+
+## Reporting problems
+
+The program is in alpha. Errors or unusual results can be reported to info@sculptor-astro.net or in the GitHub repository, with a description of the problem and, if possible, the card of the chart that caused it.

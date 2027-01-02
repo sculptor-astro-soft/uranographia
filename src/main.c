@@ -1892,6 +1892,10 @@ static void act_prefs(GtkAction *a, gpointer d) {
     gtk_widget_destroy(dlg);
 }
 
+/* La guía de uso: docs/ayuda/<idioma>.txt, metida en el programa por tools/make_help.sh. */
+#include "help_text.h"
+static void act_guide(GtkAction *a, gpointer d) { (void)a; (void)d; help_show(GTK_WINDOW(A.win), HELP_DOCS); }
+
 static void act_about(GtkAction *a, gpointer d) {
     (void)a; (void)d;
     const AboutText t = { "uranographia", "Uranographia", APP_VERSION,
@@ -2331,7 +2335,8 @@ static const GtkActionEntry ENTRIES[] = {
     { "CatMenu", NULL, N_("_Catálogos"), NULL, NULL, NULL },
     { "Packs", GTK_STOCK_HARDDISK, N_("_Repositorio de estrellas…"), "<control>R", N_("Bajar o borrar paquetes de estrellas débiles (Gaia DR3)"), G_CALLBACK(act_packs) },
     { "HelpMenu", NULL, N_("Ay_uda"), NULL, NULL, NULL },
-    { "Keys", GTK_STOCK_HELP, N_("_Teclas…"), "F1", N_("Todas las teclas"), G_CALLBACK(act_keys) },
+    { "Guide", GTK_STOCK_HELP, N_("_Guía de uso"), NULL, NULL, G_CALLBACK(act_guide) },
+    { "Keys", NULL, N_("_Teclas…"), "F1", N_("Todas las teclas"), G_CALLBACK(act_keys) },
     { "About", GTK_STOCK_ABOUT, N_("_Acerca de…"), NULL, NULL, G_CALLBACK(act_about) },
 };
 
@@ -2377,7 +2382,7 @@ static const char *UI =
     "   <menu action='ThemeMenu'><menuitem action='ThemeSystem'/><menuitem action='ThemeClassic'/></menu><separator/>"
     "   <menuitem action='Prefs'/></menu>"
     "  <menu action='CatMenu'><menuitem action='Packs'/></menu>"
-    "  <menu action='HelpMenu'><menuitem action='Keys'/><menuitem action='About'/></menu>"
+    "  <menu action='HelpMenu'><menuitem action='Guide'/><menuitem action='Keys'/><menuitem action='About'/></menu>"
     " </menubar>"
     " <toolbar name='Tools'>"
     "  <toolitem action='New'/><toolitem action='NewSub'/><toolitem action='ExportPdf'/><separator/>"

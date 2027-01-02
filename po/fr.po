@@ -2618,3 +2618,9 @@ msgstr "Planétaires (Strasbourg-ESO)"
 #: src/vizier.c:48
 msgid "Cúmulos abiertos (Dias)"
 msgstr "Amas ouverts (Dias)"
+
+msgid "_Guía de uso"
+msgstr "_Guide d’utilisation"
+
+msgid "Guía de uso"
+msgstr "Guide d’utilisation"
