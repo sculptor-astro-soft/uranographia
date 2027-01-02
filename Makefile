@@ -33,10 +33,16 @@ APP  = uranographia
 
 all: $(APP) $(MO)
 
-GUI  = src/newmap.o src/starlib.o src/splash.o src/i18n.o src/app_icon.o src/about.o src/sculptor_icons.o src/skyimg.o src/vizier.o src/main.o
+GUI  = src/newmap.o src/starlib.o src/splash.o src/i18n.o src/app_icon.o src/about.o src/help.o src/sculptor_icons.o src/skyimg.o src/vizier.o src/main.o
 
 $(APP): $(CORE) $(GUI)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LIBS)
+
+# La guía de uso (docs/ayuda/*.txt) va dentro del programa: ver src/help.h.
+src/help_text.h: docs/ayuda/*.txt tools/make_help.sh
+	sh tools/make_help.sh src/help_text.h
+
+src/main.o: src/help_text.h
 
 src/%.o: src/%.c src/*.h
 	$(CC) $(CFLAGS) -c -o $@ $<
@@ -140,6 +146,8 @@ $(WB)/tests/render_png.exe: tests/render_png.c $(WCORE)
 $(WB)/core/%.o: core/%.c core/*.h
 	@mkdir -p $(dir $@)
 	$(WCC) $(WCFLAGS) -c -o $@ $<
+
+$(WB)/src/main.o: src/help_text.h
 
 $(WB)/src/%.o: src/%.c src/*.h core/*.h
 	@mkdir -p $(dir $@)

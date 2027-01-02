@@ -2618,3 +2618,9 @@ msgstr "Planetárias (Strasbourg-ESO)"
 #: src/vizier.c:48
 msgid "Cúmulos abiertos (Dias)"
 msgstr "Aglomerados abertos (Dias)"
+
+msgid "_Guía de uso"
+msgstr "_Guia de uso"
+
+msgid "Guía de uso"
+msgstr "Guia de uso"

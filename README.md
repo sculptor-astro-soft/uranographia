@@ -48,6 +48,7 @@ pero sin salir de la hoja.
   - coordenadas escritas en el borde de la hoja.
 - **Espejo E-O** para diagonales, rotación, norte o sur arriba, rosa N/E.
 - **Visión nocturna**: rojo sobre negro en toda la aplicación, menús y diálogos incluidos (F12).
+- **Guía de uso** en el menú Ayuda, en los cuatro idiomas. El texto está en `docs/ayuda/` y entra en el programa al compilar (`tools/make_help.sh`).
 - **PDF con referencias**, en A5, A4, A3 o Carta, vertical o apaisada. Las referencias van al costado en las páginas
   apaisadas y debajo del mapa en las verticales:
   - título;

@@ -1,0 +1,61 @@
+# Guia de uso do Uranographia
+
+## Apresentação
+
+O Uranographia gera mapas estelares de uma região do céu no estilo dos atlas impressos clássicos. Cada mapa é guardado como uma ficha e pode ser ampliado, girado e anotado como uma folha sobre a mesa, sem sair de seus limites. A vista SkyView, por outro lado, percorre livremente todo o céu tal como uma câmera o registraria.
+
+## Novo mapa
+
+O comando **Arquivo → Novo mapa** (`Ctrl+N`) solicita o centro do mapa, que pode ser uma constelação, um objeto ou coordenadas; a orientação da folha; o campo; a magnitude limite, automática ou escolhida; o estilo e sua versão; as camadas desenhadas e o nome do observador. Também é possível digitar o nome de um objeto no campo «Novo mapa» da barra e pressionar `Enter`.
+
+O mapa fica como uma ficha no painel esquerdo, com sua miniatura e seus dados. As fichas podem ser agrupadas por data, estilo, versão, magnitude, campo ou constelação.
+
+## Estilos e camadas
+
+O menu **Ver → Estilo** oferece os estilos de oito atlas clássicos, cada um em versão de mesa (**Desk**, preto sobre branco), de campo (**Field**, branco sobre preto) e, quando o atlas original a tinha, em cores. A tecla `F` alterna entre a versão de campo e a anterior; `D` e `C` escolhem as versões de mesa e em cores.
+
+O menu **Ver → Camadas** controla o que é desenhado: figuras e limites das constelações, Via Láctea, grade de coordenadas, coordenadas na borda, eclíptica e equador galáctico. As teclas `t` e `T` diminuem ou aumentam o tamanho das estrelas, e `e` e `E` sua densidade.
+
+## Navegação no mapa
+
+As setas deslocam a folha; `+`, `−` e a roda do mouse alteram a ampliação, e `H` ou `0` mostram a folha inteira. Arrastar com o mouse desloca o mapa e `Shift` mais arrastar o gira. `[` e `]` giram 15 graus, `N` e `S` colocam o norte ou o sul em cima e `M` inverte o mapa no sentido leste-oeste, como faz um espelho diagonal.
+
+A tecla `L` ativa o cadeado, que impede alterar o mapa por acidente durante a observação. Um clique sobre uma estrela ou um objeto mostra seus dados.
+
+## Submapas
+
+Um submapa é um mapa mais profundo de uma parte do mapa principal. É criado com o botão direito do mouse, opção «Novo submapa aqui», ou com a tecla `U`. Aparece enquadrado sobre o mapa principal e abre-se com clique duplo.
+
+## Anotações
+
+As anotações são acrescentadas com o botão direito, com o menu **Mapa → Adicionar** ou com suas teclas: texto (`A`), marca (`X`), círculo de ocular (`O`), campo de CCD (`K`), reta (`J`) e caminho com seta (`W`). Ficam fixas no céu, de modo que acompanham o mapa quando ele é girado ou invertido, e são incluídas no PDF e na ficha exportada.
+
+## SkyView
+
+A tecla `F2` alterna entre os mapas e a vista SkyView, que mostra o céu inteiro na projeção de uma câmera. No SkyView podem ser sobrepostas imagens de levantamentos fotográficos (botão direito ou tecla `B`) e catálogos em linha de estrelas, estrelas duplas, variáveis, galáxias e nebulosas, escolhidos no painel direito. Imagens e catálogos são baixados apenas quando solicitados e ficam guardados para uso sem conexão.
+
+O que se vê no SkyView pode ser salvo como um campo de trabalho, com seu enquadramento, suas anotações e suas imagens.
+
+## Estrelas
+
+O programa inclui estrelas até a magnitude 11. **Catálogos → Repositório de estrelas** baixa pacotes adicionais do catálogo Gaia para alcançar estrelas mais fracas, e verifica cada arquivo antes de usá-lo.
+
+## Exportação e intercâmbio
+
+**Arquivo → Exportar PDF** (`Ctrl+P`) gera o mapa para impressão, com sua legenda, seus dados e a lista de objetos. **Exportar imagem PNG** salva o mapa como imagem. **Exportar ficha** (`Ctrl+S`) e **Importar fichas** (`Ctrl+O`) trocam mapas com outros usuários e com o aplicativo Celestial Maps para Android.
+
+## Visualização
+
+`V` ou `F12` ativam a visão noturna, que tinge de vermelho toda a janela; `P` ou `F11` a tela cheia, da qual se sai com `Esc`.
+
+## Teclas
+
+A tecla `F1` mostra a lista completa de teclas e ações do mouse.
+
+## Localização dos arquivos
+
+Os mapas, as imagens e os catálogos baixados são guardados na pasta do usuário: no GNU/Linux e no BSD, em `~/.local/share/uranographia`; no Windows, em `%LOCALAPPDATA%\uranographia`.
+
+## Comunicação de problemas
+
+O programa está em versão alfa. Erros ou resultados anômalos podem ser comunicados a info@sculptor-astro.net ou no repositório do GitHub, com uma descrição do problema e, se possível, a ficha do mapa que o causou.

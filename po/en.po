@@ -2618,3 +2618,9 @@ msgstr "Planetaries (Strasbourg-ESO)"
 #: src/vizier.c:48
 msgid "Cúmulos abiertos (Dias)"
 msgstr "Open clusters (Dias)"
+
+msgid "_Guía de uso"
+msgstr "_User guide"
+
+msgid "Guía de uso"
+msgstr "User guide"

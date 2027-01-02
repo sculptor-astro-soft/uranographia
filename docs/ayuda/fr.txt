@@ -1,0 +1,61 @@
+# Guide d’utilisation de Uranographia
+
+## Présentation
+
+Uranographia dessine des cartes stellaires d’une région du ciel dans le style des atlas imprimés classiques. Chaque carte est conservée sous forme de fiche et peut être agrandie, tournée et annotée comme une feuille posée sur la table, sans en quitter les bords. La vue SkyView, en revanche, parcourt librement tout le ciel tel qu’une caméra l’enregistrerait.
+
+## Nouvelle carte
+
+La commande **Fichier → Nouvelle carte** (`Ctrl+N`) demande le centre de la carte, qui peut être une constellation, un objet ou des coordonnées ; l’orientation de la feuille ; le champ ; la magnitude limite, automatique ou choisie ; le style et sa version ; les couches à dessiner et le nom de l’observateur. On peut aussi saisir le nom d’un objet dans le champ « Nouvelle carte » de la barre et appuyer sur `Entrée`.
+
+La carte est conservée comme fiche dans le panneau de gauche, avec sa miniature et ses données. Les fiches peuvent être regroupées par date, style, version, magnitude, champ ou constellation.
+
+## Styles et couches
+
+Le menu **Affichage → Style** propose les styles de huit atlas classiques, chacun en version de bureau (**Desk**, noir sur blanc), de terrain (**Field**, blanc sur noir) et, lorsque l’atlas d’origine l’avait, en couleur. La touche `F` passe de la version de terrain à la précédente ; `D` et `C` choisissent les versions de bureau et couleur.
+
+Le menu **Affichage → Couches** règle ce qui est dessiné : figures et limites des constellations, Voie lactée, grille de coordonnées, coordonnées en bordure, écliptique et équateur galactique. Les touches `t` et `T` réduisent ou augmentent la taille des étoiles, et `e` et `E` leur densité.
+
+## Déplacement sur la carte
+
+Les flèches déplacent la feuille ; `+`, `−` et la molette de la souris modifient le grossissement, et `H` ou `0` montrent la feuille entière. Faire glisser avec la souris déplace la carte et `Maj` plus glisser la fait tourner. `[` et `]` la tournent de 15 degrés, `N` et `S` placent le nord ou le sud en haut et `M` inverse la carte d’est en ouest, comme le fait un renvoi coudé.
+
+La touche `L` active le verrou, qui empêche toute modification accidentelle de la carte pendant l’observation. Un clic sur une étoile ou un objet affiche ses données.
+
+## Sous-cartes
+
+Une sous-carte est une carte plus profonde d’une partie de la carte principale. Elle se crée avec le bouton droit de la souris, option « Nouvelle sous-carte ici », ou avec la touche `U`. Elle apparaît encadrée sur la carte principale et s’ouvre par un double clic.
+
+## Annotations
+
+Les annotations s’ajoutent avec le bouton droit, avec le menu **Carte → Ajouter** ou avec leurs touches : texte (`A`), repère (`X`), cercle d’oculaire (`O`), champ CCD (`K`), droite (`J`) et chemin fléché (`W`). Elles restent fixées sur le ciel, de sorte qu’elles suivent la carte lorsqu’on la tourne ou l’inverse, et figurent dans le PDF et dans la fiche exportée.
+
+## SkyView
+
+La touche `F2` passe des cartes à la vue SkyView, qui montre tout le ciel dans la projection d’une caméra. Dans SkyView, on peut superposer des images de relevés photographiques (bouton droit ou touche `B`) et des catalogues en ligne d’étoiles, d’étoiles doubles, de variables, de galaxies et de nébuleuses, choisis dans le panneau de droite. Images et catalogues ne sont téléchargés qu’à la demande et conservés pour une utilisation hors ligne.
+
+Ce qui est affiché dans SkyView peut être enregistré comme champ de travail, avec son cadrage, ses annotations et ses images.
+
+## Étoiles
+
+Le programme inclut les étoiles jusqu’à la magnitude 11. **Catalogues → Dépôt d’étoiles** télécharge des paquets supplémentaires du catalogue Gaia pour atteindre des étoiles plus faibles, et vérifie chaque fichier avant de l’utiliser.
+
+## Exportation et échange
+
+**Fichier → Exporter en PDF** (`Ctrl+P`) produit la carte à imprimer, avec sa légende, ses données et la liste des objets. **Exporter une image PNG** enregistre la carte comme image. **Exporter la fiche** (`Ctrl+S`) et **Importer des fiches** (`Ctrl+O`) échangent des cartes avec d’autres utilisateurs et avec l’application Celestial Maps pour Android.
+
+## Affichage
+
+`V` ou `F12` activent la vision nocturne, qui teinte de rouge toute la fenêtre ; `P` ou `F11` le plein écran, que l’on quitte avec `Échap`.
+
+## Touches
+
+La touche `F1` affiche la liste complète des touches et des actions de la souris.
+
+## Emplacement des fichiers
+
+Les cartes, les images et les catalogues téléchargés sont enregistrés dans le dossier de l’utilisateur : sous GNU/Linux et BSD, dans `~/.local/share/uranographia` ; sous Windows, dans `%LOCALAPPDATA%\uranographia`.
+
+## Signalement des problèmes
+
+Le programme est en version alpha. Les erreurs ou résultats anormaux peuvent être signalés à info@sculptor-astro.net ou dans le dépôt GitHub, avec une description du problème et, si possible, la fiche de la carte en cause.
